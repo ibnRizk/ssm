@@ -6,6 +6,33 @@ library;
 
 import 'dart:convert';
 
+import '../utils/localized_text.dart';
+
+/// A label sent as a plain string or as `{ "ar": "…", "en": "…" }`. Null
+/// when it's missing, blank, or a map without one usable value.
+LocalizedText? jsonLocalizedText(dynamic value) {
+  if (jsonString(value) case final String text) {
+    return LocalizedText.plain(text);
+  }
+  if (value is! Map) return null;
+  final Map<String, String> translations = <String, String>{
+    for (final MapEntry<dynamic, dynamic> entry in value.entries)
+      if (jsonString(entry.value) case final String text)
+        '${entry.key}'.toLowerCase(): text,
+  };
+  return translations.isEmpty ? null : LocalizedText.translated(translations);
+}
+
+/// The trailing number of a path like `/customer/parcels/123` or
+/// `parcels/123?x=1`. Null when the path doesn't end in one.
+int? jsonTrailingId(dynamic value) {
+  final String? path = jsonString(value);
+  if (path == null) return null;
+  final String clean = path.split(RegExp(r'[?#]')).first;
+  final RegExpMatch? match = RegExp(r'(\d+)/*$').firstMatch(clean);
+  return match == null ? null : int.tryParse(match.group(1)!);
+}
+
 /// A nested object the backend may send JSON-encoded as a string (e.g. an
 /// order line's `item_details`) — decoded; null when it's unparseable.
 /// Anything that isn't a string is returned as is.

@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 import 'package:ssm/core/api/dio_consumer.dart';
 
@@ -69,6 +71,15 @@ class FakeDioConsumer implements DioConsumer {
     Map<String, dynamic>? body,
     Map<String, dynamic>? queryParameters,
   }) => _record('PUT', path, body: body, query: queryParameters);
+
+  /// What [getBytes] answers (or [error] is thrown).
+  Uint8List bytes = Uint8List(0);
+
+  @override
+  Future<Uint8List> getBytes(String path) async {
+    await _record('GET_BYTES', path);
+    return bytes;
+  }
 
   @override
   Future<dynamic> patch(

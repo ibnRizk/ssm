@@ -41,6 +41,11 @@ abstract class DioConsumer {
     Map<String, dynamic>? queryParameters,
   });
 
+  /// A GET whose body is a file (e.g. a private image), as raw bytes. Sent
+  /// with the same bearer token and error mapping as every other call; the
+  /// body is never logged.
+  Future<Uint8List> getBytes(String path);
+
   Future<dynamic> patch(
     String path, {
     FormData? formData,
@@ -186,6 +191,25 @@ class DioConsumerImpl implements DioConsumer {
   );
 
   @override
+  Future<Uint8List> getBytes(String path) async {
+    final dynamic data = await _request(
+      'GET',
+      path,
+      () => client.get<List<int>>(
+        path,
+        options: Options(
+          responseType: ResponseType.bytes,
+          headers: <String, String>{HttpHeaders.acceptHeader: '*/*'},
+        ),
+      ),
+      logResponse: false,
+    );
+    if (data is Uint8List) return data;
+    if (data is List<int>) return Uint8List.fromList(data);
+    throw const ServerException();
+  }
+
+  @override
   Future<dynamic> patch(
     String path, {
     FormData? formData,
@@ -225,12 +249,16 @@ class DioConsumerImpl implements DioConsumer {
     String path,
     Future<Response<dynamic>> Function() send, {
     String details = '',
+    bool logResponse = true,
   }) async {
     try {
       Log.i('[$verb][$path] $details');
       await _attachAccessToken();
       final Response<dynamic> response = await send();
-      Log.i('[$verb][$path] response: ${response.data}');
+      Log.i(
+        '[$verb][$path] response: '
+        '${logResponse ? response.data : '<${response.statusCode}, not logged>'}',
+      );
       return response.data;
     } on SocketException {
       throw InternetConnectionException(message: Strings.noInternetConnection);

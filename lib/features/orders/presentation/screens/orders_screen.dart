@@ -13,20 +13,20 @@ import '../../../../core/widgets/app_snack_bar.dart';
 import '../../../../core/widgets/error_text.dart';
 import '../../../../core/widgets/load_more_footer.dart';
 import '../../../cart/presentation/widgets/cart_replace_dialog.dart';
-import '../../domain/entities/order_list_entry.dart';
+import '../../domain/entities/activity_item.dart';
 import '../cubit/orders_cubit.dart';
 import '../cubit/orders_state.dart';
 import '../cubit/reorder_cubit.dart';
 import '../cubit/reorder_state.dart';
-import '../utils/order_list_labels.dart';
-import '../widgets/current_order_card.dart';
-import '../widgets/orders_filter_tabs.dart';
+import '../widgets/activity_card.dart';
+import '../widgets/orders_filter_bar.dart';
 import '../widgets/orders_header.dart';
-import '../widgets/past_order_card.dart';
 
-/// Orders tab body. The bottom navigation bar and its Scaffold live in
-/// [MainScaffold] — this widget is only the scrollable content for that
-/// tab. [OrdersCubit] and [ReorderCubit] are provided by the route.
+/// Orders tab body — "My Orders": store orders, pharmacy requests and
+/// parcels in one newest-first list, split into Current and Past, with
+/// type chips. The bottom navigation bar and its Scaffold live in
+/// [MainScaffold]. [OrdersCubit] and [ReorderCubit] are provided by the
+/// route.
 class OrdersScreen extends StatelessWidget {
   const OrdersScreen({super.key});
 
@@ -63,17 +63,33 @@ class OrdersScreen extends StatelessWidget {
                     children: <Widget>[
                       const OrdersHeader(),
                       SizedBox(height: AppSpacing.lg.h),
-                      BlocSelector<OrdersCubit, OrdersState, OrdersFilter>(
-                        selector: (OrdersState state) => state.filter,
-                        builder: (BuildContext context, OrdersFilter filter) =>
-                            OrdersFilterTabs(
-                              selected: filter,
+                      BlocSelector<OrdersCubit, OrdersState, OrdersSection>(
+                        selector: (OrdersState state) => state.section,
+                        builder: (BuildContext context, OrdersSection section) =>
+                            OrdersSectionSwitch(
+                              selected: section,
                               onSelected: context
                                   .read<OrdersCubit>()
-                                  .selectFilter,
+                                  .selectSection,
                             ),
                       ),
                       SizedBox(height: AppSpacing.sm.h),
+                      BlocSelector<
+                        OrdersCubit,
+                        OrdersState,
+                        ActivityTypeFilter
+                      >(
+                        selector: (OrdersState state) => state.type,
+                        builder:
+                            (BuildContext context, ActivityTypeFilter type) =>
+                                ActivityTypeChips(
+                                  selected: type,
+                                  onSelected: context
+                                      .read<OrdersCubit>()
+                                      .selectType,
+                                ),
+                      ),
+                      SizedBox(height: AppSpacing.xs.h),
                       Divider(color: c.border, height: 1),
                     ],
                   ),
@@ -85,7 +101,7 @@ class OrdersScreen extends StatelessWidget {
                     AppSpacing.screen.w,
                     AppSpacing.xxl.h,
                   ),
-                  sliver: const _OrdersBody(),
+                  sliver: const _ActivityList(),
                 ),
               ],
             ),
@@ -96,187 +112,129 @@ class OrdersScreen extends StatelessWidget {
   }
 }
 
-/// The sections the filter shows. "All" leaves out the current-orders
-/// section when there are none.
-class _OrdersBody extends StatelessWidget {
-  const _OrdersBody();
+/// The selected section's cards, filtered by the type chip.
+class _ActivityList extends StatelessWidget {
+  const _ActivityList();
 
   @override
   Widget build(BuildContext context) {
+    final AppColors c = context.colors;
     return BlocBuilder<OrdersCubit, OrdersState>(
-      builder: (BuildContext context, OrdersState state) =>
-          switch (state.filter) {
-            OrdersFilter.current => _OrderList(
-              section: OrdersSection.running,
-              list: state.running,
+      buildWhen: (OrdersState previous, OrdersState current) =>
+          previous.section != current.section ||
+          previous.type != current.type ||
+          previous.selected != current.selected,
+      builder: (BuildContext context, OrdersState state) {
+        return switch (state.selected) {
+          final OrderListLoaded list => _loaded(context, c, state, list),
+          OrderListError(:final failure) => SliverToBoxAdapter(
+            child: ErrorText(
+              message: failure.userMessage,
+              onRetry: () => context.read<OrdersCubit>().load(),
             ),
-            OrdersFilter.past => _OrderList(
-              section: OrdersSection.past,
-              list: state.past,
+          ),
+          OrderListLoading() => SliverToBoxAdapter(
+            child: Padding(
+              padding: EdgeInsets.symmetric(vertical: AppSpacing.xl.h),
+              child: const Center(child: CircularProgressIndicator()),
             ),
-            OrdersFilter.all => SliverMainAxisGroup(
-              slivers: <Widget>[
-                if (state.running case OrderListLoaded(
-                  :final orders,
-                ) when orders.isEmpty)
-                  const SliverToBoxAdapter()
-                else ...<Widget>[
-                  _SectionTitle(title: Strings.ordersCurrentSectionTitle),
-                  _OrderList(
-                    section: OrdersSection.running,
-                    list: state.running,
-                  ),
-                  SliverToBoxAdapter(child: SizedBox(height: AppSpacing.xl.h)),
-                ],
-                _SectionTitle(
-                  title: Strings.ordersPastSectionTitle,
-                  trailing: Strings.ordersNewestFirstLabel,
-                ),
-                _OrderList(section: OrdersSection.past, list: state.past),
-              ],
-            ),
-          },
+          ),
+        };
+      },
     );
   }
-}
 
-class _SectionTitle extends StatelessWidget {
-  final String title;
-  final String? trailing;
-
-  const _SectionTitle({required this.title, this.trailing});
-
-  @override
-  Widget build(BuildContext context) {
-    final AppColors c = context.colors;
-    return SliverPadding(
-      padding: EdgeInsets.only(bottom: AppSpacing.md.h),
-      sliver: SliverToBoxAdapter(
-        child: Row(
-          children: <Widget>[
-            Expanded(
-              child: Text(
-                title,
-                style: AppTextStyles.title(color: c.textPrimary),
-              ),
-            ),
-            if (trailing case final String label)
-              Text(label, style: AppTextStyles.caption(color: c.secondary)),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _OrderList extends StatelessWidget {
-  final OrdersSection section;
-  final OrderListState list;
-
-  const _OrderList({required this.section, required this.list});
-
-  @override
-  Widget build(BuildContext context) {
-    final AppColors c = context.colors;
-    return switch (list) {
-      OrderListLoaded(:final orders) when orders.isEmpty => SliverToBoxAdapter(
+  static Widget _loaded(
+    BuildContext context,
+    AppColors c,
+    OrdersState state,
+    OrderListLoaded list,
+  ) {
+    final OrdersSection section = state.section;
+    final List<ActivityItem> items = list.filtered(state.type);
+    if (items.isEmpty) {
+      return SliverToBoxAdapter(
         child: Padding(
           padding: EdgeInsets.symmetric(vertical: AppSpacing.xl.h),
           child: Text(
-            section == OrdersSection.running
-                ? Strings.ordersCurrentEmpty
-                : Strings.ordersPastEmpty,
+            _emptyText(section, state.type),
             style: AppTextStyles.body(color: c.textSecondary),
             textAlign: TextAlign.center,
           ),
         ),
-      ),
-      OrderListLoaded(:final orders, :final loadMore) => SliverList.separated(
-        // One extra row for the load-more footer.
-        itemCount: orders.length + 1,
-        separatorBuilder: (_, __) => SizedBox(height: AppSpacing.md.h),
-        itemBuilder: (BuildContext context, int i) => i < orders.length
-            ? switch (section) {
-                OrdersSection.running => _RunningOrderCard(orders[i]),
-                OrdersSection.past => _PastOrderCard(orders[i]),
-              }
-            : LoadMoreFooter(
-                status: loadMore,
-                onRetry: () => context.read<OrdersCubit>().loadMoreOf(section),
-              ),
-      ),
-      OrderListError(:final failure) => SliverToBoxAdapter(
-        child: ErrorText(
-          message: failure.userMessage,
-          onRetry: () => context.read<OrdersCubit>().load(),
-        ),
-      ),
-      OrderListLoading() => SliverToBoxAdapter(
-        child: Padding(
-          padding: EdgeInsets.symmetric(vertical: AppSpacing.xl.h),
-          child: const Center(child: CircularProgressIndicator()),
-        ),
-      ),
+      );
+    }
+    return SliverList.separated(
+      // One extra row for the load-more footer.
+      itemCount: items.length + 1,
+      separatorBuilder: (_, __) => SizedBox(height: AppSpacing.md.h),
+      itemBuilder: (BuildContext context, int i) => i < items.length
+          ? _ActivityTile(item: items[i], section: section)
+          : state.type.pagesFurther
+          ? LoadMoreFooter(
+              status: list.loadMore,
+              onRetry: () => context.read<OrdersCubit>().loadMoreOf(section),
+            )
+          : const SizedBox.shrink(),
+    );
+  }
+
+  static String _emptyText(OrdersSection section, ActivityTypeFilter type) {
+    if (type != ActivityTypeFilter.all) return Strings.ordersEmptyFiltered;
+    return section == OrdersSection.running
+        ? Strings.ordersCurrentEmpty
+        : Strings.ordersPastEmpty;
+  }
+}
+
+class _ActivityTile extends StatelessWidget {
+  final ActivityItem item;
+  final OrdersSection section;
+
+  const _ActivityTile({required this.item, required this.section});
+
+  /// Where the card leads, per kind. Null without an id to open.
+  static VoidCallback? _opener(BuildContext context, ActivityItem item) {
+    final int? id = item.id;
+    if (id == null) return null;
+    final GoRouter router = GoRouter.of(context);
+    return switch (item.kind) {
+      ActivityKind.order => () => router.push(AppRoutes.orderTrackingPath(id)),
+      ActivityKind.pharmacyRequest => () =>
+          router.push(AppRoutes.pharmacyRequestPath(id)),
+      // The details live inside the Parcels tab, with its cubit.
+      ActivityKind.parcel => () => router.go(AppRoutes.parcelDetailPath(id)),
+      ActivityKind.c2cParcel => () => router.push(AppRoutes.c2cParcelPath(id)),
     };
   }
-}
-
-class _RunningOrderCard extends StatelessWidget {
-  final OrderListEntry order;
-
-  const _RunningOrderCard(this.order);
 
   @override
   Widget build(BuildContext context) {
-    return CurrentOrderCard(
-      storeName: order.storeName ?? Strings.orderTrackingStoreLabel,
-      timeAndOrderId: order.dateAndNumber(
-        DateTime.now(),
-        Localizations.localeOf(context).languageCode,
-      ),
-      statusLabel: order.status.label,
-      itemsDescription: order.itemsLabel,
-      priceLabel: order.amountLabel,
-      icon: order.icon,
-      onTrack: () => context.push(AppRoutes.orderTrackingPath(order.id)),
-    );
-  }
-}
-
-class _PastOrderCard extends StatelessWidget {
-  final OrderListEntry order;
-
-  const _PastOrderCard(this.order);
-
-  @override
-  Widget build(BuildContext context) {
-    final AppColors c = context.colors;
-    final (Color badgeBackground, Color badgeColor) = order.status.badgeColors(
-      c,
-    );
-    final (Color iconBackground, Color iconColor) = order.iconColors(c);
+    final VoidCallback? onTap = _opener(context, item);
+    // Reorder: a past store order the legacy list carries the items of.
+    final bool canReorder =
+        section == OrdersSection.past &&
+        item.kind == ActivityKind.order &&
+        item.order != null;
+    if (!canReorder) {
+      return ActivityCard(
+        key: ValueKey<Object>(item.identity ?? item),
+        item: item,
+        onTap: onTap,
+      );
+    }
     return BlocSelector<ReorderCubit, ReorderState, bool>(
       selector: (ReorderState state) => switch (state) {
         ReorderInProgress(:final orderId) ||
-        ReorderAwaitingConfirmation(:final orderId) => orderId == order.id,
+        ReorderAwaitingConfirmation(:final orderId) => orderId == item.id,
         _ => false,
       },
-      builder: (BuildContext context, bool reordering) => PastOrderCard(
-        storeName: order.storeName ?? Strings.orderTrackingStoreLabel,
-        dateAndOrderId: order.dateAndNumber(
-          DateTime.now(),
-          Localizations.localeOf(context).languageCode,
-        ),
-        itemsDescription: order.itemsLabel,
-        priceLabel: order.amountLabel,
-        statusLabel: order.status.label,
-        statusBackground: badgeBackground,
-        statusColor: badgeColor,
-        icon: order.icon,
-        iconBackground: iconBackground,
-        iconColor: iconColor,
+      builder: (BuildContext context, bool reordering) => ActivityCard(
+        key: ValueKey<Object>(item.identity ?? item),
+        item: item,
+        onTap: onTap,
         reordering: reordering,
-        onReorder: () => context.read<ReorderCubit>().reorder(order),
+        onReorder: () => context.read<ReorderCubit>().reorder(item.order!),
       ),
     );
   }

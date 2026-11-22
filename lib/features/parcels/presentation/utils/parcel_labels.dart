@@ -1,9 +1,27 @@
 import 'package:intl/intl.dart';
 
+import '../../../../core/utils/localized_text_current.dart';
 import '../../../../core/utils/money_format.dart';
 import '../../../../core/utils/values/strings.dart';
 import '../../../../core/widgets/vertical_timeline.dart';
 import '../../domain/entities/parcel.dart';
+
+extension ParcelStatusLabel on ParcelStatus {
+  /// The app's own wording, for when the server sent no `status_label`.
+  String get label => switch (this) {
+    ParcelStatus.processing => Strings.parcelsStatusProcessing,
+    ParcelStatus.atWarehouse => Strings.parcelsStatusAtWarehouse,
+    ParcelStatus.outForDelivery => Strings.parcelsStatusOutForDelivery,
+    ParcelStatus.failedDelivery => Strings.parcelsStatusFailedDelivery,
+    ParcelStatus.returnedToWarehouse => Strings.parcelsStatusReturned,
+    ParcelStatus.delivered => Strings.parcelsStatusDelivered,
+  };
+
+  /// A failed attempt or a return — shown in the error colour.
+  bool get isSetback =>
+      this == ParcelStatus.failedDelivery ||
+      this == ParcelStatus.returnedToWarehouse;
+}
 
 extension ParcelLabels on Parcel {
   /// "Cash on delivery: 45 SAR" or "Prepaid".
@@ -14,40 +32,82 @@ extension ParcelLabels on Parcel {
         )
       : Strings.parcelsPaymentPrepaid;
 
-  /// Warehouse → out for delivery → delivered, with the current stage
-  /// active (orange). The middle step's subtitle tells the customer whether
-  /// the parcel is waiting on them.
-  List<TimelineStep> get timeline {
-    TimelineStepState stateOf(ParcelStatus step) {
-      if (status == ParcelStatus.delivered) return TimelineStepState.completed;
-      if (status.index > step.index) return TimelineStepState.completed;
-      if (status == step) return TimelineStepState.active;
-      return TimelineStepState.pending;
-    }
+  /// The server's `status_label` in the UI language, else the app's own.
+  String get statusText => statusLabel?.current ?? status.label;
+
+  /// The server's `tracking_steps` when it sent them — they already place
+  /// a failed delivery or a return where it happened — else the app's own
+  /// warehouse → out for delivery → delivered timeline.
+  List<TimelineStep> get timeline => trackingSteps.isNotEmpty
+      ? <TimelineStep>[
+          for (final ParcelTrackingStep step in trackingSteps)
+            TimelineStep(
+              title: step.label.current,
+              subtitle: step.at == null
+                  ? ''
+                  : DateFormat.MMMd(
+                      currentLanguageCode,
+                    ).add_jm().format(step.at!),
+              state: step.current
+                  ? TimelineStepState.active
+                  : step.done
+                  ? TimelineStepState.completed
+                  : TimelineStepState.pending,
+              isAlert: step.isSetback,
+            ),
+        ]
+      : _localTimeline;
+
+  /// One explicit row per status, since the flow isn't linear: a failed
+  /// attempt stays on the delivery step, a return goes back to the
+  /// warehouse step.
+  List<TimelineStep> get _localTimeline {
+    const TimelineStepState done = TimelineStepState.completed;
+    const TimelineStepState now = TimelineStepState.active;
+    const TimelineStepState later = TimelineStepState.pending;
+    final (
+      TimelineStepState warehouse,
+      TimelineStepState delivering,
+      TimelineStepState delivered,
+    ) = switch (status) {
+      ParcelStatus.processing => (later, later, later),
+      ParcelStatus.atWarehouse ||
+      ParcelStatus.returnedToWarehouse => (now, later, later),
+      ParcelStatus.outForDelivery ||
+      ParcelStatus.failedDelivery => (done, now, later),
+      ParcelStatus.delivered => (done, done, done),
+    };
 
     return <TimelineStep>[
       TimelineStep(
         title: Strings.parcelsStepArrivedTitle,
-        subtitle: Strings.parcelsStepArrivedSubtitle,
-        state: stateOf(ParcelStatus.atWarehouse),
+        subtitle: status == ParcelStatus.returnedToWarehouse
+            ? Strings.parcelsStepReturnedSubtitle
+            : Strings.parcelsStepArrivedSubtitle,
+        state: warehouse,
+        isAlert: status == ParcelStatus.returnedToWarehouse,
       ),
       TimelineStep(
-        title: Strings.parcelsStepDeliveringTitle,
+        title: status == ParcelStatus.failedDelivery
+            ? Strings.parcelsStepFailedTitle
+            : Strings.parcelsStepDeliveringTitle,
         subtitle: switch (status) {
+          ParcelStatus.failedDelivery => Strings.parcelsStepFailedSubtitle,
           ParcelStatus.outForDelivery ||
           ParcelStatus.delivered => Strings.parcelsStepDeliveringOnTheWay,
           _ when hasDropoffLocation =>
             Strings.parcelsStepDeliveringLocationSent,
           _ => Strings.parcelsStepDeliveringSubtitle,
         },
-        state: stateOf(ParcelStatus.outForDelivery),
+        state: delivering,
+        isAlert: status == ParcelStatus.failedDelivery,
       ),
       TimelineStep(
         title: Strings.parcelsStepDeliveredTitle,
         subtitle: status == ParcelStatus.delivered
             ? Strings.parcelsStepDeliveredDone
             : Strings.parcelsStepDeliveredSubtitle,
-        state: stateOf(ParcelStatus.delivered),
+        state: delivered,
       ),
     ];
   }

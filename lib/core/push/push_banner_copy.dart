@@ -30,10 +30,20 @@ class PushBannerCopy {
                 'تحديث على طلبك',
                 'يوجد تحديث جديد على الطلب رقم $orderId.',
               ),
-      ParcelsTarget() || C2cParcelTarget() =>
+      ParcelTarget() || ParcelsTarget() || C2cParcelTarget() =>
         en
             ? const _Copy('Parcel update', 'There is an update on your parcel.')
             : const _Copy('تحديث على شحنتك', 'يوجد تحديث جديد على شحنتك.'),
+      PharmacyRequestTarget() =>
+        en
+            ? const _Copy(
+                'Pharmacy request update',
+                'There is an update on your pharmacy request.',
+              )
+            : const _Copy(
+                'تحديث على طلب الصيدلية',
+                'يوجد تحديث جديد على طلب الصيدلية.',
+              ),
       SubscriptionsTarget() =>
         en
             ? const _Copy(

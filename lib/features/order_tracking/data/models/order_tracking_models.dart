@@ -22,6 +22,8 @@ abstract final class OrderTrackingModels {
       deliveryCharge: jsonDouble(json['delivery_charge']),
       storeName: store is Map ? jsonString(store['name']) : null,
       storePhone: store is Map ? jsonString(store['phone']) : null,
+      paymentStatus: jsonString(json['payment_status'])?.toLowerCase(),
+      paymentMethod: jsonString(json['payment_method'])?.toLowerCase(),
     );
   }
 

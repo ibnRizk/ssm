@@ -75,10 +75,14 @@ void main() {
       expect(OrderStatus.assignmentFailed.isFailed, isFalse);
     });
 
-    test('only a pending order can be cancelled', () {
+    // The backend's state machine lets the customer cancel from these two.
+    test('a pending or assignment-failed order can be cancelled', () {
       expect(
         OrderStatus.values.where((OrderStatus s) => s.canBeCancelled),
-        <OrderStatus>[OrderStatus.pendingMerchant],
+        <OrderStatus>[
+          OrderStatus.pendingMerchant,
+          OrderStatus.assignmentFailed,
+        ],
       );
     });
 

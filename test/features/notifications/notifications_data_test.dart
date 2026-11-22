@@ -57,6 +57,34 @@ void main() {
 
       expect(AppNotificationModel.tryFromJson(json)!.isRead, isTrue);
     });
+
+    test('a warehouse parcel notification opens that parcel', () {
+      final AppNotification n = AppNotificationModel.tryFromJson(
+        <String, dynamic>{
+          ..._item(),
+          'type': 'ssm.parcel.delivery_failed',
+          'entity': <String, dynamic>{'type': 'ssm_parcel', 'id': 24},
+        },
+      )!;
+
+      expect(n.target, const ParcelTarget(24));
+    });
+
+    test('a pharmacy notification opens its request, id from data', () {
+      final AppNotification n = AppNotificationModel.tryFromJson(
+        <String, dynamic>{
+          ..._item(),
+          'type': 'ssm.pharmacy.request_quoted',
+          'entity': null,
+          'data': <String, dynamic>{'pharmacy_request_id': 13},
+        },
+      )!;
+
+      expect(n.pharmacyRequestId, '13');
+      expect(n.target, const PharmacyRequestTarget(13));
+      // Marking it read keeps where it leads.
+      expect(n.markedRead(DateTime(2026)).target, n.target);
+    });
   });
 
   group('NotificationPageModel', () {

@@ -1,7 +1,7 @@
 import 'package:dartz/dartz.dart';
 
 import '../../../../core/error/failures.dart';
-import '../../../catalog/domain/entities/catalog_page.dart';
+import '../entities/activity_item.dart';
 import '../entities/order_list_entry.dart';
 
 const int ordersPageSize = 10;
@@ -10,13 +10,13 @@ const int ordersPageSize = 10;
 /// an order leaves the running list once it's delivered or cancelled.
 abstract class OrdersRepository {
   /// [page] is 1-based.
-  Future<Either<Failure, CatalogPage<OrderListEntry>>> getRunningOrders({
+  Future<Either<Failure, OrdersPage>> getRunningOrders({
     required int page,
     int pageSize = ordersPageSize,
   });
 
   /// Newest first. [page] is 1-based.
-  Future<Either<Failure, CatalogPage<OrderListEntry>>> getPastOrders({
+  Future<Either<Failure, OrdersPage>> getPastOrders({
     required int page,
     int pageSize = ordersPageSize,
   });

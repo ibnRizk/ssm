@@ -1,9 +1,14 @@
 import '../../../../core/api/json_readers.dart';
 import '../../../../core/error/exceptions.dart';
 import '../../../../core/location/geo_point.dart';
+import '../../../../core/utils/localized_text.dart';
 import '../../domain/entities/parcel.dart';
 
 /// One entry of `GET /customer/parcels` → `{ "data": [...], "total_size" }`.
+///
+/// The backend names the status and reference `parcel_status` and
+/// `parcel_tracking_number` (as its realtime event does); the older
+/// `status` / `tracking_number` spellings are still accepted.
 class ParcelModel extends Parcel {
   const ParcelModel({
     required super.id,
@@ -16,24 +21,23 @@ class ParcelModel extends Parcel {
     super.dropoffLocation,
     super.deliveryAddress,
     super.updatedAt,
+    super.statusLabel,
+    super.trackingSteps,
   });
 
   /// Null for an entry without an id — it can't be tracked or updated.
   static ParcelModel? tryFromJson(dynamic json) {
     if (json is! Map) return null;
-    final int? id = jsonInt(json['id']);
+    final int? id = jsonInt(json['id']) ?? jsonInt(json['parcel_id']);
     if (id == null) return null;
     final double? latitude = jsonDouble(json['latitude']);
     final double? longitude = jsonDouble(json['longitude']);
     return ParcelModel(
       id: id,
-      reference:
-          jsonString(json['tracking_number']) ??
-          jsonString(json['parcel_number']) ??
-          jsonString(json['reference']) ??
-          jsonString(json['code']) ??
-          '#$id',
-      status: statusFromWire(jsonString(json['status'])),
+      reference: referenceFromJson(json, id),
+      status: statusFromWire(
+        jsonString(json['parcel_status']) ?? jsonString(json['status']),
+      ),
       paymentType: jsonString(json['payment_type'])?.toUpperCase() == 'COD'
           ? ParcelPaymentType.cod
           : ParcelPaymentType.prepaid,
@@ -45,7 +49,44 @@ class ParcelModel extends Parcel {
           : GeoPoint(latitude: latitude, longitude: longitude),
       deliveryAddress: jsonString(json['delivery_address']),
       updatedAt: DateTime.tryParse(jsonString(json['updated_at']) ?? ''),
+      statusLabel: jsonLocalizedText(json['status_label']),
+      trackingSteps: stepsFromJson(json['tracking_steps']),
     );
+  }
+
+  /// The customer-facing reference, **without** a leading `#` — the
+  /// `parcels_shipment_reference` translation adds one ("Shipment #22").
+  /// Falls back to the bare id.
+  static String referenceFromJson(Map<dynamic, dynamic> json, int id) {
+    final String? raw =
+        jsonString(json['parcel_tracking_number']) ??
+        jsonString(json['tracking_number']) ??
+        jsonString(json['parcel_number']) ??
+        jsonString(json['reference']) ??
+        jsonString(json['code']);
+    final String stripped = (raw ?? '').replaceFirst(RegExp(r'^#+'), '').trim();
+    return stripped.isEmpty ? '$id' : stripped;
+  }
+
+  /// `tracking_steps: [{ status, label, done, current, at }]`. Steps
+  /// without a usable label are skipped.
+  static List<ParcelTrackingStep> stepsFromJson(dynamic json) {
+    if (json is! List) return const <ParcelTrackingStep>[];
+    return json
+        .map((dynamic step) {
+          if (step is! Map) return null;
+          final LocalizedText? label = jsonLocalizedText(step['label']);
+          if (label == null) return null;
+          return ParcelTrackingStep(
+            status: jsonString(step['status']),
+            label: label,
+            done: jsonBool(step['done']) ?? false,
+            current: jsonBool(step['current']) ?? false,
+            at: DateTime.tryParse(jsonString(step['at']) ?? '')?.toLocal(),
+          );
+        })
+        .whereType<ParcelTrackingStep>()
+        .toList(growable: false);
   }
 
   /// `GET /customer/parcels/{id}` → `{ "data": {...} }`; a bare object is
@@ -68,13 +109,18 @@ class ParcelModel extends Parcel {
         .toList(growable: false);
   }
 
-  /// The API guide doesn't list parcel statuses, so this accepts the likely
-  /// spellings of each stage (including the order-flow names the backend
-  /// uses elsewhere). Anything unrecognised reads as
+  /// The documented warehouse statuses (`ARRIVED_AT_WAREHOUSE`,
+  /// `OUT_FOR_DELIVERY`, `FAILED_DELIVERY`, `RETURNED_TO_WAREHOUSE`,
+  /// `DELIVERED`) plus older spellings. Anything unrecognised reads as
   /// [ParcelStatus.processing] — never as a later stage than it is.
   static ParcelStatus statusFromWire(String? value) =>
       switch (value?.toLowerCase()) {
         'delivered' || 'completed' => ParcelStatus.delivered,
+        'failed_delivery' ||
+        'delivery_failed' ||
+        'failed' => ParcelStatus.failedDelivery,
+        'returned_to_warehouse' ||
+        'returned' => ParcelStatus.returnedToWarehouse,
         'out_for_delivery' ||
         'picked_up' ||
         'driver_assigned' ||

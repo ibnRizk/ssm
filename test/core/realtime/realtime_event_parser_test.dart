@@ -5,6 +5,115 @@ import 'package:ssm/core/realtime/realtime_event_parser.dart';
 import 'package:ssm/core/realtime/status_version_gate.dart';
 
 void main() {
+  group('parseRealtimeEvent — warehouse parcels', () {
+    test('ssm.parcel.status_changed reads id, status and version', () {
+      for (final String name in <String>[
+        'ssm.parcel.status_changed',
+        '.ssm.parcel.status_changed',
+      ]) {
+        expect(
+          parseRealtimeEvent(
+            name: name,
+            channelName: 'private-customer.10012',
+            data: <String, dynamic>{
+              'parcel_id': 23,
+              'parcel_tracking_number': 'SSM-P23',
+              'parcel_status': 'OUT_FOR_DELIVERY',
+              'previous_status': 'ARRIVED_AT_WAREHOUSE',
+              'status_label': <String, dynamic>{
+                'ar': 'خرج للتوصيل',
+                'en': 'Out for delivery',
+              },
+              'status_version': '4',
+            },
+          ),
+          const WarehouseParcelStatusChanged(
+            23,
+            status: 'OUT_FOR_DELIVERY',
+            statusVersion: 4,
+          ),
+          reason: name,
+        );
+      }
+    });
+
+    test('is not mistaken for a door-to-door parcel event', () {
+      expect(
+        parseRealtimeEvent(
+          name: 'ssm.parcel.status_changed',
+          channelName: null,
+          data: <String, dynamic>{'parcel_id': 23},
+        ),
+        isA<WarehouseParcelStatusChanged>(),
+      );
+    });
+
+    test('without a parcel id it is dropped', () {
+      expect(
+        parseRealtimeEvent(
+          name: 'ssm.parcel.status_changed',
+          channelName: 'private-customer.1',
+          data: <String, dynamic>{'parcel_status': 'DELIVERED'},
+        ),
+        isNull,
+      );
+    });
+  });
+
+  group('parseRealtimeEvent — notification.created', () {
+    test('carries the type and entity, top-level or nested', () {
+      expect(
+        parseRealtimeEvent(
+          name: 'ssm.notification.created',
+          channelName: null,
+          data: <String, dynamic>{
+            'unread_count': 3,
+            'notification': <String, dynamic>{
+              'type': 'ssm.pharmacy.request_quoted',
+              'entity': <String, dynamic>{
+                'type': 'pharmacy_request',
+                'id': 13,
+              },
+            },
+          },
+        ),
+        const NotificationCreated(
+          unreadCount: 3,
+          type: 'ssm.pharmacy.request_quoted',
+          entityType: 'pharmacy_request',
+          entityId: '13',
+        ),
+      );
+      expect(
+        parseRealtimeEvent(
+          name: 'ssm.notification.created',
+          channelName: null,
+          data: <String, dynamic>{
+            'type': 'ssm.parcel.arrived',
+            'entity_type': 'ssm_parcel',
+            'entity_id': '23',
+          },
+        ),
+        const NotificationCreated(
+          type: 'ssm.parcel.arrived',
+          entityType: 'ssm_parcel',
+          entityId: '23',
+        ),
+      );
+    });
+
+    test('a bare event still parses', () {
+      expect(
+        parseRealtimeEvent(
+          name: 'ssm.notification.created',
+          channelName: null,
+          data: null,
+        ),
+        const NotificationCreated(),
+      );
+    });
+  });
+
   group('parseRealtimeEvent — door-to-door parcels', () {
     test('every status event reads as a status change', () {
       for (final String name in <String>[

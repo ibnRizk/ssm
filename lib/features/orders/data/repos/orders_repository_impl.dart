@@ -3,7 +3,7 @@ import 'package:dartz/dartz.dart';
 import '../../../../core/error/failures.dart';
 import '../../../../core/zone/zone_repository.dart';
 import '../../../../core/zone/zone_scoped_call.dart';
-import '../../../catalog/domain/entities/catalog_page.dart';
+import '../../domain/entities/activity_item.dart';
 import '../../domain/entities/order_list_entry.dart';
 import '../../domain/repos/orders_repository.dart';
 import '../datasources/orders_remote_data_source.dart';
@@ -19,7 +19,7 @@ class OrdersRepositoryImpl implements OrdersRepository {
   });
 
   @override
-  Future<Either<Failure, CatalogPage<OrderListEntry>>> getRunningOrders({
+  Future<Either<Failure, OrdersPage>> getRunningOrders({
     required int page,
     int pageSize = ordersPageSize,
   }) => zoneRepository.inZone(
@@ -27,7 +27,7 @@ class OrdersRepositoryImpl implements OrdersRepository {
   );
 
   @override
-  Future<Either<Failure, CatalogPage<OrderListEntry>>> getPastOrders({
+  Future<Either<Failure, OrdersPage>> getPastOrders({
     required int page,
     int pageSize = ordersPageSize,
   }) => zoneRepository.inZone(

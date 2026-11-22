@@ -7,11 +7,18 @@ import '../../../../core/delivery_otp/delivery_otp.dart';
 import '../../../../core/error/failures.dart';
 import '../../../../core/location/geo_point.dart';
 import '../../../../core/location/location_repository.dart';
+import '../../../../core/realtime/realtime_event.dart';
+import '../../../../core/realtime/realtime_repository.dart';
 import '../../domain/entities/parcel.dart';
 import '../../domain/repos/parcels_repository.dart';
 import 'parcels_state.dart';
 
 /// Screen-scoped (provided at the Parcels tab's route).
+///
+/// With [realtime], a warehouse parcel's `ssm.parcel.status_changed` on the
+/// customer channel refetches that parcel at once (REST stays the source of
+/// truth), and a reconnect refetches the list — the 30-second poll remains
+/// the fallback when the socket is off.
 class ParcelsCubit extends Cubit<ParcelsState> {
   final ParcelsRepository parcelsRepository;
   final LocationRepository locationRepository;
@@ -19,7 +26,27 @@ class ParcelsCubit extends Cubit<ParcelsState> {
   ParcelsCubit({
     required this.parcelsRepository,
     required this.locationRepository,
-  }) : super(const ParcelsInitial());
+    RealtimeRepository? realtime,
+  }) : super(const ParcelsInitial()) {
+    _realtimeSub = realtime?.events.listen(_onRealtime);
+  }
+
+  StreamSubscription<RealtimeEvent>? _realtimeSub;
+
+  void _onRealtime(RealtimeEvent event) {
+    switch (event) {
+      case WarehouseParcelStatusChanged(:final int parcelId):
+        if (state is ParcelsLoaded) {
+          unawaited(refreshParcel(parcelId));
+        } else {
+          unawaited(fetchParcels(silent: true));
+        }
+      case RealtimeReconnected():
+        unawaited(fetchParcels(silent: true));
+      default:
+        break;
+    }
+  }
 
   bool _fetching = false;
 
@@ -271,8 +298,9 @@ class ParcelsCubit extends Cubit<ParcelsState> {
   }
 
   @override
-  Future<void> close() {
+  Future<void> close() async {
     _pollTimer?.cancel();
+    await _realtimeSub?.cancel();
     return super.close();
   }
 }

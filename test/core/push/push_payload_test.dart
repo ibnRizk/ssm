@@ -33,15 +33,26 @@ void main() {
       );
     });
 
-    test('a parcel opens the parcels tab, with or without an id', () {
+    test('a parcel opens its details with an id, the tab without', () {
       expect(
         NotificationTarget.resolve(entityType: 'parcel', entityId: '3'),
-        const ParcelsTarget(),
+        const ParcelTarget(3),
       );
       expect(
         NotificationTarget.resolve(entityType: 'parcel'),
         const ParcelsTarget(),
       );
+    });
+
+    test('a push carries the dedicated ids and type through to its target', () {
+      final PushPayload payload = PushPayload.fromData(<String, dynamic>{
+        'type': 'ssm.pharmacy.request_quoted',
+        'request_id': '13',
+      });
+
+      expect(payload.pharmacyRequestId, '13');
+      expect(payload.target, const PharmacyRequestTarget(13));
+      expect(PushPayload.fromData(payload.toData()), payload);
     });
 
     test('a subscription opens the subscriptions tab', () {

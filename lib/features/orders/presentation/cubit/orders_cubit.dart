@@ -6,33 +6,39 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/error/failures.dart';
 import '../../../../core/realtime/realtime_event.dart';
 import '../../../../core/realtime/realtime_repository.dart';
-import '../../../catalog/domain/entities/catalog_page.dart';
+import '../../domain/entities/activity_item.dart';
 import '../../domain/entities/order_list_entry.dart';
 import '../../domain/repos/orders_repository.dart';
 import 'orders_state.dart';
 
-/// Tab-scoped (provided at the orders route). Pages through the running
-/// and the past orders, each list on its own — a refresh or a page of one
-/// never waits on, or overwrites, the other.
+/// Tab-scoped (provided at the orders route). Pages through the current
+/// and the past activity — store orders, pharmacy requests and parcels —
+/// each list on its own: a refresh or a page of one never waits on, or
+/// overwrites, the other.
 class OrdersCubit extends Cubit<OrdersState> {
   final OrdersRepository repository;
 
-  /// With [realtime], both lists reload when the server reports an order
-  /// changed (its status, or a driver taking it) — a running order moves
-  /// to the past list the moment it's delivered.
+  /// With [realtime], both lists reload when the server reports a change
+  /// to anything they show — an order's status or driver, a parcel's
+  /// status, or a pharmacy notification — so a finished item moves to the
+  /// past list on its own.
   OrdersCubit({required this.repository, RealtimeRepository? realtime})
     : super(const OrdersState()) {
-    _realtimeSub = realtime?.events
-        .where(
-          (RealtimeEvent e) =>
-              e is OrderStatusChanged ||
-              e is DriverAssigned ||
-              e is RealtimeReconnected,
-        )
-        .listen((_) => load());
+    _realtimeSub = realtime?.events.where(_reloads).listen((_) => load());
   }
 
   StreamSubscription<RealtimeEvent>? _realtimeSub;
+
+  static bool _reloads(RealtimeEvent event) => switch (event) {
+    OrderStatusChanged() ||
+    DriverAssigned() ||
+    ParcelStatusChanged() ||
+    WarehouseParcelStatusChanged() ||
+    RealtimeReconnected() => true,
+    NotificationCreated(:final String? type) =>
+      type?.toLowerCase().startsWith('ssm.pharmacy.') ?? false,
+    _ => false,
+  };
 
   @override
   Future<void> close() async {
@@ -59,20 +65,22 @@ class OrdersCubit extends Cubit<OrdersState> {
       _loadFirstPage(section),
   ]);
 
-  void selectFilter(OrdersFilter filter) {
-    if (filter != state.filter) emit(state.withFilter(filter));
+  /// The "Current | Past" switch.
+  void selectSection(OrdersSection section) {
+    if (section != state.section) emit(state.withSection(section));
   }
 
-  /// The end of what the filter shows was reached: pages that list. "All"
-  /// shows the running orders first, so they're paged before the past ones.
-  Future<void> loadMore() => loadMoreOf(switch (state.filter) {
-    OrdersFilter.current => OrdersSection.running,
-    OrdersFilter.past => OrdersSection.past,
-    OrdersFilter.all => switch (state.running) {
-      OrderListLoaded(hasMore: true) => OrdersSection.running,
-      _ => OrdersSection.past,
-    },
-  });
+  /// The type chips — local, over what's loaded.
+  void selectType(ActivityTypeFilter type) {
+    if (type != state.type) emit(state.withType(type));
+  }
+
+  /// The end of the shown list was reached: pages that list. Not under the
+  /// parcels chip — parcels only come on the first page.
+  Future<void> loadMore() async {
+    if (!state.type.pagesFurther) return;
+    await loadMoreOf(state.section);
+  }
 
   /// Fetches [section]'s next page, if any. Ignored while one — or a
   /// first-page load of that list — is in flight.
@@ -93,10 +101,7 @@ class OrdersCubit extends Cubit<OrdersState> {
     );
 
     final int page = current.page + 1;
-    final Either<Failure, CatalogPage<OrderListEntry>> result = await _fetch(
-      section,
-      page,
-    );
+    final Either<Failure, OrdersPage> result = await _fetch(section, page);
     if (isClosed || generation != _generation[section]) return;
 
     result.fold(
@@ -106,16 +111,17 @@ class OrdersCubit extends Cubit<OrdersState> {
           current.copyWith(loadMore: LoadMoreFailed(failure)),
         ),
       ),
-      (CatalogPage<OrderListEntry> next) {
+      (OrdersPage next) {
         final List<OrderListEntry> orders = <OrderListEntry>[
           ...current.orders,
-          ...next.items,
+          ...next.orders,
         ];
         emit(
           state.withList(
             section,
             OrderListLoaded(
               orders: orders,
+              items: _merge(current.items, next.feed),
               totalSize: next.totalSize,
               page: page,
               hasMore: next.hasMoreAfter(orders.length),
@@ -126,13 +132,29 @@ class OrdersCubit extends Cubit<OrdersState> {
     );
   }
 
+  /// [incoming] after [existing], without a record already shown — a page
+  /// may repeat an item that moved between pages since the last fetch.
+  static List<ActivityItem> _merge(
+    List<ActivityItem> existing,
+    List<ActivityItem> incoming,
+  ) {
+    final Set<(ActivityKind, int)> seen = <(ActivityKind, int)>{
+      for (final ActivityItem item in existing) ?item.identity,
+    };
+    return <ActivityItem>[
+      ...existing,
+      for (final ActivityItem item in incoming)
+        if (item.identity == null || seen.add(item.identity!)) item,
+    ];
+  }
+
   Future<void> _loadFirstPage(OrdersSection section) async {
     final int generation = _generation[section] = _generation[section]! + 1;
     _firstPageInFlight.add(section);
     final bool keepVisible = state.of(section) is OrderListLoaded;
     if (!keepVisible) emit(state.withList(section, const OrderListLoading()));
 
-    final Either<Failure, CatalogPage<OrderListEntry>> result;
+    final Either<Failure, OrdersPage> result;
     try {
       result = await _fetch(section, 1);
     } finally {
@@ -160,21 +182,22 @@ class OrdersCubit extends Cubit<OrdersState> {
           );
         }
       },
-      (CatalogPage<OrderListEntry> page) => emit(
+      (OrdersPage page) => emit(
         state.withList(
           section,
           OrderListLoaded(
-            orders: page.items,
+            orders: page.orders,
+            items: _merge(const <ActivityItem>[], page.feed),
             totalSize: page.totalSize,
             page: 1,
-            hasMore: page.hasMoreAfter(page.items.length),
+            hasMore: page.hasMoreAfter(page.orders.length),
           ),
         ),
       ),
     );
   }
 
-  Future<Either<Failure, CatalogPage<OrderListEntry>>> _fetch(
+  Future<Either<Failure, OrdersPage>> _fetch(
     OrdersSection section,
     int page,
   ) => switch (section) {

@@ -13,6 +13,11 @@ class AppNotification extends Equatable {
   final String body;
   final String? entityType;
   final String? entityId;
+
+  /// Dedicated ids from the item's `data`, backing up [entityId] — see
+  /// [NotificationTarget.resolve].
+  final String? parcelId;
+  final String? pharmacyRequestId;
   final bool isRead;
   final DateTime? readAt;
   final DateTime? createdAt;
@@ -29,13 +34,20 @@ class AppNotification extends Equatable {
     this.type,
     this.entityType,
     this.entityId,
+    this.parcelId,
+    this.pharmacyRequestId,
     this.readAt,
     this.createdAt,
     this.occurredAt,
   });
 
-  NotificationTarget get target =>
-      NotificationTarget.resolve(entityType: entityType, entityId: entityId);
+  NotificationTarget get target => NotificationTarget.resolve(
+    entityType: entityType,
+    entityId: entityId,
+    type: type,
+    parcelId: parcelId,
+    pharmacyRequestId: pharmacyRequestId,
+  );
 
   /// The time shown on the row.
   DateTime? get timestamp => occurredAt ?? createdAt;
@@ -47,6 +59,8 @@ class AppNotification extends Equatable {
     body: body,
     entityType: entityType,
     entityId: entityId,
+    parcelId: parcelId,
+    pharmacyRequestId: pharmacyRequestId,
     isRead: true,
     readAt: readAt ?? at,
     createdAt: createdAt,
@@ -61,6 +75,8 @@ class AppNotification extends Equatable {
     body,
     entityType,
     entityId,
+    parcelId,
+    pharmacyRequestId,
     isRead,
     readAt,
     createdAt,

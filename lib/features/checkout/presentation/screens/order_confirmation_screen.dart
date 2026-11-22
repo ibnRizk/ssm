@@ -21,6 +21,7 @@ import '../../../cart/presentation/cubit/cart_cubit.dart';
 import '../../../cart/presentation/cubit/cart_state.dart';
 import '../../domain/entities/order_quote.dart';
 import '../../domain/entities/order_request.dart';
+import '../../domain/repos/checkout_repository.dart';
 import '../cubit/checkout_cubit.dart';
 import '../cubit/checkout_state.dart';
 import '../utils/checkout_messages.dart';
@@ -73,6 +74,7 @@ class OrderConfirmationScreen extends StatelessWidget {
                         quote: quote,
                         onRetry: () =>
                             context.read<CheckoutCubit>().retryQuote(),
+                        onBackToStore: _backToStoreAction(context),
                       ),
                 ),
                 SizedBox(height: AppSpacing.lg.h),
@@ -84,6 +86,20 @@ class OrderConfirmationScreen extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Back to the store the cart is from — Home with the store on top, so Back
+/// from there returns to Home rather than to a checkout that can't proceed.
+/// Null while the cart's store isn't known.
+VoidCallback? _backToStoreAction(BuildContext context) {
+  final CartState cart = context.read<CartCubit>().state;
+  final int? storeId = cart is CartLoaded
+      ? cart.cart.lines.map((CartLine l) => l.storeId).nonNulls.firstOrNull
+      : null;
+  if (storeId == null) return null;
+  return () => GoRouter.of(context)
+    ..go(AppRoutes.home)
+    ..push(AppRoutes.storeDetailsPath(storeId));
 }
 
 class _SectionTitle extends StatelessWidget {
@@ -256,12 +272,23 @@ class _CheckoutFeedbackListenerState extends State<_CheckoutFeedbackListener> {
         BlocListener<CheckoutCubit, CheckoutState>(
           listenWhen: (CheckoutState previous, CheckoutState current) =>
               current.notice != null && previous.notice != current.notice,
-          listener: (BuildContext context, CheckoutState state) =>
-              showAppSnackBar(
-                context: context,
-                message: state.notice!.message,
-                type: ToastType.error,
-              ),
+          listener: (BuildContext context, CheckoutState state) {
+            final CheckoutNotice notice = state.notice!;
+            final VoidCallback? backToStore = _backToStoreAction(context);
+            // The store stopped taking orders between the quote and now:
+            // the server's message, and the way back to the store.
+            if (notice case CheckoutFailed(:final failure)
+                when backToStore != null &&
+                    isStoreUnavailableRefusal(failure)) {
+              _showStoreUnavailable(context, notice.message, backToStore);
+              return;
+            }
+            showAppSnackBar(
+              context: context,
+              message: notice.message,
+              type: ToastType.error,
+            );
+          },
         ),
         BlocListener<CheckoutCubit, CheckoutState>(
           listenWhen: (CheckoutState previous, CheckoutState current) =>
@@ -284,6 +311,30 @@ class _CheckoutFeedbackListenerState extends State<_CheckoutFeedbackListener> {
       ],
       child: widget.child,
     );
+  }
+
+  static Future<void> _showStoreUnavailable(
+    BuildContext context,
+    String message,
+    VoidCallback backToStore,
+  ) async {
+    final bool? back = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext context) => AlertDialog(
+        content: Text(message),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(Strings.cancel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(Strings.checkoutBackToStore),
+          ),
+        ],
+      ),
+    );
+    if (back ?? false) backToStore();
   }
 
   /// The placed order's own total; the quote's if the answer left it out.

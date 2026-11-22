@@ -1,16 +1,16 @@
 import '../../../../core/api/api_endpoints.dart';
 import '../../../../core/api/dio_consumer.dart';
-import '../../../catalog/domain/entities/catalog_page.dart';
+import '../../domain/entities/activity_item.dart';
 import '../../domain/entities/order_list_entry.dart';
 import '../models/orders_models.dart';
 
 abstract class OrdersRemoteDataSource {
-  Future<CatalogPage<OrderListEntry>> getRunningOrders({
+  Future<OrdersPage> getRunningOrders({
     required int page,
     required int limit,
   });
 
-  Future<CatalogPage<OrderListEntry>> getPastOrders({
+  Future<OrdersPage> getPastOrders({
     required int page,
     required int limit,
   });
@@ -24,7 +24,7 @@ class OrdersRemoteDataSourceImpl implements OrdersRemoteDataSource {
   const OrdersRemoteDataSourceImpl({required this.consumer});
 
   @override
-  Future<CatalogPage<OrderListEntry>> getRunningOrders({
+  Future<OrdersPage> getRunningOrders({
     required int page,
     required int limit,
   }) async => OrdersModels.pageFromJson(
@@ -35,7 +35,7 @@ class OrdersRemoteDataSourceImpl implements OrdersRemoteDataSource {
   );
 
   @override
-  Future<CatalogPage<OrderListEntry>> getPastOrders({
+  Future<OrdersPage> getPastOrders({
     required int page,
     required int limit,
   }) async => OrdersModels.pageFromJson(

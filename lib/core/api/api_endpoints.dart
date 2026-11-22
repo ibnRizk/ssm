@@ -186,6 +186,25 @@ abstract class ApiEndpoints {
   // --- Pharmacy requests ---
   /// Multipart: the prescription image travels as the `prescription` file.
   static const String pharmacyRequests = '$_v1/customer/pharmacy-requests';
+  static String pharmacyRequest(int requestId) =>
+      '$pharmacyRequests/$requestId';
+
+  /// The prescription image itself (a byte stream, bearer only).
+  static String pharmacyRequestPrescription(int requestId) =>
+      '${pharmacyRequest(requestId)}/prescription';
+
+  /// Only while quoted; anything else is a 422
+  /// `pharmacy_quote_not_actionable`. Accepting answers the new order's
+  /// `order_id` and `total`.
+  static String pharmacyRequestAcceptQuote(int requestId) =>
+      '${pharmacyRequest(requestId)}/accept-quote';
+  static String pharmacyRequestRejectQuote(int requestId) =>
+      '${pharmacyRequest(requestId)}/reject-quote';
+
+  // --- Support (public) ---
+  /// `business_name`, `phone`, `whatsapp`, `email`, `address`,
+  /// `working_hours`, `faqs` — no token needed.
+  static const String supportInfo = '$_v1/customer/support-info';
 
   // --- Delivery subscriptions ---
   /// Takes the zone as the `zone_id` query parameter.

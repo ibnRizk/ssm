@@ -32,8 +32,10 @@ class RealtimeRepositoryImpl implements RealtimeRepository {
     StatusVersionGate? gate,
   }) : _gate = gate ?? StatusVersionGate();
 
-  /// Parcels and orders have separate id spaces, so separate gates.
+  /// Orders, door-to-door parcels and warehouse parcels have separate id
+  /// spaces, so separate gates.
   final StatusVersionGate _parcelGate = StatusVersionGate();
+  final StatusVersionGate _warehouseParcelGate = StatusVersionGate();
 
   final StreamController<RealtimeEvent> _events =
       StreamController<RealtimeEvent>.broadcast();
@@ -100,6 +102,7 @@ class RealtimeRepositoryImpl implements RealtimeRepository {
     _watched.clear();
     _gate.reset();
     _parcelGate.reset();
+    _warehouseParcelGate.reset();
     await _framesSub?.cancel();
     await _establishedSub?.cancel();
     _framesSub = null;
@@ -159,6 +162,8 @@ class RealtimeRepositoryImpl implements RealtimeRepository {
       ),
       ParcelStatusChanged(:final parcelId, :final statusVersion) =>
         _parcelGate.admit(parcelId, statusVersion),
+      WarehouseParcelStatusChanged(:final parcelId, :final statusVersion) =>
+        _warehouseParcelGate.admit(parcelId, statusVersion),
       _ => true,
     };
     if (admitted) _events.add(event);

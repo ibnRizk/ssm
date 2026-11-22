@@ -57,6 +57,37 @@ void main() {
         throwsA(isA<ServerException>()),
       );
     });
+
+    // The courier confirming the cash now marks the order paid.
+    test('reads a delivered cash order as paid in cash', () {
+      final OrderSummary summary = OrderTrackingModels.summaryFromJson(
+        <String, dynamic>{
+          'id': 100089,
+          'payment_status': 'PAID',
+          'payment_method': 'cash_on_delivery',
+        },
+      );
+
+      expect(summary.paymentStatus, 'paid');
+      expect(summary.isPaid, isTrue);
+      expect(summary.isCash, isTrue);
+    });
+
+    test('unpaid, or paid another way, is not "paid in cash"', () {
+      final OrderSummary unpaid = OrderTrackingModels.summaryFromJson(
+        <String, dynamic>{'id': 1, 'payment_status': 'unpaid'},
+      );
+      final OrderSummary card = OrderTrackingModels.summaryFromJson(
+        <String, dynamic>{
+          'id': 1,
+          'payment_status': 'paid',
+          'payment_method': 'digital_payment',
+        },
+      );
+
+      expect(unpaid.isPaid, isFalse);
+      expect(card.isPaid && card.isCash, isFalse);
+    });
   });
 
   group('OrderTrackingModels.linesFromJson', () {

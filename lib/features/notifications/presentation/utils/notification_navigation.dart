@@ -21,8 +21,14 @@ void openNotificationTarget(
       router.push(AppRoutes.orderTrackingPath(orderId));
     case C2cParcelTarget(:final int parcelId):
       router.push(AppRoutes.c2cParcelPath(parcelId));
+    // The details live inside the Parcels tab (its cubit is provided
+    // there), so this switches to the tab with the details on top.
+    case ParcelTarget(:final int parcelId):
+      router.go(AppRoutes.parcelDetailPath(parcelId));
     case ParcelsTarget():
       router.go(AppRoutes.parcels);
+    case PharmacyRequestTarget(:final int requestId):
+      router.push(AppRoutes.pharmacyRequestPath(requestId));
     case SubscriptionsTarget():
       router.go(AppRoutes.subscriptions);
     case InboxTarget():
@@ -33,7 +39,10 @@ void openNotificationTarget(
 /// The icon a notification row shows for its target.
 IconData notificationTargetIcon(NotificationTarget target) => switch (target) {
   OrderTarget() => Icons.receipt_long_rounded,
-  ParcelsTarget() || C2cParcelTarget() => Icons.inventory_2_rounded,
+  ParcelTarget() ||
+  ParcelsTarget() ||
+  C2cParcelTarget() => Icons.inventory_2_rounded,
+  PharmacyRequestTarget() => Icons.medication_rounded,
   SubscriptionsTarget() => Icons.star_rounded,
   InboxTarget() => Icons.notifications_rounded,
 };

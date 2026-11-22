@@ -6,11 +6,14 @@ import 'package:ssm/core/delivery_otp/delivery_otp.dart';
 import 'package:ssm/core/error/failures.dart';
 import 'package:ssm/core/location/geo_point.dart';
 import 'package:ssm/core/location/location_repository.dart';
+import 'package:ssm/core/realtime/realtime_event.dart';
 import 'package:ssm/features/parcels/domain/entities/parcel.dart';
 import 'package:ssm/features/parcels/domain/repos/parcels_repository.dart';
 import 'package:ssm/features/parcels/presentation/cubit/parcels_cubit.dart';
 import 'package:ssm/features/parcels/presentation/cubit/parcels_state.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../../helpers/fake_realtime_repository.dart';
 
 const Parcel _atWarehouse = Parcel(
   id: 2048,
@@ -803,6 +806,75 @@ void main() {
         // 1 initial load + 10 poll ticks = 11 calls.
         expect(syncParcels.listCalls, 11);
       });
+    });
+  });
+
+  group('realtime', () {
+    late FakeRealtimeRepository realtime;
+
+    setUp(() async {
+      await cubit.close();
+      realtime = FakeRealtimeRepository();
+      cubit = ParcelsCubit(
+        parcelsRepository: parcels,
+        locationRepository: location,
+        realtime: realtime,
+      );
+    });
+
+    test('a warehouse parcel status change refetches that parcel', () async {
+      await loadWith(<Parcel>[_atWarehouse]);
+
+      realtime.emit(
+        const WarehouseParcelStatusChanged(2048, status: 'OUT_FOR_DELIVERY'),
+      );
+      parcels.one.complete(
+        const Right<Failure, Parcel>(
+          Parcel(
+            id: 2048,
+            reference: 'SSM-P2048',
+            status: ParcelStatus.outForDelivery,
+            paymentType: ParcelPaymentType.cod,
+            codAmount: 45,
+            deliveryFee: 0,
+            currency: 'SAR',
+          ),
+        ),
+      );
+      await pumpEventQueue();
+
+      expect(parcels.detailRequests, <int>[2048]);
+      expect(loaded().parcels.single.status, ParcelStatus.outForDelivery);
+    });
+
+    test('before the list loads, a change fetches the list', () async {
+      realtime.emit(const WarehouseParcelStatusChanged(2048));
+
+      expect(parcels.listCalls, 1);
+      expect(parcels.detailRequests, isEmpty);
+      parcels.list.complete(const Right<Failure, List<Parcel>>(<Parcel>[]));
+    });
+
+    test('a reconnect refetches the list', () async {
+      await loadWith(<Parcel>[_atWarehouse]);
+      final int before = parcels.listCalls;
+
+      realtime.emit(const RealtimeReconnected());
+
+      expect(parcels.listCalls, before + 1);
+      parcels.list.complete(const Right<Failure, List<Parcel>>(<Parcel>[]));
+    });
+
+    test('door-to-door and order events are ignored', () async {
+      await loadWith(<Parcel>[_atWarehouse]);
+      final int before = parcels.listCalls;
+
+      realtime
+        ..emit(const ParcelStatusChanged(2048, statusVersion: 2))
+        ..emit(const OrderStatusChanged(2048));
+
+      expect(parcels.listCalls, before);
+      expect(parcels.detailRequests, isEmpty);
     });
   });
 }

@@ -86,15 +86,48 @@ final class ParcelDriverLocationUpdated extends ParcelRealtimeEvent {
   List<Object?> get props => [parcelId, location, heading, recordedAt];
 }
 
+/// `.ssm.parcel.status_changed` on `private-customer.{id}` — an
+/// admin-created **warehouse** parcel moved. Warehouse and door-to-door
+/// parcel ids are separate id spaces, so this is its own event with its own
+/// version gate. Only versions newer than any already seen reach listeners.
+final class WarehouseParcelStatusChanged extends RealtimeEvent {
+  final int parcelId;
+
+  /// The raw `parcel_status`, e.g. `OUT_FOR_DELIVERY`.
+  final String? status;
+  final int? statusVersion;
+
+  const WarehouseParcelStatusChanged(
+    this.parcelId, {
+    this.status,
+    this.statusVersion,
+  });
+
+  @override
+  List<Object?> get props => [parcelId, status, statusVersion];
+}
+
 /// `.ssm.notification.created`.
 final class NotificationCreated extends RealtimeEvent {
   /// The inbox's unread count after it, when the event carried it.
   final int? unreadCount;
 
-  const NotificationCreated({this.unreadCount});
+  /// The notification's `type` (e.g. `ssm.pharmacy.request_quoted`) and
+  /// what it's about, when the event carried them — lets an open screen
+  /// refresh only for its own record.
+  final String? type;
+  final String? entityType;
+  final String? entityId;
+
+  const NotificationCreated({
+    this.unreadCount,
+    this.type,
+    this.entityType,
+    this.entityId,
+  });
 
   @override
-  List<Object?> get props => [unreadCount];
+  List<Object?> get props => [unreadCount, type, entityType, entityId];
 }
 
 /// The socket came back after a drop. Events sent meanwhile were missed,

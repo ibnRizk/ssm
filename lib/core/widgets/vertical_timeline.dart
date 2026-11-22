@@ -11,13 +11,20 @@ enum TimelineStepState { completed, active, pending }
 
 class TimelineStep {
   final String title;
+
+  /// Empty for no subtitle line.
   final String subtitle;
   final TimelineStepState state;
+
+  /// Something went wrong at this step (a failed delivery, a return) — a
+  /// reached alert step is drawn in the error colour.
+  final bool isAlert;
 
   const TimelineStep({
     required this.title,
     required this.subtitle,
     required this.state,
+    this.isAlert = false,
   });
 }
 
@@ -91,16 +98,22 @@ class _TimelineRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final AppColors c = context.colors;
-    final Color dotColor = switch (step.state) {
-      TimelineStepState.completed => completedColor,
-      TimelineStepState.active => activeColor,
-      TimelineStepState.pending => pendingColor,
-    };
-    final Color titleColor = switch (step.state) {
-      TimelineStepState.completed => c.textPrimary,
-      TimelineStepState.active => activeTitleColor,
-      TimelineStepState.pending => c.textSecondary,
-    };
+    final bool alert =
+        step.isAlert && step.state != TimelineStepState.pending;
+    final Color dotColor = alert
+        ? c.error
+        : switch (step.state) {
+            TimelineStepState.completed => completedColor,
+            TimelineStepState.active => activeColor,
+            TimelineStepState.pending => pendingColor,
+          };
+    final Color titleColor = alert
+        ? c.error
+        : switch (step.state) {
+            TimelineStepState.completed => c.textPrimary,
+            TimelineStepState.active => activeTitleColor,
+            TimelineStepState.pending => c.textSecondary,
+          };
     final Color lineColor = step.state == TimelineStepState.completed
         ? completedColor
         : pendingColor;
@@ -140,11 +153,13 @@ class _TimelineRow extends StatelessWidget {
                     step.title,
                     style: AppTextStyles.titleSmall(color: titleColor),
                   ),
-                  SizedBox(height: 2.h),
-                  Text(
-                    step.subtitle,
-                    style: AppTextStyles.caption(color: c.textSecondary),
-                  ),
+                  if (step.subtitle.isNotEmpty) ...<Widget>[
+                    SizedBox(height: 2.h),
+                    Text(
+                      step.subtitle,
+                      style: AppTextStyles.caption(color: c.textSecondary),
+                    ),
+                  ],
                 ],
               ),
             ),

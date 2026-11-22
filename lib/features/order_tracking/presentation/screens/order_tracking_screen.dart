@@ -7,6 +7,7 @@ import '../../../../config/routes/app_routes.dart';
 import '../../../../core/error/failures.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_dimens.dart';
+import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/utils/failure_message.dart';
 import '../../../../core/utils/values/launch_url_method.dart';
 import '../../../../core/utils/values/strings.dart';
@@ -15,6 +16,7 @@ import '../../../../core/widgets/app_snack_bar.dart';
 import '../../../../core/widgets/delivery_otp_card.dart';
 import '../../../../core/widgets/error_text.dart';
 import '../../../../core/widgets/simple_app_bar.dart';
+import '../../domain/entities/order_status.dart';
 import '../../domain/entities/order_tracking.dart';
 import '../cubit/order_tracking_cubit.dart';
 import '../cubit/order_tracking_state.dart';
@@ -151,6 +153,16 @@ class _TrackingContent extends StatelessWidget {
               stale: state.stale,
               waiting: state.status.isLookingForCourier,
             ),
+            // Delivered and the courier confirmed the cash.
+            if (state.status == OrderStatus.delivered &&
+                state.summary.isPaid &&
+                state.summary.isCash) ...<Widget>[
+              SizedBox(height: AppSpacing.md.h),
+              const Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: _PaidChip(),
+              ),
+            ],
             if (state.status.needsDeliveryOtp) ...<Widget>[
               SizedBox(height: AppSpacing.lg.h),
               DeliveryOtpCard(
@@ -185,6 +197,37 @@ class _TrackingContent extends StatelessWidget {
             ],
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// "Paid (cash)" — a delivered cash order whose cash the courier collected.
+class _PaidChip extends StatelessWidget {
+  const _PaidChip();
+
+  @override
+  Widget build(BuildContext context) {
+    final AppColors c = context.colors;
+    return Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: AppSpacing.sm.w,
+        vertical: AppSpacing.xxs.h,
+      ),
+      decoration: BoxDecoration(
+        color: c.successLight,
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Icon(Icons.check_circle_rounded, size: 16.r, color: c.success),
+          SizedBox(width: AppSpacing.xxs.w),
+          Text(
+            Strings.orderTrackingPaidCash,
+            style: AppTextStyles.label(color: c.success),
+          ),
+        ],
       ),
     );
   }

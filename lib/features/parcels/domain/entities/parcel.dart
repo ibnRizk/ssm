@@ -1,19 +1,58 @@
 import 'package:equatable/equatable.dart';
 
 import '../../../../core/location/geo_point.dart';
+import '../../../../core/utils/localized_text.dart';
 
-/// Where a warehouse parcel is. The API doesn't document its raw values;
-/// see `ParcelModel.statusFromWire` for the mapping.
+/// Where a warehouse parcel is — see `ParcelModel.statusFromWire` for the
+/// wire values (`ARRIVED_AT_WAREHOUSE`, `OUT_FOR_DELIVERY`,
+/// `FAILED_DELIVERY`, `RETURNED_TO_WAREHOUSE`, `DELIVERED`).
 ///
-/// **Declaration order is delivery order** — the tracking timeline compares
-/// positions (`index`) to decide which steps are done. A unit test pins
-/// this order; add a new stage where it happens in real life.
+/// Not linear: a failed delivery is retried or returned to the warehouse,
+/// and a returned parcel is assigned again. The local fallback timeline
+/// maps each status explicitly (`ParcelLabels.timeline`) rather than
+/// comparing positions.
 enum ParcelStatus {
   /// Created by an admin, not yet received at the warehouse.
   processing,
   atWarehouse,
   outForDelivery,
+
+  /// The driver tried and couldn't deliver; they retry or bring it back.
+  failedDelivery,
+
+  /// Back at the warehouse with no driver, waiting to be assigned again.
+  returnedToWarehouse,
   delivered,
+}
+
+/// One row of the server's ready-to-draw `tracking_steps` (parcel
+/// details only). [status] is the raw wire value, so a failed-delivery or
+/// returned step can be told apart.
+class ParcelTrackingStep extends Equatable {
+  final String? status;
+  final LocalizedText label;
+  final bool done;
+  final bool current;
+
+  /// When the step was reached, if it was.
+  final DateTime? at;
+
+  const ParcelTrackingStep({
+    required this.label,
+    required this.done,
+    required this.current,
+    this.status,
+    this.at,
+  });
+
+  /// A failed attempt or a return — drawn as an alert.
+  bool get isSetback => switch (status?.toLowerCase()) {
+    'failed_delivery' || 'returned_to_warehouse' => true,
+    _ => false,
+  };
+
+  @override
+  List<Object?> get props => [status, label, done, current, at];
 }
 
 enum ParcelPaymentType {
@@ -45,6 +84,13 @@ class Parcel extends Equatable {
   final String? deliveryAddress;
   final DateTime? updatedAt;
 
+  /// The server's own wording of [status], when it sent one.
+  final LocalizedText? statusLabel;
+
+  /// The server's ready-to-draw timeline (parcel details only); empty
+  /// when it sent none — the app then draws its own from [status].
+  final List<ParcelTrackingStep> trackingSteps;
+
   const Parcel({
     required this.id,
     required this.reference,
@@ -56,6 +102,8 @@ class Parcel extends Equatable {
     this.dropoffLocation,
     this.deliveryAddress,
     this.updatedAt,
+    this.statusLabel,
+    this.trackingSteps = const <ParcelTrackingStep>[],
   });
 
   bool get hasDropoffLocation => dropoffLocation != null;
@@ -67,10 +115,13 @@ class Parcel extends Equatable {
   /// The backend refuses a drop-off once the parcel is delivered.
   bool get acceptsDropoffLocation => status != ParcelStatus.delivered;
 
-  /// The app offers the drop-off action only at the warehouse: before that
-  /// there's nothing to deliver yet, and once out for delivery the driver
-  /// already left with the location they had.
-  bool get offersDropoffAction => status == ParcelStatus.atWarehouse;
+  /// The app offers the drop-off action while the parcel sits at the
+  /// warehouse — first arrival, or back after a failed delivery (a wrong
+  /// location is a common reason). Before that there's nothing to deliver
+  /// yet, and once out for delivery the driver already left.
+  bool get offersDropoffAction =>
+      status == ParcelStatus.atWarehouse ||
+      status == ParcelStatus.returnedToWarehouse;
 
   /// Waiting on the customer: at the warehouse, no drop-off sent yet.
   bool get awaitsDropoffLocation =>
@@ -103,6 +154,8 @@ class Parcel extends Equatable {
     dropoffLocation,
     deliveryAddress,
     updatedAt,
+    statusLabel,
+    trackingSteps,
   ];
 }
 

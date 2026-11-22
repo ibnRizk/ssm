@@ -14,6 +14,27 @@ abstract final class OrderRefusalCode {
   static const String orderAmount = 'order_amount';
 }
 
+/// Whether a quote or place refusal says the store isn't taking orders
+/// right now (closed by its hours or the merchant's availability switch).
+///
+/// The backend answers that with a 422 (or a legacy 403) whose code isn't
+/// documented, so this matches leniently: a code or message mentioning the
+/// store being closed or unavailable, in either language. Its message is
+/// shown as is; the screen adds a way back to the store.
+bool isStoreUnavailableRefusal(Failure failure) {
+  final (String? code, String? message) = switch (failure) {
+    ServerFailure(:final code, :final message) => (code, message),
+    ForbiddenFailure(:final code, :final message) => (code, message),
+    _ => (null, null),
+  };
+  final String haystack = '${code ?? ''} ${message ?? ''}'.toLowerCase();
+  if (haystack.trim().isEmpty) return false;
+  return RegExp(
+    r'closed|not[\s_-]?open|unavailable|not[\s_-]?available|not[\s_-]?accepting'
+    r'|مغلق|غير متاح|لا يستقبل',
+  ).hasMatch(haystack);
+}
+
 /// 409 codes of `order/place`'s idempotency, as [ConflictFailure.code].
 abstract final class IdempotencyCode {
   /// The first request with this key is still being processed — its

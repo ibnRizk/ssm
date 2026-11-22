@@ -1,26 +1,60 @@
 import 'package:equatable/equatable.dart';
 
 /// Where tapping a notification leads — from a push (any app state) or an
-/// inbox row. Resolved from the backend's `entity_type` / `entity_id`.
+/// inbox row. Resolved from the backend's `entity_type` / `entity_id`, and
+/// the notification `type` when the entity doesn't settle it.
 sealed class NotificationTarget extends Equatable {
   const NotificationTarget();
 
   /// Spellings vary across the backend (`order`, `orders`,
   /// `App\Models\Order`, `PharmacyRequest`, `pharmacy_request`), so the
-  /// type is reduced to bare lowercase letters before matching. Anything
-  /// unknown — or a known type without a usable id — opens the inbox,
-  /// never a wrong screen.
-  factory NotificationTarget.resolve({String? entityType, String? entityId}) {
-    final String type = _normalize(entityType);
-    final int? id = int.tryParse(entityId?.trim() ?? '');
-    return switch (type) {
+  /// entity type is reduced to bare lowercase letters before matching.
+  /// When it names nothing known, a `type` of `ssm.parcel.*` (warehouse
+  /// parcel) or `ssm.pharmacy.*` decides. Anything unknown — or a known
+  /// type without a usable id — opens the inbox (warehouse parcels: their
+  /// tab), never a wrong screen.
+  ///
+  /// [parcelId] and [pharmacyRequestId] are the dedicated ids some payloads
+  /// carry (`parcel_id`, `pharmacy_request_id` / `request_id`); they back
+  /// up [entityId] for their own kind only.
+  factory NotificationTarget.resolve({
+    String? entityType,
+    String? entityId,
+    String? type,
+    String? parcelId,
+    String? pharmacyRequestId,
+  }) {
+    final String entity = _normalize(entityType);
+    final int? id = _id(entityId);
+    final String kind = type?.trim().toLowerCase() ?? '';
+
+    NotificationTarget warehouseParcel() =>
+        switch (id ?? _id(parcelId)) {
+          final int parcel => ParcelTarget(parcel),
+          null => const ParcelsTarget(),
+        };
+    NotificationTarget pharmacyRequest() =>
+        switch (id ?? _id(pharmacyRequestId)) {
+          final int request => PharmacyRequestTarget(request),
+          null => const InboxTarget(),
+        };
+
+    return switch (entity) {
       'order' || 'orders' when id != null => OrderTarget(id),
       // `c2c_parcel` / `SsmC2cParcel` — digits are stripped, hence `cc`.
       'ccparcel' ||
       'ccparcels' ||
       'ssmccparcel' when id != null => C2cParcelTarget(id),
-      'parcel' || 'parcels' => const ParcelsTarget(),
+      'parcel' ||
+      'parcels' ||
+      'ssmparcel' ||
+      'warehouseparcel' => warehouseParcel(),
+      'pharmacyrequest' ||
+      'pharmacyrequests' ||
+      'ssmpharmacyrequest' => pharmacyRequest(),
       'subscription' || 'subscriptions' => const SubscriptionsTarget(),
+      _ when kind.startsWith('ssm.parcel.') => warehouseParcel(),
+      _ when kind.startsWith('ssm.pharmacy.') => pharmacyRequest(),
       _ => const InboxTarget(),
     };
   }
@@ -31,6 +65,8 @@ sealed class NotificationTarget extends Equatable {
     final String last = raw.split(RegExp(r'[\\/.]')).last;
     return last.toLowerCase().replaceAll(RegExp('[^a-z]'), '');
   }
+
+  static int? _id(String? raw) => int.tryParse(raw?.trim() ?? '');
 
   @override
   List<Object?> get props => [];
@@ -56,10 +92,29 @@ final class C2cParcelTarget extends NotificationTarget {
   List<Object?> get props => [parcelId];
 }
 
-/// The Parcels tab. Warehouse parcels have no single-parcel screen; the tab
-/// lists them.
+/// One admin-created (warehouse) parcel's details screen.
+final class ParcelTarget extends NotificationTarget {
+  final int parcelId;
+
+  const ParcelTarget(this.parcelId);
+
+  @override
+  List<Object?> get props => [parcelId];
+}
+
+/// The Parcels tab — for a warehouse-parcel notification without an id.
 final class ParcelsTarget extends NotificationTarget {
   const ParcelsTarget();
+}
+
+/// One pharmacy request's details — its quote, or why it was declined.
+final class PharmacyRequestTarget extends NotificationTarget {
+  final int requestId;
+
+  const PharmacyRequestTarget(this.requestId);
+
+  @override
+  List<Object?> get props => [requestId];
 }
 
 final class SubscriptionsTarget extends NotificationTarget {

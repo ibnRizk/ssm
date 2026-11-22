@@ -1,6 +1,6 @@
 import '../../../../core/api/json_readers.dart';
 import '../../../../core/error/exceptions.dart';
-import '../../../catalog/domain/entities/catalog_page.dart';
+import '../../domain/entities/activity_item.dart';
 import '../../domain/entities/order_list_entry.dart';
 
 /// Parsers for the legacy order lists and details. Each throws
@@ -9,19 +9,78 @@ import '../../domain/entities/order_list_entry.dart';
 /// backend versions.
 abstract final class OrdersModels {
   /// `order/running-orders` and `order/list`: `{ total_size, limit, offset,
-  /// orders: [...] }`. Unusable orders are skipped.
-  static CatalogPage<OrderListEntry> pageFromJson(dynamic json) {
+  /// orders: [...], pharmacy_requests: [...], parcels: [...], feed: [...] }`.
+  /// Unusable orders and feed items are skipped. Without a `feed` (an older
+  /// backend), the feed is one card per order.
+  static OrdersPage pageFromJson(dynamic json) {
     final dynamic orders = json is Map ? json['orders'] : null;
     if (orders is! List) throw const ServerException();
     final List<OrderListEntry> items = orders
         .map(_entryFromJson)
         .whereType<OrderListEntry>()
         .toList(growable: false);
-    return CatalogPage<OrderListEntry>(
-      items: items,
-      totalSize: jsonInt((json as Map)['total_size']) ?? items.length,
+    final int totalSize =
+        jsonInt((json as Map)['total_size']) ?? items.length;
+    final dynamic feed = json['feed'];
+    if (feed is! List) {
+      return OrdersPage.ordersOnly(items, totalSize: totalSize);
+    }
+    final Map<int, OrderListEntry> byId = <int, OrderListEntry>{
+      for (final OrderListEntry order in items) order.id: order,
+    };
+    return OrdersPage(
+      orders: items,
+      feed: feed
+          .map(feedItemFromJson)
+          .whereType<ActivityItem>()
+          .map(
+            (ActivityItem item) => item.kind == ActivityKind.order
+                ? item.withOrder(byId[item.id])
+                : item,
+          )
+          .toList(growable: false),
+      totalSize: totalSize,
     );
   }
+
+  /// One `feed` card: `{ kind, id?, entity_id?, title, reference, status,
+  /// status_label, is_current, amount, currency, items_count, created_at,
+  /// details_path }`. Null for an unknown `kind`.
+  static ActivityItem? feedItemFromJson(dynamic json) {
+    if (json is! Map) return null;
+    final ActivityKind? kind = kindFromWire(jsonString(json['kind']));
+    if (kind == null) return null;
+    final String? detailsPath = jsonString(json['details_path']);
+    final String? createdAt = jsonString(json['created_at']);
+    return ActivityItem(
+      kind: kind,
+      id:
+          jsonInt(json['id']) ??
+          jsonInt(json['entity_id']) ??
+          jsonTrailingId(detailsPath),
+      title: jsonString(json['title']),
+      reference: jsonString(
+        json['reference'],
+      )?.replaceFirst(RegExp(r'^#+'), ''),
+      status: jsonString(json['status']),
+      statusLabel: jsonLocalizedText(json['status_label']),
+      isCurrent: jsonBool(json['is_current']) ?? false,
+      amount: jsonDouble(json['amount']),
+      currency: jsonString(json['currency']) ?? 'SAR',
+      itemsCount: jsonInt(json['items_count']),
+      createdAt: createdAt == null ? null : DateTime.tryParse(createdAt),
+      detailsPath: detailsPath,
+    );
+  }
+
+  static ActivityKind? kindFromWire(String? value) =>
+      switch (value?.toLowerCase().replaceAll('-', '_')) {
+        'order' || 'store_order' => ActivityKind.order,
+        'pharmacy_request' || 'pharmacy' => ActivityKind.pharmacyRequest,
+        'parcel' || 'warehouse_parcel' || 'admin_parcel' => ActivityKind.parcel,
+        'c2c_parcel' || 'c2c' => ActivityKind.c2cParcel,
+        _ => null,
+      };
 
   /// `{ id, order_status, order_amount, created_at, store_id, store: { id,
   /// name }, module: { module_type }, details_count, details? }`.

@@ -59,6 +59,7 @@ import 'features/notifications/notifications_injection.dart';
 import 'features/restaurants/restaurants_injection.dart';
 import 'features/splash/splash_injection.dart';
 import 'features/subscriptions/subscriptions_injection.dart';
+import 'features/support/support_injection.dart';
 
 /// Composition root.
 ///
@@ -111,6 +112,7 @@ abstract class ServiceLocator {
     await initRestaurantsFeatureInjection();
     await initSubscriptionsFeatureInjection();
     await initNotificationsFeatureInjection();
+    await initSupportFeatureInjection();
     // Register new features here.
   }
 

@@ -15,6 +15,7 @@ Future<void> initParcelsFeatureInjection() async {
     () => ParcelsCubit(
       parcelsRepository: ServiceLocator.instance(),
       locationRepository: ServiceLocator.instance(),
+      realtime: ServiceLocator.instance(),
     ),
   );
 

@@ -3,7 +3,7 @@ import 'package:ssm/core/api/api_endpoints.dart';
 import 'package:ssm/core/error/exceptions.dart';
 import 'package:ssm/core/error/failures.dart';
 import 'package:ssm/core/zone/zone_repository.dart';
-import 'package:ssm/features/catalog/domain/entities/catalog_page.dart';
+import 'package:ssm/features/orders/domain/entities/activity_item.dart';
 import 'package:ssm/features/orders/data/datasources/orders_remote_data_source.dart';
 import 'package:ssm/features/orders/data/models/orders_models.dart';
 import 'package:ssm/features/orders/data/repos/orders_repository_impl.dart';
@@ -39,7 +39,7 @@ Map<String, dynamic> _page(List<Object?> orders, {int? total}) =>
 void main() {
   group('OrdersModels.pageFromJson', () {
     test('reads status, amount, date, store and item count', () {
-      final CatalogPage<OrderListEntry> page = OrdersModels.pageFromJson(
+      final OrdersPage page = OrdersModels.pageFromJson(
         _page(<Object?>[
           <String, dynamic>{
             'id': 1048,
@@ -56,7 +56,7 @@ void main() {
 
       expect(page.totalSize, 12);
       expect(
-        page.items.single,
+        page.orders.single,
         OrderListEntry(
           id: 1048,
           status: OrderListStatus.preparing,
@@ -88,7 +88,7 @@ void main() {
             ],
           },
         ]),
-      ).items.single;
+      ).orders.single;
 
       expect(entry.items, const <OrderItemSummary>[
         OrderItemSummary(name: 'Burger', quantity: 2),
@@ -98,7 +98,7 @@ void main() {
     });
 
     test('skips orders without an id; total falls back to the count', () {
-      final CatalogPage<OrderListEntry> page = OrdersModels.pageFromJson(
+      final OrdersPage page = OrdersModels.pageFromJson(
         _page(<Object?>[
           <String, dynamic>{'order_status': 'pending'},
           'junk',
@@ -106,10 +106,10 @@ void main() {
         ]),
       );
 
-      expect(page.items.map((OrderListEntry e) => e.id), <int>[2]);
+      expect(page.orders.map((OrderListEntry e) => e.id), <int>[2]);
       expect(page.totalSize, 1);
-      expect(page.items.single.status, OrderListStatus.pending);
-      expect(page.items.single.storeKind, OrderStoreKind.other);
+      expect(page.orders.single.status, OrderListStatus.pending);
+      expect(page.orders.single.storeKind, OrderStoreKind.other);
     });
 
     test('throws ServerException without an orders list', () {
@@ -117,6 +117,131 @@ void main() {
         () => OrdersModels.pageFromJson(<String, dynamic>{'orders': null}),
         throwsA(isA<ServerException>()),
       );
+    });
+
+    test('without a feed, there is one order card per order', () {
+      final OrdersPage page = OrdersModels.pageFromJson(
+        _page(<Object?>[
+          <String, dynamic>{'id': 5, 'order_status': 'delivered'},
+        ]),
+      );
+
+      final ActivityItem card = page.feed.single;
+      expect(card.kind, ActivityKind.order);
+      expect(card.id, 5);
+      expect(card.isCurrent, isFalse);
+      expect(card.order, page.orders.single);
+    });
+  });
+
+  group('OrdersModels feed', () {
+    Map<String, dynamic> feedPage(List<Object?> feed) => <String, dynamic>{
+      ..._page(<Object?>[
+        <String, dynamic>{
+          'id': 100089,
+          'order_status': 'pending',
+          'store': <String, dynamic>{'name': 'Mazaq'},
+          'details_count': 2,
+        },
+      ], total: 1),
+      'pharmacy_requests': <dynamic>[],
+      'parcels': <dynamic>[],
+      'feed': feed,
+    };
+
+    test('reads every kind, keeping the server order', () {
+      final OrdersPage page = OrdersModels.pageFromJson(
+        feedPage(<Object?>[
+          <String, dynamic>{
+            'kind': 'parcel',
+            'id': 23,
+            'title': 'Shipment',
+            'reference': '#SSM-P23',
+            'status': 'OUT_FOR_DELIVERY',
+            'status_label': 'قيد التوصيل',
+            'is_current': true,
+            'created_at': '2026-11-16T20:00:00Z',
+            'details_path': '/customer/parcels/23',
+          },
+          <String, dynamic>{
+            'kind': 'order',
+            'id': 100089,
+            'status': 'pending_merchant',
+            'status_label': <String, dynamic>{
+              'ar': 'بانتظار المتجر',
+              'en': 'Awaiting store',
+            },
+            'is_current': true,
+            'amount': '107',
+            'currency': 'SAR',
+            'items_count': 2,
+          },
+          <String, dynamic>{
+            'kind': 'pharmacy_request',
+            'status': 'quoted',
+            'details_path': '/customer/pharmacy-requests/13',
+          },
+          <String, dynamic>{
+            'kind': 'c2c_parcel',
+            'entity_id': '14',
+            'reference': 'C2C-261112-MPZXNA',
+          },
+        ]),
+      );
+
+      expect(page.feed.map((ActivityItem i) => i.kind), <ActivityKind>[
+        ActivityKind.parcel,
+        ActivityKind.order,
+        ActivityKind.pharmacyRequest,
+        ActivityKind.c2cParcel,
+      ]);
+      expect(page.feed.map((ActivityItem i) => i.id), <int>[
+        23,
+        100089,
+        13,
+        14,
+      ]);
+
+      final ActivityItem parcel = page.feed[0];
+      expect(parcel.reference, 'SSM-P23', reason: 'no doubled #');
+      expect(parcel.statusLabel!.resolve('en'), 'قيد التوصيل');
+      expect(parcel.isCurrent, isTrue);
+      expect(parcel.createdAt, DateTime.utc(2026, 11, 16, 20));
+
+      final ActivityItem order = page.feed[1];
+      expect(order.statusLabel!.resolve('en'), 'Awaiting store');
+      expect(order.amount, 107);
+      expect(order.itemsCount, 2);
+      // Linked to the legacy order, for its store and Reorder.
+      expect(order.order?.id, 100089);
+      expect(order.title, 'Mazaq');
+    });
+
+    test('skips an unknown kind; a card without any id has a null id', () {
+      final OrdersPage page = OrdersModels.pageFromJson(
+        feedPage(<Object?>[
+          <String, dynamic>{'kind': 'gift_card', 'id': 1},
+          <String, dynamic>{'kind': 'pharmacy_request', 'title': 'x'},
+          'junk',
+        ]),
+      );
+
+      expect(page.feed.single.kind, ActivityKind.pharmacyRequest);
+      expect(page.feed.single.id, isNull);
+      expect(page.feed.single.identity, isNull);
+    });
+
+    test('paging still counts the legacy orders', () {
+      final OrdersPage page = OrdersModels.pageFromJson(
+        feedPage(<Object?>[
+          <String, dynamic>{'kind': 'parcel', 'id': 1},
+          <String, dynamic>{'kind': 'parcel', 'id': 2},
+        ]),
+      );
+
+      expect(page.orders, hasLength(1));
+      expect(page.totalSize, 1);
+      expect(page.hasMoreAfter(1), isFalse);
     });
   });
 

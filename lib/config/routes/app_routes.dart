@@ -3,8 +3,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/session/session_cubit.dart';
 import '../../core/session/session_state.dart';
-import '../../core/utils/values/strings.dart';
-import '../../core/widgets/coming_soon_screen.dart';
 import '../../core/widgets/slider_photo.dart';
 import '../../features/account/presentation/cubit/delete_account_cubit.dart';
 import '../../features/account/presentation/cubit/edit_profile_cubit.dart';
@@ -55,6 +53,8 @@ import '../../features/parcels/presentation/screens/parcels_screen.dart';
 import '../../features/parcels/domain/entities/parcel.dart';
 import '../../features/pharmacy/presentation/cubit/pharmacy_order_cubit.dart';
 import '../../features/pharmacy/presentation/screens/pharmacy_order_screen.dart';
+import '../../features/pharmacy/presentation/cubit/pharmacy_request_cubit.dart';
+import '../../features/pharmacy/presentation/screens/pharmacy_request_screen.dart';
 import '../../features/promotions/presentation/cubit/promotions_cubit.dart';
 import '../../features/restaurants/presentation/cubit/store_details_cubit.dart';
 import '../../features/restaurants/presentation/cubit/stores_cubit.dart';
@@ -64,6 +64,8 @@ import '../../features/splash/presentation/cubit/splash_cubit.dart';
 import '../../features/splash/presentation/screens/splash_screen.dart';
 import '../../features/subscriptions/presentation/cubit/subscriptions_cubit.dart';
 import '../../features/subscriptions/presentation/screens/subscriptions_screen.dart';
+import '../../features/support/presentation/cubit/support_cubit.dart';
+import '../../features/support/presentation/screens/support_screen.dart';
 import '../../injection_container.dart';
 import 'main_scaffold.dart';
 import 'navigator_observer.dart';
@@ -106,6 +108,9 @@ abstract class AppRoutes {
   static String categoryStoresPath(int categoryId) =>
       '/home/categories/$categoryId';
   static const String pharmacyOrder = '/home/pharmacy';
+  static const String pharmacyRequest = '/pharmacy-request/:requestId';
+  static String pharmacyRequestPath(int requestId) =>
+      '/pharmacy-request/$requestId';
   static const String editProfile = '/edit-profile';
   static const String addresses = '/addresses';
   static const String addAddress = '/addresses/add';
@@ -138,6 +143,7 @@ abstract class AppRoutes {
   static const String restaurantsName = 'restaurants';
   static const String categoryStoresName = 'categoryStores';
   static const String pharmacyOrderName = 'pharmacyOrder';
+  static const String pharmacyRequestName = 'pharmacyRequest';
   static const String editProfileName = 'editProfile';
   static const String addressesName = 'addresses';
   static const String addAddressName = 'addAddress';
@@ -684,6 +690,34 @@ abstract class AppRoutes {
         },
       ),
 
+      // One sent pharmacy request — from "My Orders" or a notification.
+      // Top level, like `orderTracking`, so it opens over any tab.
+      GoRoute(
+        path: pharmacyRequest,
+        name: pharmacyRequestName,
+        builder: (_, GoRouterState state) {
+          final int? requestId = int.tryParse(
+            state.pathParameters['requestId'] ?? '',
+          );
+          if (requestId == null) {
+            return Scaffold(
+              body: Center(
+                child: Text(
+                  'No route found for ${state.uri}',
+                ),
+              ),
+            );
+          }
+          return BlocProvider<PharmacyRequestCubit>(
+            create: (_) =>
+                ServiceLocator.instance<PharmacyRequestCubit>(
+                  param1: requestId,
+                )..load(),
+            child: const PharmacyRequestScreen(),
+          );
+        },
+      ),
+
       // Pushed from the Account tab, outside the shell like `loyalty`.
       GoRoute(
         path: editProfile,
@@ -760,12 +794,14 @@ abstract class AppRoutes {
               child: const NotificationsScreen(),
             ),
       ),
-      // Placeholder until its real screen exists.
+      // Pushed from the Account tab; public, so guests reach it too.
       GoRoute(
         path: helpSupport,
         name: helpSupportName,
-        builder: (_, __) => ComingSoonScreen(
-          title: Strings.accountHelpTitle,
+        builder: (_, __) => BlocProvider<SupportCubit>(
+          create: (_) =>
+              ServiceLocator.instance<SupportCubit>()..load(),
+          child: const SupportScreen(),
         ),
       ),
     ],

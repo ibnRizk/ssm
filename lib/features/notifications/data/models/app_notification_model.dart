@@ -15,6 +15,8 @@ class AppNotificationModel extends AppNotification {
     super.type,
     super.entityType,
     super.entityId,
+    super.parcelId,
+    super.pharmacyRequestId,
     super.readAt,
     super.createdAt,
     super.occurredAt,
@@ -26,6 +28,9 @@ class AppNotificationModel extends AppNotification {
     final String? id = json['id'] == null ? null : jsonString('${json['id']}');
     if (id == null) return null;
     final dynamic entity = json['entity'];
+    final dynamic data = json['data'];
+    String? fromData(String key) =>
+        data is Map && data[key] != null ? jsonString('${data[key]}') : null;
     final DateTime? readAt = _date(json['read_at']);
     return AppNotificationModel(
       id: id,
@@ -36,6 +41,9 @@ class AppNotificationModel extends AppNotification {
       entityId: entity is Map && entity['id'] != null
           ? jsonString('${entity['id']}')
           : null,
+      parcelId: fromData('parcel_id'),
+      pharmacyRequestId:
+          fromData('pharmacy_request_id') ?? fromData('request_id'),
       // `read_at` set means read, even if `is_read` is missing.
       isRead: jsonBool(json['is_read']) ?? readAt != null,
       readAt: readAt,

@@ -39,7 +39,31 @@ RealtimeEvent? parseRealtimeEvent({
       final int? orderId = _orderId(body, channelName);
       return orderId == null ? null : DriverLocationUpdated(orderId);
     case 'ssm.notification.created':
-      return NotificationCreated(unreadCount: jsonInt(body['unread_count']));
+      // The fields may sit at the top level or under `notification`.
+      final dynamic nested = body['notification'];
+      final Map<dynamic, dynamic> n = nested is Map ? nested : body;
+      final dynamic entity = n['entity'];
+      return NotificationCreated(
+        unreadCount: jsonInt(body['unread_count']),
+        type: jsonString(n['type']),
+        entityType:
+            (entity is Map ? jsonString(entity['type']) : null) ??
+            jsonString(n['entity_type']),
+        entityId: _idString(
+          (entity is Map ? entity['id'] : null) ?? n['entity_id'],
+        ),
+      );
+    case 'ssm.parcel.status_changed':
+      final int? parcelId =
+          jsonInt(body['parcel_id']) ??
+          (body['parcel'] is Map ? jsonInt(body['parcel']['id']) : null);
+      if (parcelId == null) return null;
+      return WarehouseParcelStatusChanged(
+        parcelId,
+        status:
+            jsonString(body['parcel_status']) ?? jsonString(body['status']),
+        statusVersion: jsonInt(body['status_version']),
+      );
     case 'parcel.created' ||
         'parcel.status_changed' ||
         'parcel.driver_assigned' ||
@@ -71,6 +95,13 @@ RealtimeEvent? parseRealtimeEvent({
   }
   return null;
 }
+
+/// A number or string id as a trimmed string, else null.
+String? _idString(dynamic value) => switch (value) {
+  final num n => '${n.toInt()}',
+  final String s => jsonString(s),
+  _ => null,
+};
 
 /// `parcel_id`, else the id in a `private-c2c-parcel.{id}` (or
 /// `….{id}.tracking`) channel name.

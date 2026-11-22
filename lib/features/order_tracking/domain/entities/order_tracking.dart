@@ -16,6 +16,11 @@ class OrderSummary extends Equatable {
   final String? storeName;
   final String? storePhone;
 
+  /// `payment_status` (`paid` / `unpaid`) and `payment_method`
+  /// (`cash_on_delivery`, …), lowercased.
+  final String? paymentStatus;
+  final String? paymentMethod;
+
   const OrderSummary({
     required this.id,
     this.legacyStatus,
@@ -23,7 +28,15 @@ class OrderSummary extends Equatable {
     this.deliveryCharge,
     this.storeName,
     this.storePhone,
+    this.paymentStatus,
+    this.paymentMethod,
   });
+
+  bool get isPaid => paymentStatus == 'paid';
+
+  /// Cash on delivery — or unknown, which on this app (cash only) is the
+  /// same.
+  bool get isCash => paymentMethod == null || paymentMethod!.contains('cash');
 
   @override
   List<Object?> get props => [
@@ -33,6 +46,8 @@ class OrderSummary extends Equatable {
     deliveryCharge,
     storeName,
     storePhone,
+    paymentStatus,
+    paymentMethod,
   ];
 }
 

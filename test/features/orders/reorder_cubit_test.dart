@@ -4,7 +4,7 @@ import 'package:dartz/dartz.dart';
 import 'package:ssm/core/error/failures.dart';
 import 'package:ssm/features/cart/domain/entities/cart.dart';
 import 'package:ssm/features/cart/domain/repos/cart_repository.dart';
-import 'package:ssm/features/catalog/domain/entities/catalog_page.dart';
+import 'package:ssm/features/orders/domain/entities/activity_item.dart';
 import 'package:ssm/features/orders/domain/entities/order_list_entry.dart';
 import 'package:ssm/features/orders/domain/repos/orders_repository.dart';
 import 'package:ssm/features/orders/presentation/cubit/reorder_cubit.dart';
@@ -32,13 +32,13 @@ class _FakeOrdersRepository implements OrdersRepository {
   }
 
   @override
-  Future<Either<Failure, CatalogPage<OrderListEntry>>> getRunningOrders({
+  Future<Either<Failure, OrdersPage>> getRunningOrders({
     required int page,
     int pageSize = ordersPageSize,
   }) => throw UnimplementedError();
 
   @override
-  Future<Either<Failure, CatalogPage<OrderListEntry>>> getPastOrders({
+  Future<Either<Failure, OrdersPage>> getPastOrders({
     required int page,
     int pageSize = ordersPageSize,
   }) => throw UnimplementedError();

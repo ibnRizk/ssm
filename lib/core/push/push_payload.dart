@@ -18,6 +18,11 @@ class PushPayload extends Equatable {
   /// The inbox's unread count right after this push, when the server sent it.
   final int? unreadCount;
 
+  /// Dedicated ids some payloads carry next to (or instead of)
+  /// `entity_id` — `parcel_id`, and `pharmacy_request_id` / `request_id`.
+  final String? parcelId;
+  final String? pharmacyRequestId;
+
   /// Not in today's payload. Used for the banner if the backend adds them;
   /// otherwise the banner falls back to generic copy for [entityType].
   final String? title;
@@ -29,6 +34,8 @@ class PushPayload extends Equatable {
     this.entityType,
     this.entityId,
     this.unreadCount,
+    this.parcelId,
+    this.pharmacyRequestId,
     this.title,
     this.body,
   });
@@ -39,6 +46,9 @@ class PushPayload extends Equatable {
     entityType: _string(data['entity_type']),
     entityId: _string(data['entity_id']),
     unreadCount: int.tryParse(_string(data['unread_count']) ?? ''),
+    parcelId: _string(data['parcel_id']),
+    pharmacyRequestId:
+        _string(data['pharmacy_request_id']) ?? _string(data['request_id']),
     title: _string(data['title']),
     body: _string(data['body']),
   );
@@ -51,12 +61,19 @@ class PushPayload extends Equatable {
     'entity_type': ?entityType,
     'entity_id': ?entityId,
     if (unreadCount case final int count) 'unread_count': '$count',
+    'parcel_id': ?parcelId,
+    'pharmacy_request_id': ?pharmacyRequestId,
     'title': ?title,
     'body': ?body,
   };
 
-  NotificationTarget get target =>
-      NotificationTarget.resolve(entityType: entityType, entityId: entityId);
+  NotificationTarget get target => NotificationTarget.resolve(
+    entityType: entityType,
+    entityId: entityId,
+    type: type,
+    parcelId: parcelId,
+    pharmacyRequestId: pharmacyRequestId,
+  );
 
   static String? _string(dynamic value) {
     if (value == null) return null;
@@ -71,6 +88,8 @@ class PushPayload extends Equatable {
     entityType,
     entityId,
     unreadCount,
+    parcelId,
+    pharmacyRequestId,
     title,
     body,
   ];

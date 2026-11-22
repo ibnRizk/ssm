@@ -9,6 +9,7 @@ import '../../../../core/utils/failure_message.dart';
 import '../../../../core/utils/money_format.dart';
 import '../../../../core/utils/values/strings.dart';
 import '../../domain/entities/order_quote.dart';
+import '../../domain/repos/checkout_repository.dart';
 import '../cubit/checkout_state.dart';
 import '../utils/checkout_messages.dart';
 
@@ -19,10 +20,15 @@ class OrderConfirmationSummaryCard extends StatelessWidget {
   final CheckoutQuote quote;
   final VoidCallback onRetry;
 
+  /// Offered instead of a retry when the store isn't taking orders — see
+  /// [isStoreUnavailableRefusal]. Null when the store isn't known.
+  final VoidCallback? onBackToStore;
+
   const OrderConfirmationSummaryCard({
     super.key,
     required this.quote,
     required this.onRetry,
+    this.onBackToStore,
   });
 
   @override
@@ -41,6 +47,15 @@ class OrderConfirmationSummaryCard extends StatelessWidget {
           ),
         ),
         CheckoutQuoteUnavailable(:final issue) => _Message(issue.message),
+        CheckoutQuoteError(:final failure)
+            when onBackToStore != null && isStoreUnavailableRefusal(failure) =>
+          _Message(
+            failure.userMessage,
+            action: TextButton(
+              onPressed: onBackToStore,
+              child: Text(Strings.checkoutBackToStore),
+            ),
+          ),
         CheckoutQuoteError(:final failure) => _Message(
           failure.userMessage,
           action: TextButton(onPressed: onRetry, child: Text(Strings.retry)),

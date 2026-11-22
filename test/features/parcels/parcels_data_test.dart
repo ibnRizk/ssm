@@ -62,7 +62,8 @@ void main() {
         ],
       }).single;
 
-      expect(parcel.reference, '#7');
+      // Bare: the "Shipment #{reference}" translation adds the `#`.
+      expect(parcel.reference, '7');
       expect(parcel.paymentType, ParcelPaymentType.prepaid);
       expect(parcel.codAmount, 0);
       expect(parcel.hasDropoffLocation, isFalse);
@@ -133,6 +134,17 @@ void main() {
       );
     });
 
+    test('reads the failed-delivery and returned statuses', () {
+      expect(
+        ParcelModel.statusFromWire('FAILED_DELIVERY'),
+        ParcelStatus.failedDelivery,
+      );
+      expect(
+        ParcelModel.statusFromWire('RETURNED_TO_WAREHOUSE'),
+        ParcelStatus.returnedToWarehouse,
+      );
+    });
+
     test('never guesses a later stage for an unknown value', () {
       expect(ParcelModel.statusFromWire('mystery'), ParcelStatus.processing);
       expect(ParcelModel.statusFromWire(null), ParcelStatus.processing);
@@ -197,10 +209,114 @@ void main() {
     test('accepts a bare parcel object', () {
       expect(
         ParcelModel.fromDetailJson(<String, dynamic>{'id': 7}).reference,
-        '#7',
+        '7',
       );
     });
 
+    test('reads the ready-to-draw tracking_steps', () {
+      final Parcel parcel = ParcelModel.fromDetailJson(<String, dynamic>{
+        'data': <String, dynamic>{
+          'id': 23,
+          'parcel_status': 'FAILED_DELIVERY',
+          'status_label': <String, dynamic>{
+            'ar': 'تعذر التوصيل',
+            'en': 'Delivery failed',
+          },
+          'tracking_steps': <dynamic>[
+            <String, dynamic>{
+              'status': 'ARRIVED_AT_WAREHOUSE',
+              'label': 'وصل المستودع',
+              'done': true,
+              'current': false,
+              'at': '2026-11-16T18:00:00Z',
+            },
+            <String, dynamic>{
+              'status': 'FAILED_DELIVERY',
+              'label': <String, dynamic>{'en': 'Delivery failed'},
+              'done': '1',
+              'current': 1,
+              'at': null,
+            },
+            <String, dynamic>{'status': 'DELIVERED', 'done': false},
+            'junk',
+          ],
+        },
+      });
+
+      expect(parcel.status, ParcelStatus.failedDelivery);
+      expect(parcel.statusLabel!.resolve('en'), 'Delivery failed');
+      expect(parcel.statusLabel!.resolve('ar'), 'تعذر التوصيل');
+      // The step without a label is skipped.
+      expect(parcel.trackingSteps, hasLength(2));
+      expect(parcel.trackingSteps[0].done, isTrue);
+      expect(parcel.trackingSteps[0].current, isFalse);
+      expect(
+        parcel.trackingSteps[0].at,
+        DateTime.utc(2026, 11, 16, 18).toLocal(),
+      );
+      expect(parcel.trackingSteps[1].current, isTrue);
+      expect(parcel.trackingSteps[1].isSetback, isTrue);
+      expect(parcel.trackingSteps[1].at, isNull);
+    });
+  });
+
+  // Regression (live audit 2026-11 §10): the tracking screen showed no
+  // coloured stages and "##22", because the backend sends `parcel_status` /
+  // `parcel_tracking_number` — the app read `status` / `tracking_number`,
+  // so every parcel read as "processing" and the reference fell back to
+  // "#22" before the translation added another "#".
+  group('backend field names (parcel_status / parcel_tracking_number)', () {
+    final Map<String, dynamic> live = <String, dynamic>{
+      'id': 22,
+      'parcel_tracking_number': 'SSM-P22',
+      'parcel_status': 'OUT_FOR_DELIVERY',
+      'payment_type': 'COD',
+      'cod_amount': '45',
+    };
+
+    test('reads parcel_status, so the stage is right', () {
+      expect(
+        ParcelModel.tryFromJson(live)!.status,
+        ParcelStatus.outForDelivery,
+      );
+    });
+
+    test('reads parcel_tracking_number as the reference', () {
+      expect(ParcelModel.tryFromJson(live)!.reference, 'SSM-P22');
+    });
+
+    test('a missing reference falls back to the bare id — never "#22"', () {
+      final Parcel parcel = ParcelModel.tryFromJson(<String, dynamic>{
+        'id': 22,
+        'parcel_status': 'ARRIVED_AT_WAREHOUSE',
+      })!;
+
+      expect(parcel.reference, '22');
+    });
+
+    test('a reference the server already prefixed with "#" is stripped', () {
+      expect(
+        ParcelModel.tryFromJson(<String, dynamic>{
+          'id': 22,
+          'parcel_tracking_number': '##22',
+        })!.reference,
+        '22',
+      );
+    });
+
+    test('parcel_status wins over a stale status', () {
+      expect(
+        ParcelModel.tryFromJson(<String, dynamic>{
+          'id': 1,
+          'parcel_status': 'DELIVERED',
+          'status': 'pending',
+        })!.status,
+        ParcelStatus.delivered,
+      );
+    });
+  });
+
+  group('GET /customer/parcels/{id} — refusals', () {
     test('throws ServerException without a parcel id', () {
       expect(
         () => ParcelModel.fromDetailJson(<String, dynamic>{

@@ -234,6 +234,7 @@ class C2cParcelTrackingCubit extends Cubit<C2cParcelTrackingState> {
         unawaited(refresh());
       case ParcelRealtimeEvent() ||
           OrderRealtimeEvent() ||
+          WarehouseParcelStatusChanged() ||
           NotificationCreated():
         break;
     }

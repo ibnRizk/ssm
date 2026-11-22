@@ -49,6 +49,19 @@ class ParcelSummary extends StatelessWidget {
           runSpacing: AppSpacing.xxs.h,
           children: <Widget>[
             _Chip(
+              label: parcel.statusText,
+              background: parcel.status == ParcelStatus.delivered
+                  ? c.successLight
+                  : parcel.status.isSetback
+                  ? c.errorLight
+                  : c.secondaryLight,
+              foreground: parcel.status == ParcelStatus.delivered
+                  ? c.success
+                  : parcel.status.isSetback
+                  ? c.error
+                  : c.secondaryDark,
+            ),
+            _Chip(
               label: parcel.paymentLabel,
               background: parcel.paymentType == ParcelPaymentType.cod
                   ? c.secondaryLight

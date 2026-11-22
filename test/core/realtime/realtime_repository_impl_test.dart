@@ -263,6 +263,49 @@ void main() {
       ]);
     });
 
+    test('warehouse parcels have their own gate', () async {
+      await repository.connect();
+
+      socket
+        // Same id and version as a C2C parcel: a different parcel.
+        ..frame('parcel.status_changed', <String, dynamic>{
+          'parcel_id': 23,
+          'status_version': 2,
+        })
+        ..frame('ssm.parcel.status_changed', <String, dynamic>{
+          'parcel_id': 23,
+          'parcel_status': 'OUT_FOR_DELIVERY',
+          'status_version': 2,
+        })
+        // Arriving late: an older version of the same warehouse parcel.
+        ..frame('ssm.parcel.status_changed', <String, dynamic>{
+          'parcel_id': 23,
+          'parcel_status': 'ARRIVED_AT_WAREHOUSE',
+          'status_version': 1,
+        })
+        ..frame('ssm.parcel.status_changed', <String, dynamic>{
+          'parcel_id': 23,
+          'parcel_status': 'DELIVERED',
+          'status_version': 3,
+        });
+
+      await pumpEventQueue();
+
+      expect(events, <RealtimeEvent>[
+        const ParcelStatusChanged(23, statusVersion: 2),
+        const WarehouseParcelStatusChanged(
+          23,
+          status: 'OUT_FOR_DELIVERY',
+          statusVersion: 2,
+        ),
+        const WarehouseParcelStatusChanged(
+          23,
+          status: 'DELIVERED',
+          statusVersion: 3,
+        ),
+      ]);
+    });
+
     test('isConnected follows the socket during a session', () async {
       socket.connected = true;
       expect(repository.isConnected, isFalse);

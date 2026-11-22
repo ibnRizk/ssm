@@ -31,8 +31,11 @@ enum OrderStatus {
     };
   }
 
-  /// Not yet accepted by the merchant — the customer may still cancel.
-  bool get canBeCancelled => this == pendingMerchant;
+  /// The customer may still cancel: the merchant hasn't accepted yet, or no
+  /// courier could be assigned (the backend's state machine allows both).
+  /// A merchant accepting at the same moment makes the server refuse with
+  /// 403, which the screen reports.
+  bool get canBeCancelled => this == pendingMerchant || this == assignmentFailed;
 
   /// Where this status sits on the customer's timeline. Null for the
   /// terminal failures, which leave the timeline.
