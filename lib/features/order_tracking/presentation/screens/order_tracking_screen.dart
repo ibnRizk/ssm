@@ -225,11 +225,18 @@ class _RouteFollower extends StatelessWidget {
   static RouteLeg? _legOf(OrderTrackingState state) =>
       state is OrderTrackingLoaded ? state.routeLeg : null;
 
+  /// What [RouteCubit.follow] reacts to: a new leg, or its start becoming
+  /// known. The courier moving along the leg is neither.
+  static (String?, bool) _legKey(OrderTrackingState state) {
+    final RouteLeg? leg = _legOf(state);
+    return (leg?.id, leg?.origin != null);
+  }
+
   @override
   Widget build(BuildContext context) {
     return BlocListener<OrderTrackingCubit, OrderTrackingState>(
       listenWhen: (OrderTrackingState previous, OrderTrackingState current) =>
-          _legOf(previous) != _legOf(current),
+          _legKey(previous) != _legKey(current),
       listener: (BuildContext context, OrderTrackingState state) =>
           context.read<RouteCubit>().follow(_legOf(state)),
       child: child,

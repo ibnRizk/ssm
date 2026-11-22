@@ -219,12 +219,19 @@ class _RouteFollower extends StatelessWidget {
   static RouteLeg? _legOf(C2cParcelTrackingState state) =>
       state is C2cTrackingLoaded ? state.routeLeg : null;
 
+  /// What [RouteCubit.follow] reacts to: a new leg, or its start becoming
+  /// known. The driver moving along the leg is neither.
+  static (String?, bool) _legKey(C2cParcelTrackingState state) {
+    final RouteLeg? leg = _legOf(state);
+    return (leg?.id, leg?.origin != null);
+  }
+
   @override
   Widget build(BuildContext context) {
     return BlocListener<C2cParcelTrackingCubit, C2cParcelTrackingState>(
       listenWhen:
           (C2cParcelTrackingState previous, C2cParcelTrackingState current) =>
-              _legOf(previous) != _legOf(current),
+              _legKey(previous) != _legKey(current),
       listener: (BuildContext context, C2cParcelTrackingState state) =>
           context.read<RouteCubit>().follow(_legOf(state)),
       child: child,
