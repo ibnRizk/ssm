@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import '../../../../core/location/geo_point.dart';
+import '../../../../core/maps/map_place.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_dimens.dart';
 import '../../../../core/theme/app_text_styles.dart';
@@ -28,11 +29,13 @@ class ParcelPointField extends StatelessWidget {
         state.pointOf(
           end == ParcelEnd.pickup ? ParcelEnd.dropoff : ParcelEnd.pickup,
         );
-    final GeoPoint? picked = await MapPinPickerSheet.show(
+    final ResolvedPlace? picked = await MapPinPickerSheet.show(
       context,
       initial: start,
     );
-    if (picked != null) cubit.setPoint(end, picked);
+    if (picked != null) {
+      cubit.setPoint(end, picked.point, address: picked.address);
+    }
   }
 
   @override
@@ -46,51 +49,57 @@ class ParcelPointField extends StatelessWidget {
           BlocSelector<
             SendParcelCubit,
             SendParcelState,
-            (GeoPoint?, ParcelEnd?)
+            (GeoPoint?, String?, ParcelEnd?)
           >(
             selector: (SendParcelState state) =>
-                (state.pointOf(end), state.locating),
-            builder: (BuildContext context, (GeoPoint?, ParcelEnd?) slice) {
-              final (GeoPoint? point, ParcelEnd? locating) = slice;
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  Row(
+                (state.pointOf(end), state.addressOf(end), state.locating),
+            builder:
+                (BuildContext context, (GeoPoint?, String?, ParcelEnd?) slice) {
+                  final (
+                    GeoPoint? point,
+                    String? address,
+                    ParcelEnd? locating,
+                  ) = slice;
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    mainAxisSize: MainAxisSize.min,
                     children: <Widget>[
-                      Expanded(
-                        child: _PointButton(
-                          icon: Icons.map_outlined,
-                          label: Strings.sendParcelPickOnMap,
-                          onPressed: locating == null
-                              ? () => _pickOnMap(context)
-                              : null,
-                        ),
+                      Row(
+                        children: <Widget>[
+                          Expanded(
+                            child: _PointButton(
+                              icon: Icons.map_outlined,
+                              label: Strings.sendParcelPickOnMap,
+                              onPressed: locating == null
+                                  ? () => _pickOnMap(context)
+                                  : null,
+                            ),
+                          ),
+                          SizedBox(width: AppSpacing.sm.w),
+                          Expanded(
+                            child: _PointButton(
+                              icon: Icons.my_location,
+                              label: Strings.sendParcelUseMyLocation,
+                              isLoading: locating == end,
+                              onPressed: locating == null
+                                  ? () => context
+                                        .read<SendParcelCubit>()
+                                        .useCurrentLocation(end)
+                                  : null,
+                            ),
+                          ),
+                        ],
                       ),
-                      SizedBox(width: AppSpacing.sm.w),
-                      Expanded(
-                        child: _PointButton(
-                          icon: Icons.my_location,
-                          label: Strings.sendParcelUseMyLocation,
-                          isLoading: locating == end,
-                          onPressed: locating == null
-                              ? () => context
-                                    .read<SendParcelCubit>()
-                                    .useCurrentLocation(end)
-                              : null,
-                        ),
+                      SizedBox(height: AppSpacing.xs.h),
+                      _PointStatus(
+                        point: point,
+                        address: address,
+                        // Once a point is set, the "required" error is stale.
+                        error: point == null ? field.errorText : null,
                       ),
                     ],
-                  ),
-                  SizedBox(height: AppSpacing.xs.h),
-                  _PointStatus(
-                    point: point,
-                    // Once a point is set, the "required" error is stale.
-                    error: point == null ? field.errorText : null,
-                  ),
-                ],
-              );
-            },
+                  );
+                },
           ),
     );
   }
@@ -134,12 +143,18 @@ class _PointButton extends StatelessWidget {
   }
 }
 
-/// One line under the buttons: the error, the set coordinates, or a hint.
+/// One line under the buttons: the error, the set point (its address when
+/// known, else its coordinates), or a hint.
 class _PointStatus extends StatelessWidget {
   final GeoPoint? point;
+  final String? address;
   final String? error;
 
-  const _PointStatus({required this.point, required this.error});
+  const _PointStatus({
+    required this.point,
+    required this.address,
+    required this.error,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -150,8 +165,8 @@ class _PointStatus extends StatelessWidget {
         Icons.check_circle,
         c.success,
         '${Strings.sendParcelPointPicked} · '
-            '${p.latitude.toStringAsFixed(5)}, '
-            '${p.longitude.toStringAsFixed(5)}',
+            '${address ?? '${p.latitude.toStringAsFixed(5)}, '
+                    '${p.longitude.toStringAsFixed(5)}'}',
       ),
       (null, null) => (
         Icons.location_searching,

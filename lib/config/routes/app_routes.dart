@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import '../../core/maps/route_cubit.dart';
 import '../../core/session/session_cubit.dart';
 import '../../core/session/session_state.dart';
 import '../../core/widgets/slider_photo.dart';
@@ -593,11 +594,19 @@ abstract class AppRoutes {
               ),
             );
           }
-          return BlocProvider<OrderTrackingCubit>(
-            create: (_) =>
-                ServiceLocator.instance<OrderTrackingCubit>(
-                  param1: orderId,
-                )..load(),
+          return MultiBlocProvider(
+            providers: <BlocProvider<dynamic>>[
+              BlocProvider<OrderTrackingCubit>(
+                create: (_) =>
+                    ServiceLocator.instance<OrderTrackingCubit>(
+                      param1: orderId,
+                    )..load(),
+              ),
+              // The map's road route, one fetch per delivery leg.
+              BlocProvider<RouteCubit>(
+                create: (_) => ServiceLocator.instance<RouteCubit>(),
+              ),
+            ],
             child: const OrderTrackingScreen(),
           );
         },
@@ -679,12 +688,20 @@ abstract class AppRoutes {
               ),
             );
           }
-          return BlocProvider<C2cParcelTrackingCubit>(
-            create: (_) =>
-                ServiceLocator.instance<
-                    C2cParcelTrackingCubit
-                  >(param1: parcelId)
-                  ..load(),
+          return MultiBlocProvider(
+            providers: <BlocProvider<dynamic>>[
+              BlocProvider<C2cParcelTrackingCubit>(
+                create: (_) =>
+                    ServiceLocator.instance<
+                        C2cParcelTrackingCubit
+                      >(param1: parcelId)
+                      ..load(),
+              ),
+              // The map's road route, one fetch per trip leg.
+              BlocProvider<RouteCubit>(
+                create: (_) => ServiceLocator.instance<RouteCubit>(),
+              ),
+            ],
             child: const C2cParcelTrackingScreen(),
           );
         },

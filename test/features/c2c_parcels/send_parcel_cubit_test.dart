@@ -196,6 +196,32 @@ void main() {
     });
   });
 
+  group('addresses from the map', () {
+    test('a picked point keeps the address the map named', () {
+      cubit.setPoint(ParcelEnd.pickup, _home, address: 'Olaya St 12');
+
+      expect(cubit.state.addressOf(ParcelEnd.pickup), 'Olaya St 12');
+      expect(cubit.state.addressOf(ParcelEnd.dropoff), isNull);
+    });
+
+    test('a new point without an address drops the old one', () {
+      cubit
+        ..setPoint(ParcelEnd.dropoff, _home, address: 'Olaya St 12')
+        ..setPoint(ParcelEnd.dropoff, _office);
+
+      expect(cubit.state.dropoffAddress, isNull);
+    });
+
+    test('changing the other end keeps this end\'s address', () {
+      cubit
+        ..setPoint(ParcelEnd.pickup, _home, address: 'Olaya St 12')
+        ..setPoint(ParcelEnd.dropoff, _office, address: 'King Fahd Rd');
+
+      expect(cubit.state.pickupAddress, 'Olaya St 12');
+      expect(cubit.state.dropoffAddress, 'King Fahd Rd');
+    });
+  });
+
   group('useCurrentLocation', () {
     test('sets the end to the device position', () async {
       final Future<void> locate = cubit.useCurrentLocation(ParcelEnd.pickup);

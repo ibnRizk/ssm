@@ -2,6 +2,9 @@ import 'package:equatable/equatable.dart';
 
 import '../../../../core/delivery_otp/delivery_otp.dart';
 import '../../../../core/error/failures.dart';
+import '../../../../core/location/geo_point.dart';
+import '../../../../core/maps/route_leg.dart';
+import '../../domain/entities/order_route_leg.dart';
 import '../../domain/entities/order_status.dart';
 import '../../domain/entities/order_tracking.dart';
 
@@ -70,6 +73,33 @@ final class OrderTrackingLoaded extends OrderTrackingState {
     otp: otp ?? this.otp,
     cancellation: cancellation ?? this.cancellation,
     stale: stale ?? this.stale,
+  );
+
+  /// The store: the live view's pickup first, the order's store as a
+  /// fallback.
+  GeoPoint? get mapStore => tracking?.pickup ?? summary.storeLocation;
+
+  GeoPoint? get mapDestination => summary.destination;
+
+  /// The courier's position while the server shares it (only while a
+  /// courier is on the order).
+  GeoPoint? get courierPoint {
+    final OrderTracking? live = tracking;
+    if (live == null || !live.trackingAllowed) return null;
+    return live.location?.point;
+  }
+
+  /// A courier is on the road and there's something to put on a map.
+  bool get showsMap =>
+      orderHasCourierOnTheWay(status) &&
+      (mapStore != null || mapDestination != null || courierPoint != null);
+
+  /// The stretch to draw a road route for — see [orderRouteLeg].
+  RouteLeg? get routeLeg => orderRouteLeg(
+    status: status,
+    store: mapStore,
+    destination: mapDestination,
+    courier: courierPoint,
   );
 
   @override

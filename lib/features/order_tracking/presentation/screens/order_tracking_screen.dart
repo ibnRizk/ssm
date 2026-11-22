@@ -5,6 +5,8 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../config/routes/app_routes.dart';
 import '../../../../core/error/failures.dart';
+import '../../../../core/maps/route_cubit.dart';
+import '../../../../core/maps/route_leg.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_dimens.dart';
 import '../../../../core/theme/app_text_styles.dart';
@@ -24,6 +26,7 @@ import '../utils/order_tracking_labels.dart';
 import '../widgets/order_tracking_cancel_button.dart';
 import '../widgets/order_tracking_contact_card.dart';
 import '../widgets/order_tracking_items_card.dart';
+import '../widgets/order_tracking_map.dart';
 import '../widgets/order_tracking_status_banner.dart';
 import '../widgets/order_tracking_timeline_card.dart';
 
@@ -66,21 +69,25 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
         onBack: () => context.pop(),
       ),
       body: SafeArea(
-        child: BlocListener<OrderTrackingCubit, OrderTrackingState>(
-          listenWhen: _cancellationChanged,
-          listener: _announceCancellation,
-          child: BlocBuilder<OrderTrackingCubit, OrderTrackingState>(
-            builder: (BuildContext context, OrderTrackingState state) =>
-                switch (state) {
-                  OrderTrackingLoading() => const Center(
-                    child: CircularProgressIndicator(),
-                  ),
-                  OrderTrackingError(:final failure) => ErrorText(
-                    message: failure.userMessage,
-                    onRetry: () => context.read<OrderTrackingCubit>().load(),
-                  ),
-                  final OrderTrackingLoaded loaded => _TrackingContent(loaded),
-                },
+        child: _RouteFollower(
+          child: BlocListener<OrderTrackingCubit, OrderTrackingState>(
+            listenWhen: _cancellationChanged,
+            listener: _announceCancellation,
+            child: BlocBuilder<OrderTrackingCubit, OrderTrackingState>(
+              builder: (BuildContext context, OrderTrackingState state) =>
+                  switch (state) {
+                    OrderTrackingLoading() => const Center(
+                      child: CircularProgressIndicator(),
+                    ),
+                    OrderTrackingError(:final failure) => ErrorText(
+                      message: failure.userMessage,
+                      onRetry: () => context.read<OrderTrackingCubit>().load(),
+                    ),
+                    final OrderTrackingLoaded loaded => _TrackingContent(
+                      loaded,
+                    ),
+                  },
+            ),
           ),
         ),
       ),
@@ -163,6 +170,10 @@ class _TrackingContent extends StatelessWidget {
                 child: _PaidChip(),
               ),
             ],
+            if (state.showsMap) ...<Widget>[
+              SizedBox(height: AppSpacing.md.h),
+              const OrderTrackingMap(),
+            ],
             if (state.status.needsDeliveryOtp) ...<Widget>[
               SizedBox(height: AppSpacing.lg.h),
               DeliveryOtpCard(
@@ -198,6 +209,30 @@ class _TrackingContent extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Hands the [RouteCubit] (provided by the route) each new state's leg;
+/// the cubit fetches a leg's route once, however often the courier moves.
+/// The order loads after the screen mounts, so no state is missed. Never
+/// rebuilds [child].
+class _RouteFollower extends StatelessWidget {
+  final Widget child;
+
+  const _RouteFollower({required this.child});
+
+  static RouteLeg? _legOf(OrderTrackingState state) =>
+      state is OrderTrackingLoaded ? state.routeLeg : null;
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocListener<OrderTrackingCubit, OrderTrackingState>(
+      listenWhen: (OrderTrackingState previous, OrderTrackingState current) =>
+          _legOf(previous) != _legOf(current),
+      listener: (BuildContext context, OrderTrackingState state) =>
+          context.read<RouteCubit>().follow(_legOf(state)),
+      child: child,
     );
   }
 }

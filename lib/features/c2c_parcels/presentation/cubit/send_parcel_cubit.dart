@@ -22,11 +22,21 @@ class SendParcelCubit extends Cubit<SendParcelState> {
   /// an older value is stale and dropped.
   int _generation = 0;
 
-  void setPoint(ParcelEnd end, GeoPoint point) {
+  /// [address] is the spot's address in words, when known; a new point
+  /// without one drops the old point's address.
+  void setPoint(ParcelEnd end, GeoPoint point, {String? address}) {
     _invalidate();
     emit(switch (end) {
-      ParcelEnd.pickup => state.copyWith(pickup: point, quote: _idle),
-      ParcelEnd.dropoff => state.copyWith(dropoff: point, quote: _idle),
+      ParcelEnd.pickup => state.copyWith(
+        pickup: point,
+        pickupAddress: () => address,
+        quote: _idle,
+      ),
+      ParcelEnd.dropoff => state.copyWith(
+        dropoff: point,
+        dropoffAddress: () => address,
+        quote: _idle,
+      ),
     });
   }
 

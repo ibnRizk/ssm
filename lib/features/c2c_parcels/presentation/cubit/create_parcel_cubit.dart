@@ -20,7 +20,17 @@ class CreateParcelArgs {
   final C2cQuoteRequest request;
   final C2cParcelQuote quote;
 
-  const CreateParcelArgs({required this.request, required this.quote});
+  /// The ends' addresses as the map named them — the address fields'
+  /// starting text. Null when unknown.
+  final String? senderAddress;
+  final String? recipientAddress;
+
+  const CreateParcelArgs({
+    required this.request,
+    required this.quote,
+    this.senderAddress,
+    this.recipientAddress,
+  });
 }
 
 /// The contact and parcel details the form collects — everything in a
@@ -62,11 +72,18 @@ class CreateParcelCubit extends Cubit<CreateParcelState> {
   /// The parcel's title, from its type — the localized label by default.
   final String Function(ParcelCategory) titleFor;
 
+  /// See [CreateParcelArgs.senderAddress] — the form's starting text; the
+  /// customer still checks and completes it.
+  final String? suggestedSenderAddress;
+  final String? suggestedRecipientAddress;
+
   CreateParcelCubit({
     required this.repository,
     required this.accountRepository,
     required C2cQuoteRequest request,
     required C2cParcelQuote quote,
+    this.suggestedSenderAddress,
+    this.suggestedRecipientAddress,
     this.newIdempotencyKey = uuidV4,
     this.now = DateTime.now,
     this.titleFor = _categoryLabel,
@@ -211,31 +228,29 @@ class CreateParcelCubit extends Cubit<CreateParcelState> {
   /// Building, floor and apartment live in each address, and the driver's
   /// note goes out as `pickup_instructions`; the fields the form no longer
   /// asks for stay null, which the request leaves out.
-  C2cParcelDraft _draftFrom(
-    CreateParcelForm form,
-    CustomerProfile sender,
-  ) => C2cParcelDraft(
-    request: state.request,
-    sender: C2cContact(
-      name: sender.name.trim(),
-      phone: SaudiPhone.toE164(sender.phone),
-      address: form.senderAddress.trim(),
-      location: state.request.sender,
-    ),
-    recipient: C2cContact(
-      name: form.recipientName.trim(),
-      phone: SaudiPhone.toE164(form.recipientPhone),
-      address: form.recipientAddress.trim(),
-      location: state.request.recipient,
-    ),
-    title: titleFor(state.request.category),
-    declaredValue: form.declaredValue,
-    pickupInstructions: form.driverNotes,
-    paymentMethod: state.paymentMethod,
-    photos: state.photos,
-    prohibitedItemsAcknowledged: form.prohibitedItemsAcknowledged,
-    quoteToken: state.quote.quoteToken,
-  );
+  C2cParcelDraft _draftFrom(CreateParcelForm form, CustomerProfile sender) =>
+      C2cParcelDraft(
+        request: state.request,
+        sender: C2cContact(
+          name: sender.name.trim(),
+          phone: SaudiPhone.toE164(sender.phone),
+          address: form.senderAddress.trim(),
+          location: state.request.sender,
+        ),
+        recipient: C2cContact(
+          name: form.recipientName.trim(),
+          phone: SaudiPhone.toE164(form.recipientPhone),
+          address: form.recipientAddress.trim(),
+          location: state.request.recipient,
+        ),
+        title: titleFor(state.request.category),
+        declaredValue: form.declaredValue,
+        pickupInstructions: form.driverNotes,
+        paymentMethod: state.paymentMethod,
+        photos: state.photos,
+        prohibitedItemsAcknowledged: form.prohibitedItemsAcknowledged,
+        quoteToken: state.quote.quoteToken,
+      );
 
   static String _categoryLabel(ParcelCategory category) => category.label;
 

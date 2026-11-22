@@ -21,6 +21,11 @@ class OrderSummary extends Equatable {
   final String? paymentStatus;
   final String? paymentMethod;
 
+  /// Where the order is picked up and delivered — for the tracking map.
+  /// Null when the payload doesn't carry them.
+  final GeoPoint? storeLocation;
+  final GeoPoint? destination;
+
   const OrderSummary({
     required this.id,
     this.legacyStatus,
@@ -30,6 +35,8 @@ class OrderSummary extends Equatable {
     this.storePhone,
     this.paymentStatus,
     this.paymentMethod,
+    this.storeLocation,
+    this.destination,
   });
 
   bool get isPaid => paymentStatus == 'paid';
@@ -48,6 +55,8 @@ class OrderSummary extends Equatable {
     storePhone,
     paymentStatus,
     paymentMethod,
+    storeLocation,
+    destination,
   ];
 }
 
@@ -95,12 +104,16 @@ class OrderTracking extends Equatable {
   final String? driverName;
   final DriverLocation? location;
 
+  /// Where the courier collects the order (the store), when sent.
+  final GeoPoint? pickup;
+
   const OrderTracking({
     required this.orderId,
     this.status,
     this.trackingAllowed = false,
     this.driverName,
     this.location,
+    this.pickup,
   });
 
   @override
@@ -110,5 +123,6 @@ class OrderTracking extends Equatable {
     trackingAllowed,
     driverName,
     location,
+    pickup,
   ];
 }

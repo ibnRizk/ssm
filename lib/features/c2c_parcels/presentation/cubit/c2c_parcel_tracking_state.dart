@@ -2,7 +2,10 @@ import 'package:equatable/equatable.dart';
 
 import '../../../../core/delivery_otp/delivery_otp.dart';
 import '../../../../core/error/failures.dart';
+import '../../../../core/location/geo_point.dart';
+import '../../../../core/maps/route_leg.dart';
 import '../../domain/entities/c2c_parcel.dart';
+import '../../domain/entities/c2c_route_leg.dart';
 
 sealed class C2cParcelTrackingState extends Equatable {
   const C2cParcelTrackingState();
@@ -53,6 +56,28 @@ final class C2cTrackingLoaded extends C2cParcelTrackingState {
     tracking: tracking ?? this.tracking,
     otp: otp ?? this.otp,
     command: command ?? this.command,
+  );
+
+  /// The live view's points first; the details' as a fallback. The
+  /// recipient never gets the pickup point (`tracking.pickup` is null).
+  GeoPoint? get mapPickup {
+    final C2cParcelTracking? live = tracking;
+    if (live != null) return live.pickup;
+    return details.isSender ? details.sender.location : null;
+  }
+
+  GeoPoint? get mapDropoff =>
+      tracking?.destination ?? details.recipient.location;
+
+  /// Null while the viewer may not see the driver.
+  GeoPoint? get driverPoint => tracking?.driverLocation?.point;
+
+  /// The stretch of the trip to draw a road route for — see [c2cRouteLeg].
+  RouteLeg? get routeLeg => c2cRouteLeg(
+    status: details.status,
+    pickup: mapPickup,
+    dropoff: mapDropoff,
+    driver: driverPoint,
   );
 
   @override

@@ -6,7 +6,22 @@ library;
 
 import 'dart:convert';
 
+import '../location/geo_point.dart';
 import '../utils/localized_text.dart';
+
+/// A point sent as `{ latitude, longitude }` or `{ lat, lng }` — also
+/// JSON-encoded in a string, as legacy order payloads do. Null when either
+/// coordinate is missing or out of range, or for `0,0` (an unset pin, not
+/// the Gulf of Guinea).
+GeoPoint? jsonGeoPoint(dynamic value) {
+  final dynamic json = jsonDecodedIfString(value);
+  if (json is! Map) return null;
+  final double? lat = jsonDouble(json['latitude'] ?? json['lat']);
+  final double? lng = jsonDouble(json['longitude'] ?? json['lng']);
+  if (lat == null || lng == null || (lat == 0 && lng == 0)) return null;
+  if (lat.abs() > 90 || lng.abs() > 180) return null;
+  return GeoPoint(latitude: lat, longitude: lng);
+}
 
 /// A label sent as a plain string or as `{ "ar": "…", "en": "…" }`. Null
 /// when it's missing, blank, or a map without one usable value.

@@ -15,7 +15,6 @@ import '../../../../core/widgets/error_text.dart';
 import '../../../../core/widgets/option_picker_sheet.dart';
 import '../../../addresses/domain/entities/address.dart';
 import '../../../catalog/domain/entities/store.dart';
-import '../../domain/entities/pharmacy_request.dart';
 import '../../domain/entities/prescription_image.dart';
 import '../../domain/repos/pharmacy_repository.dart';
 import '../cubit/pharmacy_order_cubit.dart';
@@ -26,6 +25,7 @@ import '../widgets/pharmacy_dropdown_field.dart';
 import '../widgets/pharmacy_header.dart';
 import '../widgets/pharmacy_request_field.dart';
 import '../widgets/pharmacy_selection_banner.dart';
+import '../widgets/pharmacy_sent_dialog.dart';
 import '../widgets/pharmacy_warning_note.dart';
 
 /// Pharmacy order tab body. The bottom navigation bar and its Scaffold live
@@ -293,31 +293,10 @@ class _PharmacyFeedbackListener extends StatelessWidget {
               (PharmacyOrderState previous, PharmacyOrderState current) =>
                   previous.receipt == null && current.receipt != null,
           listener: (BuildContext context, PharmacyOrderState state) =>
-              _confirmSent(context, state.receipt!),
+              confirmPharmacyRequestSent(context, state.receipt!),
         ),
       ],
       child: child,
     );
-  }
-
-  Future<void> _confirmSent(
-    BuildContext context,
-    PharmacyRequestReceipt receipt,
-  ) async {
-    await showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (BuildContext context) => AlertDialog(
-        title: Text(Strings.pharmacySentTitle),
-        content: Text(receipt.warning ?? Strings.pharmacyWarningNote),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(Strings.ok),
-          ),
-        ],
-      ),
-    );
-    if (context.mounted) context.pop();
   }
 }

@@ -23,6 +23,11 @@ import 'core/guest/guest_session_remote_data_source.dart';
 import 'core/location/device_location_data_source.dart';
 import 'core/location/location_repository.dart';
 import 'core/location/location_repository_impl.dart';
+import 'core/maps/maps_remote_data_source.dart';
+import 'core/maps/maps_repository.dart';
+import 'core/maps/maps_repository_impl.dart';
+import 'core/maps/place_search_cubit.dart';
+import 'core/maps/route_cubit.dart';
 import 'core/push/local_notification_presenter.dart';
 import 'core/push/push_messaging_data_source.dart';
 import 'core/push/push_repository.dart';
@@ -82,6 +87,7 @@ abstract class ServiceLocator {
     _injectLogInterceptor();
     _injectDioConsumer();
     _injectLocation();
+    _injectMaps();
     _injectZone();
     _injectPush();
     _injectGuestSession();
@@ -154,6 +160,24 @@ abstract class ServiceLocator {
     );
     instance.registerLazySingleton<LocationRepository>(
       () => LocationRepositoryImpl(device: instance()),
+    );
+  }
+
+  /// Place search, reverse geocoding and road routes — shared by the pin
+  /// pickers and the tracking maps. The repository is a singleton so its
+  /// route cache outlives a screen; the cubits are screen-scoped.
+  static void _injectMaps() {
+    instance.registerLazySingleton<MapsRemoteDataSource>(
+      () => MapsRemoteDataSourceImpl(consumer: instance()),
+    );
+    instance.registerLazySingleton<MapsRepository>(
+      () => MapsRepositoryImpl(remote: instance()),
+    );
+    instance.registerFactory<PlaceSearchCubit>(
+      () => PlaceSearchCubit(repository: instance()),
+    );
+    instance.registerFactory<RouteCubit>(
+      () => RouteCubit(repository: instance()),
     );
   }
 

@@ -28,6 +28,8 @@ Future<void> initC2cParcelsFeatureInjection() async {
           accountRepository: ServiceLocator.instance(),
           request: args.request,
           quote: args.quote,
+          suggestedSenderAddress: args.senderAddress,
+          suggestedRecipientAddress: args.recipientAddress,
         ),
       );
   ServiceLocator.instance

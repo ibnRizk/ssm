@@ -4,6 +4,8 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/location/geo_point.dart';
+import '../../../../core/maps/route_cubit.dart';
+import '../../../../core/maps/route_leg.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_decorations.dart';
 import '../../../../core/theme/app_dimens.dart';
@@ -65,36 +67,38 @@ class _C2cParcelTrackingScreenState extends State<C2cParcelTrackingScreen> {
         onBack: () => context.pop(),
       ),
       body: SafeArea(
-        child: _CommandResultListener(
-          child: BlocBuilder<C2cParcelTrackingCubit, C2cParcelTrackingState>(
-            // Commands and codes rebuild only their own widgets, and so does
-            // a moving driver: only the map follows it (see [_LiveMap]).
-            buildWhen:
-                (
-                  C2cParcelTrackingState previous,
-                  C2cParcelTrackingState current,
-                ) =>
-                    previous.runtimeType != current.runtimeType ||
-                    (previous is C2cTrackingLoaded &&
-                        current is C2cTrackingLoaded &&
-                        (previous.details != current.details ||
-                            (previous.tracking != current.tracking &&
-                                !_onlyDriverMoved(
-                                  previous.tracking,
-                                  current.tracking,
-                                )))),
-            builder: (BuildContext context, C2cParcelTrackingState state) =>
-                switch (state) {
-                  C2cTrackingLoading() => const Center(
-                    child: CircularProgressIndicator(),
-                  ),
-                  C2cTrackingError(:final failure) => ErrorText(
-                    message: failure.c2cMessage,
-                    onRetry: () =>
-                        context.read<C2cParcelTrackingCubit>().load(),
-                  ),
-                  final C2cTrackingLoaded loaded => _TrackingContent(loaded),
-                },
+        child: _RouteFollower(
+          child: _CommandResultListener(
+            child: BlocBuilder<C2cParcelTrackingCubit, C2cParcelTrackingState>(
+              // Commands and codes rebuild only their own widgets, and so does
+              // a moving driver: only the map follows it (see [_LiveMap]).
+              buildWhen:
+                  (
+                    C2cParcelTrackingState previous,
+                    C2cParcelTrackingState current,
+                  ) =>
+                      previous.runtimeType != current.runtimeType ||
+                      (previous is C2cTrackingLoaded &&
+                          current is C2cTrackingLoaded &&
+                          (previous.details != current.details ||
+                              (previous.tracking != current.tracking &&
+                                  !_onlyDriverMoved(
+                                    previous.tracking,
+                                    current.tracking,
+                                  )))),
+              builder: (BuildContext context, C2cParcelTrackingState state) =>
+                  switch (state) {
+                    C2cTrackingLoading() => const Center(
+                      child: CircularProgressIndicator(),
+                    ),
+                    C2cTrackingError(:final failure) => ErrorText(
+                      message: failure.c2cMessage,
+                      onRetry: () =>
+                          context.read<C2cParcelTrackingCubit>().load(),
+                    ),
+                    final C2cTrackingLoaded loaded => _TrackingContent(loaded),
+                  },
+            ),
           ),
         ),
       ),
@@ -126,14 +130,9 @@ class _TrackingContent extends StatelessWidget {
     final C2cParcelDetails parcel = state.details;
     final C2cParcelTracking? tracking = state.tracking;
     final C2cDriver? driver = tracking?.driver ?? parcel.driver;
-    final GeoPoint? driverPoint = tracking?.driverLocation?.point;
-    // The live view's points first; the details' as a fallback. The
-    // recipient never gets the pickup point (`tracking.pickup` is null).
-    final GeoPoint? pickup = tracking != null
-        ? tracking.pickup
-        : (parcel.isSender ? parcel.sender.location : null);
-    final GeoPoint? dropoff =
-        tracking?.destination ?? parcel.recipient.location;
+    final GeoPoint? driverPoint = state.driverPoint;
+    final GeoPoint? pickup = state.mapPickup;
+    final GeoPoint? dropoff = state.mapDropoff;
 
     return RefreshIndicator(
       onRefresh: context.read<C2cParcelTrackingCubit>().refresh,
@@ -194,7 +193,41 @@ class _LiveMap extends StatelessWidget {
           ? state.tracking?.driverLocation?.point
           : null,
       builder: (BuildContext context, GeoPoint? driver) =>
-          C2cParcelMap(pickup: pickup, dropoff: dropoff, driver: driver),
+          BlocSelector<RouteCubit, RouteState, List<GeoPoint>>(
+            selector: (RouteState state) => state.path,
+            builder: (BuildContext context, List<GeoPoint> route) =>
+                C2cParcelMap(
+                  pickup: pickup,
+                  dropoff: dropoff,
+                  driver: driver,
+                  route: route,
+                ),
+          ),
+    );
+  }
+}
+
+/// Hands the [RouteCubit] (provided by the route) each new state's leg;
+/// the cubit fetches a leg's route once, however often the driver moves.
+/// The parcel loads after the screen mounts, so no state is missed. Never
+/// rebuilds [child].
+class _RouteFollower extends StatelessWidget {
+  final Widget child;
+
+  const _RouteFollower({required this.child});
+
+  static RouteLeg? _legOf(C2cParcelTrackingState state) =>
+      state is C2cTrackingLoaded ? state.routeLeg : null;
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocListener<C2cParcelTrackingCubit, C2cParcelTrackingState>(
+      listenWhen:
+          (C2cParcelTrackingState previous, C2cParcelTrackingState current) =>
+              _legOf(previous) != _legOf(current),
+      listener: (BuildContext context, C2cParcelTrackingState state) =>
+          context.read<RouteCubit>().follow(_legOf(state)),
+      child: child,
     );
   }
 }

@@ -17,6 +17,25 @@ abstract class ApiEndpoints {
   // --- App config (public) ---
   static const String customerConfig = '$_v1/config/customer';
 
+  // --- Maps (public server-side proxies to Google) ---
+  // They answer Google's own body — an error included, with HTTP 200 —
+  // so a usable result is judged by its content, not the status. Until
+  // the admin sets `map_api_key_server`, every one of them fails.
+
+  /// `search_text`; answers Places (New) `suggestions` (or legacy
+  /// `predictions`).
+  static const String placeAutocomplete = '$_v1/config/place-api-autocomplete';
+
+  /// `placeid`; answers the place with its `location`.
+  static const String placeDetails = '$_v1/config/place-api-details';
+
+  /// `lat`, `lng`; answers Geocoding `results`.
+  static const String geocode = '$_v1/config/geocode-api';
+
+  /// `origin_lat`, `origin_lng`, `destination_lat`, `destination_lng`;
+  /// answers `routes` with an encoded polyline.
+  static const String directions = '$_v1/config/direction-api';
+
   // --- Auth ---
   static const String login = '$_v1/auth/login';
   static const String signUp = '$_v1/auth/sign-up';

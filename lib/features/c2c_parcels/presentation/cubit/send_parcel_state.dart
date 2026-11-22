@@ -10,6 +10,12 @@ enum ParcelEnd { pickup, dropoff }
 class SendParcelState extends Equatable {
   final GeoPoint? pickup;
   final GeoPoint? dropoff;
+
+  /// The ends' addresses in words, when the map picker could name them —
+  /// offered as the starting text of the details step's address fields.
+  /// Null for a GPS point or when the server couldn't name the spot.
+  final String? pickupAddress;
+  final String? dropoffAddress;
   final ParcelCategory category;
   final bool isFragile;
 
@@ -25,6 +31,8 @@ class SendParcelState extends Equatable {
   const SendParcelState({
     this.pickup,
     this.dropoff,
+    this.pickupAddress,
+    this.dropoffAddress,
     this.category = ParcelCategory.medium,
     this.isFragile = false,
     this.locating,
@@ -37,9 +45,16 @@ class SendParcelState extends Equatable {
     ParcelEnd.dropoff => dropoff,
   };
 
+  String? addressOf(ParcelEnd end) => switch (end) {
+    ParcelEnd.pickup => pickupAddress,
+    ParcelEnd.dropoff => dropoffAddress,
+  };
+
   SendParcelState copyWith({
     GeoPoint? pickup,
     GeoPoint? dropoff,
+    String? Function()? pickupAddress,
+    String? Function()? dropoffAddress,
     ParcelCategory? category,
     bool? isFragile,
     ParcelEnd? Function()? locating,
@@ -48,6 +63,10 @@ class SendParcelState extends Equatable {
   }) => SendParcelState(
     pickup: pickup ?? this.pickup,
     dropoff: dropoff ?? this.dropoff,
+    pickupAddress: pickupAddress == null ? this.pickupAddress : pickupAddress(),
+    dropoffAddress: dropoffAddress == null
+        ? this.dropoffAddress
+        : dropoffAddress(),
     category: category ?? this.category,
     isFragile: isFragile ?? this.isFragile,
     locating: locating == null ? this.locating : locating(),
@@ -59,6 +78,8 @@ class SendParcelState extends Equatable {
   List<Object?> get props => [
     pickup,
     dropoff,
+    pickupAddress,
+    dropoffAddress,
     category,
     isFragile,
     locating,

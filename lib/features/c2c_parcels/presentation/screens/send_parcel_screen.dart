@@ -206,10 +206,20 @@ class _QuoteResult extends StatelessWidget {
       builder: (BuildContext context, QuoteStatus quote) => switch (quote) {
         QuoteReady(:final quote, :final request) => ParcelQuoteSummary(
           quote: quote,
-          onConfirm: () => context.push(
-            AppRoutes.createParcel,
-            extra: CreateParcelArgs(request: request, quote: quote),
-          ),
+          onConfirm: () {
+            final SendParcelState inputs = context
+                .read<SendParcelCubit>()
+                .state;
+            context.push(
+              AppRoutes.createParcel,
+              extra: CreateParcelArgs(
+                request: request,
+                quote: quote,
+                senderAddress: inputs.pickupAddress,
+                recipientAddress: inputs.dropoffAddress,
+              ),
+            );
+          },
         ),
         QuoteFailed(:final failure) => ErrorText(
           message: failure.c2cMessage,

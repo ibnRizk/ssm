@@ -57,6 +57,15 @@ class _CreateParcelScreenState
   bool _acknowledged = false;
 
   @override
+  void initState() {
+    super.initState();
+    // The map's name for each end, for the customer to complete.
+    final CreateParcelCubit cubit = context.read<CreateParcelCubit>();
+    _sender.address.text = cubit.suggestedSenderAddress ?? '';
+    _recipient.address.text = cubit.suggestedRecipientAddress ?? '';
+  }
+
+  @override
   void dispose() {
     _sender.dispose();
     _recipient.dispose();

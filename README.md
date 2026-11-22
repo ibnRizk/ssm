@@ -78,6 +78,22 @@ flutter run --dart-define=ENV_FILE=.env.production
 
 Declare each extra file under `flutter: assets:` in `pubspec.yaml`. `.env.production`, `.env.staging` and `.env.local` are gitignored.
 
+### Google Maps SDK keys
+
+The map tiles need a platform key in each app; both files are gitignored and must never be committed.
+
+- **Android** — `MAPS_API_KEY=…` in `android/local.properties`.
+- **iOS** — `MAPS_API_KEY = …` in `ios/Flutter/Secrets.xcconfig` (copy `Secrets.example.xcconfig`). The Runner target's **Check Google Maps key** build phase (`ios/scripts/check_maps_key.sh`) **fails a Release build** when the key is missing or still the placeholder, and warns in Debug — without it, a missing file is skipped silently and every map ships grey. In CI, write the file from a secret before building:
+
+  ```bash
+  MAPS_API_KEY="$IOS_MAPS_API_KEY" sh ios/scripts/write_secrets_xcconfig.sh
+  flutter build ipa
+  ```
+
+  A Release compile check that doesn't ship can set `ALLOW_MISSING_MAPS_KEY=1` to downgrade the failure to a warning.
+
+Place search, reverse geocoding and route lines don't use these keys: they go through the backend's `/config/*-api` proxies, which need `map_api_key_server` set in the admin panel. Until it is, the app silently falls back to the pin, GPS and markers alone.
+
 ## Theming
 
 All colours live in `Palette` (`core/utils/values/app_colors.dart`) — change those values and the whole app follows. `AppColors` exposes them as a `ThemeExtension` so light and dark resolve automatically.

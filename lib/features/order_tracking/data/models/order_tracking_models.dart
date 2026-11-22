@@ -10,7 +10,9 @@ import '../../domain/entities/order_tracking.dart';
 /// leniently — the legacy shapes vary between backend versions.
 abstract final class OrderTrackingModels {
   /// `order/track`: `{ id, order_status, order_amount, delivery_charge,
-  /// store: { name, phone } }`.
+  /// store: { name, phone, latitude, longitude }, delivery_address: {
+  /// latitude, longitude } }` — `delivery_address` may come JSON-encoded.
+  /// The coordinates are optional: only the map needs them.
   static OrderSummary summaryFromJson(dynamic json) {
     final int? id = json is Map ? jsonInt(json['id']) : null;
     if (json is! Map || id == null) throw const ServerException();
@@ -24,6 +26,8 @@ abstract final class OrderTrackingModels {
       storePhone: store is Map ? jsonString(store['phone']) : null,
       paymentStatus: jsonString(json['payment_status'])?.toLowerCase(),
       paymentMethod: jsonString(json['payment_method'])?.toLowerCase(),
+      storeLocation: jsonGeoPoint(store),
+      destination: jsonGeoPoint(json['delivery_address']),
     );
   }
 
@@ -51,17 +55,23 @@ abstract final class OrderTrackingModels {
   }
 
   /// `orders/{id}/tracking`: `{ order_id, ssm_status, tracking_allowed,
-  /// driver: { name }, location: { latitude, longitude, is_fresh } }`.
+  /// driver: { name }, location: { latitude, longitude, is_fresh },
+  /// pickup }`. The guide doesn't spell `pickup` out, so it's read as a
+  /// point itself or one under `location`.
   static OrderTracking trackingFromJson(dynamic json) {
     final int? orderId = json is Map ? jsonInt(json['order_id']) : null;
     if (json is! Map || orderId == null) throw const ServerException();
     final dynamic driver = json['driver'];
+    final dynamic pickup = json['pickup'];
     return OrderTracking(
       orderId: orderId,
       status: statusFromWire(jsonString(json['ssm_status'])),
       trackingAllowed: jsonBool(json['tracking_allowed']) ?? false,
       driverName: driver is Map ? jsonString(driver['name']) : null,
       location: _locationFromJson(json['location']),
+      pickup:
+          jsonGeoPoint(pickup) ??
+          (pickup is Map ? jsonGeoPoint(pickup['location']) : null),
     );
   }
 

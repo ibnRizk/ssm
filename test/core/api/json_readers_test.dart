@@ -1,4 +1,5 @@
 import 'package:ssm/core/api/json_readers.dart';
+import 'package:ssm/core/location/geo_point.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -69,6 +70,40 @@ void main() {
     test('is null for anything else', () {
       expect(jsonBool('open'), isNull);
       expect(jsonBool(null), isNull);
+    });
+  });
+
+  group('jsonGeoPoint', () {
+    const GeoPoint turbah = GeoPoint(latitude: 21.2146, longitude: 41.633);
+
+    test('reads latitude / longitude, as numbers or strings', () {
+      expect(
+        jsonGeoPoint(<String, dynamic>{
+          'latitude': '21.2146',
+          'longitude': 41.633,
+        }),
+        turbah,
+      );
+    });
+
+    test('reads lat / lng', () {
+      expect(
+        jsonGeoPoint(<String, dynamic>{'lat': 21.2146, 'lng': 41.633}),
+        turbah,
+      );
+    });
+
+    test('reads a point sent JSON-encoded in a string', () {
+      expect(jsonGeoPoint('{"latitude":21.2146,"longitude":41.633}'), turbah);
+    });
+
+    test('is null for 0,0, out-of-range or missing coordinates', () {
+      expect(jsonGeoPoint(<String, dynamic>{'lat': 0, 'lng': 0}), isNull);
+      expect(jsonGeoPoint(<String, dynamic>{'lat': 91, 'lng': 41}), isNull);
+      expect(jsonGeoPoint(<String, dynamic>{'lat': 21, 'lng': 181}), isNull);
+      expect(jsonGeoPoint(<String, dynamic>{'lat': 21}), isNull);
+      expect(jsonGeoPoint('not json'), isNull);
+      expect(jsonGeoPoint(null), isNull);
     });
   });
 }

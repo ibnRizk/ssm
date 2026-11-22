@@ -529,6 +529,13 @@ abstract class Strings {
   static const String _sendParcelMapConfirm = 'send_parcel_map_confirm';
   static String get sendParcelMapConfirm => _sendParcelMapConfirm.tr;
 
+  // --- Map search (any pin picker) ---
+  static const String _mapSearchHint = 'map_search_hint';
+  static String get mapSearchHint => _mapSearchHint.tr;
+
+  static const String _mapSearchClear = 'map_search_clear';
+  static String get mapSearchClear => _mapSearchClear.tr;
+
   static const String _sendParcelSizeLabel = 'send_parcel_size_label';
   static String get sendParcelSizeLabel => _sendParcelSizeLabel.tr;
 
@@ -1497,6 +1504,11 @@ abstract class Strings {
       'order_tracking_location_live';
   static String get orderTrackingLocationLive => _orderTrackingLocationLive.tr;
 
+  static const String _orderTrackingMapDestination =
+      'order_tracking_map_destination';
+  static String get orderTrackingMapDestination =>
+      _orderTrackingMapDestination.tr;
+
   static const String _orderTrackingLocationUnavailable =
       'order_tracking_location_unavailable';
   static String get orderTrackingLocationUnavailable =>
@@ -1896,6 +1908,9 @@ abstract class Strings {
 
   static const String _pharmacySentTitle = 'pharmacy_sent_title';
   static String get pharmacySentTitle => _pharmacySentTitle.tr;
+
+  static const String _pharmacySentViewRequest = 'pharmacy_sent_view_request';
+  static String get pharmacySentViewRequest => _pharmacySentViewRequest.tr;
 
   // --- Account ---
   static const String _accountTitle = 'account_title';
