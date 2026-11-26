@@ -11,6 +11,7 @@ import 'package:ssm/features/addresses/domain/entities/address.dart';
 import 'package:ssm/features/addresses/domain/repos/address_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../helpers/fake_delivery_location_repository.dart';
 import '../../helpers/fake_dio_consumer.dart';
 
 const NewAddress _newAddress = NewAddress(
@@ -29,6 +30,9 @@ class _FakeDevice implements DeviceLocationDataSource {
     if (error case final Object e) throw e;
     return const GeoPoint(latitude: 1, longitude: 2);
   }
+
+  @override
+  Future<bool> openSettingsFor(LocationFailureReason reason) async => true;
 }
 
 void main() {
@@ -123,6 +127,7 @@ void main() {
 
       await AddressRepositoryImpl(
         remote: AddressRemoteDataSourceImpl(consumer: consumer),
+        deliveryLocation: FakeDeliveryLocationRepository(),
       ).addAddress(_newAddress);
 
       expect(consumer.lastPath, ApiEndpoints.addressAdd);
@@ -147,6 +152,41 @@ void main() {
     });
   });
 
+  group('AddressRepositoryImpl re-resolves the delivery location', () {
+    late FakeDioConsumer consumer;
+    late FakeDeliveryLocationRepository location;
+    late AddressRepositoryImpl repository;
+
+    setUp(() {
+      consumer = FakeDioConsumer();
+      location = FakeDeliveryLocationRepository();
+      repository = AddressRepositoryImpl(
+        remote: AddressRemoteDataSourceImpl(consumer: consumer),
+        deliveryLocation: location,
+      );
+    });
+
+    test('after an address is added', () async {
+      await repository.addAddress(_newAddress);
+
+      expect(location.refreshCalls, 1);
+    });
+
+    test('after an address is deleted', () async {
+      await repository.deleteAddress(12);
+
+      expect(location.refreshCalls, 1);
+    });
+
+    test('not when the change failed', () async {
+      consumer.error = const InternetConnectionException(message: 'offline');
+
+      await repository.deleteAddress(12);
+
+      expect(location.refreshCalls, 0);
+    });
+  });
+
   group('repositories', () {
     test('an out-of-coverage 403 keeps its coordinates code', () async {
       final FakeDioConsumer consumer = FakeDioConsumer()
@@ -157,6 +197,7 @@ void main() {
 
       final Either<Failure, Unit> result = await AddressRepositoryImpl(
         remote: AddressRemoteDataSourceImpl(consumer: consumer),
+        deliveryLocation: FakeDeliveryLocationRepository(),
       ).addAddress(_newAddress);
 
       expect(

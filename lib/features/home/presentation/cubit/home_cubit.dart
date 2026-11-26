@@ -30,7 +30,7 @@ class HomeCubit extends Cubit<HomeState> {
     required this.zoneRepository,
     required this.sessionRepository,
   }) : super(const HomeInitial()) {
-    _zoneChanges = zoneRepository.zoneChanges.listen((_) => load());
+    _zoneChanges = zoneRepository.zoneChanges.listen((_) => _reloadForZone());
   }
 
   /// How many stores the Home preview shows; "view all" opens the rest.
@@ -38,12 +38,35 @@ class HomeCubit extends Cubit<HomeState> {
 
   bool _loading = false;
 
+  /// A new zone arrived while a load was running — its answers may be the
+  /// old zone's, so one more load follows it.
+  bool _reloadQueued = false;
+
+  void _reloadForZone() {
+    if (_loading) {
+      _reloadQueued = true;
+    } else {
+      load();
+    }
+  }
+
   /// Fetches the greeting's profile, the categories and the first stores
   /// concurrently. A refresh keeps the screen visible while it runs, and a
-  /// failed refresh keeps what's already shown.
+  /// failed refresh keeps what's already shown — unless the failure means
+  /// there's no valid location to browse, which the shown stores no longer
+  /// answer.
   Future<void> load() async {
     if (_loading) return;
     _loading = true;
+    _reloadQueued = false;
+    await _loadOnce();
+    if (_reloadQueued && !isClosed) {
+      _reloadQueued = false;
+      await load();
+    }
+  }
+
+  Future<void> _loadOnce() async {
     final HomeLoaded? before = state is HomeLoaded ? state as HomeLoaded : null;
     if (before == null) emit(const HomeLoading());
 
@@ -65,7 +88,9 @@ class HomeCubit extends Cubit<HomeState> {
       (_) => stores.fold((Failure f) => f, (_) => null),
     );
     if (failure != null) {
-      if (before == null) emit(HomeError(failure));
+      final bool locationLost =
+          failure is LocationFailure || failure is ZoneUnavailableFailure;
+      if (before == null || locationLost) emit(HomeError(failure));
       return;
     }
 

@@ -141,7 +141,10 @@ class StoresCubit extends Cubit<StoresState> {
     result.fold(
       (Failure failure) {
         final StoresState current = state;
-        if (!keepVisible) {
+        // No valid location to browse: the shown stores no longer answer.
+        final bool locationLost =
+            failure is LocationFailure || failure is ZoneUnavailableFailure;
+        if (!keepVisible || locationLost) {
           emit(StoresError(failure, query: query, sort: sort));
         } else if (current is StoresLoaded &&
             current.loadMore is LoadMoreInProgress) {

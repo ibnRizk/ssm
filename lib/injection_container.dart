@@ -44,6 +44,7 @@ import 'core/session/session_repository_impl.dart';
 import 'core/theme/app_colors.dart';
 import 'core/theme/theme_cubit.dart';
 import 'core/zone/zone_remote_data_source.dart';
+import 'core/zone/delivery_location_repository.dart';
 import 'core/zone/zone_repository.dart';
 import 'core/zone/zone_repository_impl.dart';
 import 'features/account/account_injection.dart';
@@ -187,12 +188,19 @@ abstract class ServiceLocator {
     instance.registerLazySingleton<ZoneRemoteDataSource>(
       () => ZoneRemoteDataSourceImpl(consumer: instance()),
     );
-    instance.registerLazySingleton<ZoneRepository>(
+    instance.registerLazySingleton<ZoneRepositoryImpl>(
       () => ZoneRepositoryImpl(
         remote: instance(),
         location: instance(),
         preferences: instance(),
       ),
+    );
+    // One instance behind both: the location choice drives the zone.
+    instance.registerLazySingleton<ZoneRepository>(
+      () => instance<ZoneRepositoryImpl>(),
+    );
+    instance.registerLazySingleton<DeliveryLocationRepository>(
+      () => instance<ZoneRepositoryImpl>(),
     );
   }
 

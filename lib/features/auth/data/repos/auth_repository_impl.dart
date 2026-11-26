@@ -38,6 +38,7 @@ class AuthRepositoryImpl implements AuthRepository {
       await sharedPreferences.removeUserId();
       // The next customer on this device must resolve their own zone.
       await sharedPreferences.removeZoneIds();
+      await sharedPreferences.removeDeliveryAddressId();
     } catch (_) {
       return const Left(CacheFailure());
     }

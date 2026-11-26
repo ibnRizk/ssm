@@ -4,6 +4,7 @@ import 'package:dartz/dartz.dart';
 import 'package:ssm/core/api/api_endpoints.dart';
 import 'package:ssm/core/error/exceptions.dart';
 import 'package:ssm/core/error/failures.dart';
+import 'package:ssm/core/location/delivery_location.dart';
 import 'package:ssm/core/location/device_location_data_source.dart';
 import 'package:ssm/core/location/geo_point.dart';
 import 'package:ssm/core/services/local_storage/app_shared_preferences.dart';
@@ -15,26 +16,24 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../helpers/fake_dio_consumer.dart';
 
 class _FakeZoneRemote implements ZoneRemoteDataSource {
-  List<int> addressZones = const <int>[];
+  List<AddressZone> addresses = const <AddressZone>[];
   List<int> zonesHere = const <int>[];
-  int? serviceZoneId;
   Object? error;
   Object? zoneHereError;
 
-  /// When set, [addressZoneIds] waits on it — lets a test hold the
+  /// When set, [addressZones] waits on it — lets a test hold the
   /// resolution open to issue a concurrent call.
   Completer<void>? gate;
 
   int addressCalls = 0;
-  int serviceCalls = 0;
   GeoPoint? askedAt;
 
   @override
-  Future<List<int>> addressZoneIds() async {
+  Future<List<AddressZone>> addressZones() async {
     addressCalls++;
     await gate?.future;
     if (error case final Object e) throw e;
-    return addressZones;
+    return addresses;
   }
 
   @override
@@ -43,26 +42,25 @@ class _FakeZoneRemote implements ZoneRemoteDataSource {
     if (zoneHereError case final Object e) throw e;
     return zonesHere;
   }
-
-  @override
-  Future<int?> firstServiceZoneId() async {
-    serviceCalls++;
-    return serviceZoneId;
-  }
 }
 
 class _FakeLocation implements DeviceLocationDataSource {
-  /// Null means no fix — permission denied, GPS off.
+  /// Null means no fix — [reason] says why.
   GeoPoint? point;
+  LocationFailureReason reason = LocationFailureReason.permissionDenied;
   int calls = 0;
+  final List<LocationFailureReason> settingsOpened = <LocationFailureReason>[];
 
   @override
   Future<GeoPoint> getCurrentLocation() async {
     calls++;
-    return point ??
-        (throw const LocationException(
-          reason: LocationFailureReason.permissionDenied,
-        ));
+    return point ?? (throw LocationException(reason: reason));
+  }
+
+  @override
+  Future<bool> openSettingsFor(LocationFailureReason reason) async {
+    settingsOpened.add(reason);
+    return true;
   }
 }
 
@@ -74,7 +72,11 @@ class _FailingPreferences extends AppSharedPreferencesImpl {
   Future<bool> saveZoneIds(List<int> ids) async => throw Exception('disk full');
 }
 
-const GeoPoint _cairo = GeoPoint(latitude: 30.0463, longitude: 31.3715);
+const GeoPoint _riyadh = GeoPoint(latitude: 24.7136, longitude: 46.6753);
+
+/// An Egyptian address and a newer Saudi one, in different zones.
+const AddressZone _cairoHome = (addressId: 3, zoneId: 2);
+const AddressZone _riyadhHome = (addressId: 9, zoneId: 8);
 
 void main() {
   late _FakeZoneRemote remote;
@@ -104,7 +106,8 @@ void main() {
       await setUpWith(<String, Object>{
         'zoneIds': <String>['7'],
       });
-      remote.addressZones = <int>[8];
+      location.point = _riyadh;
+      remote.zonesHere = <int>[8];
 
       expect(zoneOf(await repository.ensureZoneIds()), <int>[8]);
       expect(preferences.getZoneIds(), <int>[8]);
@@ -112,64 +115,87 @@ void main() {
 
     test('later calls of the launch use the saved zone', () async {
       await setUpWith(<String, Object>{});
-      remote.addressZones = <int>[8];
+      location.point = _riyadh;
+      remote.zonesHere = <int>[8];
       await repository.ensureZoneIds();
 
       expect(zoneOf(await repository.ensureZoneIds()), <int>[8]);
       expect(remote.addressCalls, 1);
+      expect(location.calls, 1);
     });
 
-    test('keeps a saved zone that is one of the address zones', () async {
+    // The live bug: in Riyadh with an old Cairo address saved, the catalog
+    // came from the Cairo zone because addresses beat the live location.
+    test('the live location wins over saved addresses — even a saved zone '
+        'matching one of them', () async {
       await setUpWith(<String, Object>{
-        'zoneIds': <String>['5'],
+        'zoneIds': <String>['2'],
       });
-      remote.addressZones = <int>[2, 5];
+      remote
+        ..addresses = <AddressZone>[_cairoHome, _riyadhHome]
+        ..zonesHere = <int>[5];
+      location.point = _riyadh;
 
       expect(zoneOf(await repository.ensureZoneIds()), <int>[5]);
+      expect(remote.askedAt, _riyadh);
+      expect(repository.activeLocation, const LiveDeliveryLocation());
     });
 
-    test('uses the first address zone without asking for a location', () async {
-      await setUpWith(<String, Object>{});
-      remote.addressZones = <int>[2, 9];
+    test('an address the customer chose wins over the live location', () async {
+      await setUpWith(<String, Object>{'deliveryAddressId': 3});
+      remote.addresses = <AddressZone>[_cairoHome, _riyadhHome];
+      location.point = _riyadh;
 
       expect(zoneOf(await repository.ensureZoneIds()), <int>[2]);
       expect(location.calls, 0);
+      expect(repository.activeLocation, const ChosenAddressLocation(3));
     });
 
-    test('without an address, uses the zone at the device location', () async {
-      await setUpWith(<String, Object>{});
-      location.point = _cairo;
+    test('a chosen address that was deleted falls back to the live location '
+        'and is forgotten', () async {
+      await setUpWith(<String, Object>{'deliveryAddressId': 3});
       remote
-        ..zonesHere = <int>[8]
-        ..serviceZoneId = 7;
+        ..addresses = <AddressZone>[_riyadhHome]
+        ..zonesHere = <int>[8];
+      location.point = _riyadh;
 
       expect(zoneOf(await repository.ensureZoneIds()), <int>[8]);
-      expect(remote.askedAt, _cairo);
-      expect(remote.serviceCalls, 0);
+      expect(preferences.getDeliveryAddressId(), isNull);
+      expect(repository.activeLocation, const LiveDeliveryLocation());
     });
 
-    test('without a location fix, keeps the saved zone', () async {
-      await setUpWith(<String, Object>{
-        'zoneIds': <String>['3'],
-      });
-      remote.serviceZoneId = 1;
-
-      expect(zoneOf(await repository.ensureZoneIds()), <int>[3]);
-      expect(remote.serviceCalls, 0);
-    });
-
-    test('without a location fix or a saved zone, falls back to the first '
-        'service zone', () async {
+    test('without a location fix, uses the most recent saved address and '
+        'says why', () async {
       await setUpWith(<String, Object>{});
-      remote.serviceZoneId = 1;
+      // Listed oldest-last on purpose: the id decides, not the order.
+      remote.addresses = <AddressZone>[_riyadhHome, _cairoHome];
+      location.reason = LocationFailureReason.serviceDisabled;
 
-      expect(zoneOf(await repository.ensureZoneIds()), <int>[1]);
-      expect(preferences.getZoneIds(), <int>[1]);
+      expect(zoneOf(await repository.ensureZoneIds()), <int>[8]);
+      expect(
+        repository.activeLocation,
+        const FallbackAddressLocation(9, LocationFailureReason.serviceDisabled),
+      );
+    });
+
+    test('without a location fix or an address, is a LocationFailure — '
+        'never a saved zone from elsewhere', () async {
+      await setUpWith(<String, Object>{
+        'zoneIds': <String>['2'],
+      });
+      location.reason = LocationFailureReason.deniedForever;
+
+      expect(
+        await repository.ensureZoneIds(),
+        const Left<Failure, List<int>>(
+          LocationFailure(reason: LocationFailureReason.deniedForever),
+        ),
+      );
     });
 
     test('outside every zone is a ZoneUnavailableFailure', () async {
       await setUpWith(<String, Object>{});
-      location.point = _cairo;
+      location.point = _riyadh;
       remote.zoneHereError = const NotFoundException(
         message: 'Service not available in this area',
       );
@@ -179,16 +205,6 @@ void main() {
         const Left<Failure, List<int>>(
           ZoneUnavailableFailure(message: 'Service not available in this area'),
         ),
-      );
-      expect(preferences.getZoneIds(), isEmpty);
-    });
-
-    test('is a ZoneUnavailableFailure when there is no zone at all', () async {
-      await setUpWith(<String, Object>{});
-
-      expect(
-        await repository.ensureZoneIds(),
-        const Left<Failure, List<int>>(ZoneUnavailableFailure()),
       );
       expect(preferences.getZoneIds(), isEmpty);
     });
@@ -205,7 +221,8 @@ void main() {
 
         remote
           ..error = null
-          ..addressZones = <int>[4];
+          ..zonesHere = <int>[4];
+        location.point = _riyadh;
         expect(zoneOf(await repository.ensureZoneIds()), <int>[4]);
       },
     );
@@ -213,25 +230,16 @@ void main() {
     test('a guest (address list answers 401) resolves the zone by location '
         'instead of failing Home with Unauthenticated', () async {
       await setUpWith(<String, Object>{});
-      remote.error = const UnauthorizedException(message: 'Unauthenticated.');
-      location.point = _cairo;
-      remote.zonesHere = <int>[8];
+      remote
+        ..error = const UnauthorizedException(message: 'Unauthenticated.')
+        ..zonesHere = <int>[8];
+      location.point = _riyadh;
 
       final Either<Failure, List<int>> result = await repository
           .ensureZoneIds();
 
       expect(result.isRight(), isTrue, reason: '$result');
       expect(zoneOf(result), <int>[8]);
-    });
-
-    test('a guest without a location fix falls back to the first service '
-        'zone', () async {
-      await setUpWith(<String, Object>{});
-      remote
-        ..error = const UnauthorizedException()
-        ..serviceZoneId = 1;
-
-      expect(zoneOf(await repository.ensureZoneIds()), <int>[1]);
     });
 
     test('without a saved zone, a network error is a failure', () async {
@@ -247,8 +255,9 @@ void main() {
 
     test('concurrent calls share one resolution', () async {
       await setUpWith(<String, Object>{});
+      location.point = _riyadh;
       remote
-        ..addressZones = <int>[4]
+        ..zonesHere = <int>[4]
         ..gate = Completer<void>();
 
       final Future<Either<Failure, List<int>>> first = repository
@@ -263,25 +272,85 @@ void main() {
     });
   });
 
-  group('selectZoneIds', () {
-    test('stores the new zone', () async {
-      await setUpWith(<String, Object>{
-        'zoneIds': <String>['1'],
-      });
+  group('choosing the delivery location', () {
+    test('useAddress stores the choice and switches to its zone', () async {
+      await setUpWith(<String, Object>{});
+      remote
+        ..addresses = <AddressZone>[_cairoHome]
+        ..zonesHere = <int>[8];
+      location.point = _riyadh;
+      await repository.ensureZoneIds();
 
-      await repository.selectZoneIds(<int>[5]);
+      final Either<Failure, ActiveDeliveryLocation> result = await repository
+          .useAddress(3);
 
+      expect(
+        result,
+        const Right<Failure, ActiveDeliveryLocation>(ChosenAddressLocation(3)),
+      );
+      expect(preferences.getDeliveryAddressId(), 3);
+      expect(repository.currentZoneIds, <int>[2]);
+    });
+
+    test('useCurrentLocation forgets the chosen address', () async {
+      await setUpWith(<String, Object>{'deliveryAddressId': 3});
+      remote
+        ..addresses = <AddressZone>[_cairoHome]
+        ..zonesHere = <int>[8];
+      location.point = _riyadh;
+      await repository.ensureZoneIds();
+
+      await repository.useCurrentLocation();
+
+      expect(preferences.getDeliveryAddressId(), isNull);
+      expect(repository.currentZoneIds, <int>[8]);
+      expect(repository.activeLocation, const LiveDeliveryLocation());
+    });
+
+    test('a switch that cannot be resolved is undone', () async {
+      await setUpWith(<String, Object>{'deliveryAddressId': 3});
+      remote.addresses = <AddressZone>[_cairoHome];
+      await repository.ensureZoneIds();
+      location.point = _riyadh;
+      remote.zoneHereError = const NotFoundException(message: 'Out of zone');
+
+      final Either<Failure, ActiveDeliveryLocation> result = await repository
+          .useCurrentLocation();
+
+      expect(
+        result,
+        const Left<Failure, ActiveDeliveryLocation>(
+          ZoneUnavailableFailure(message: 'Out of zone'),
+        ),
+      );
+      expect(preferences.getDeliveryAddressId(), 3);
+      expect(repository.currentZoneIds, <int>[2]);
+      expect(repository.activeLocation, const ChosenAddressLocation(3));
+    });
+
+    test('refresh re-reads the location after the launch resolved', () async {
+      await setUpWith(<String, Object>{});
+      location.point = _riyadh;
+      remote.zonesHere = <int>[8];
+      await repository.ensureZoneIds();
+
+      remote.zonesHere = <int>[5];
+      await repository.refresh();
+
+      expect(location.calls, 2);
       expect(repository.currentZoneIds, <int>[5]);
     });
 
-    test('ignores an empty list, keeping the current zone', () async {
-      await setUpWith(<String, Object>{
-        'zoneIds': <String>['1'],
-      });
+    test('opening the settings goes to the device', () async {
+      await setUpWith(<String, Object>{});
 
-      await repository.selectZoneIds(<int>[]);
+      await repository.openLocationSettings(
+        LocationFailureReason.serviceDisabled,
+      );
 
-      expect(repository.currentZoneIds, <int>[1]);
+      expect(location.settingsOpened, <LocationFailureReason>[
+        LocationFailureReason.serviceDisabled,
+      ]);
     });
   });
 
@@ -290,12 +359,14 @@ void main() {
       await setUpWith(<String, Object>{
         'zoneIds': <String>['7'],
       });
-      remote.addressZones = <int>[8];
+      location.point = _riyadh;
+      remote.zonesHere = <int>[8];
       final List<List<int>> changes = <List<int>>[];
       repository.zoneChanges.listen(changes.add);
 
       await repository.ensureZoneIds();
-      await repository.selectZoneIds(<int>[9]);
+      remote.zonesHere = <int>[9];
+      await repository.refresh();
       await pumpEventQueue();
 
       expect(changes, <List<int>>[
@@ -306,24 +377,63 @@ void main() {
 
     test('is quiet for the first zone and for the same zone again', () async {
       await setUpWith(<String, Object>{});
-      remote.addressZones = <int>[2];
+      location.point = _riyadh;
+      remote.zonesHere = <int>[2];
       final List<List<int>> changes = <List<int>>[];
       repository.zoneChanges.listen(changes.add);
 
       await repository.ensureZoneIds();
-      await repository.selectZoneIds(<int>[2]);
+      await repository.refresh();
       await pumpEventQueue();
 
       expect(changes, isEmpty);
     });
+
+    test('announces the zone that follows a failure, even the same one — '
+        'a screen may be showing the failure', () async {
+      await setUpWith(<String, Object>{
+        'zoneIds': <String>['8'],
+      });
+      final List<List<int>> changes = <List<int>>[];
+      repository.zoneChanges.listen(changes.add);
+      await repository.ensureZoneIds(); // No location, no address.
+
+      location.point = _riyadh;
+      remote.zonesHere = <int>[8];
+      await repository.refresh();
+      await pumpEventQueue();
+
+      expect(changes, <List<int>>[
+        <int>[8],
+      ]);
+    });
+  });
+
+  test('activeLocationChanges follows a switch within the same zone', () async {
+    await setUpWith(<String, Object>{});
+    remote
+      ..addresses = <AddressZone>[_riyadhHome]
+      ..zonesHere = <int>[8];
+    location.point = _riyadh;
+    final List<ActiveDeliveryLocation> changes = <ActiveDeliveryLocation>[];
+    repository.activeLocationChanges.listen(changes.add);
+
+    await repository.ensureZoneIds();
+    await repository.useAddress(9);
+    await pumpEventQueue();
+
+    expect(changes, const <ActiveDeliveryLocation>[
+      LiveDeliveryLocation(),
+      ChosenAddressLocation(9),
+    ]);
   });
 
   test('a zone that cannot be stored is a CacheFailure', () async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
-    remote = _FakeZoneRemote()..addressZones = <int>[2];
+    remote = _FakeZoneRemote()..zonesHere = <int>[2];
     repository = ZoneRepositoryImpl(
       remote: remote,
-      location: _FakeLocation(),
+      location: _FakeLocation()..point = _riyadh,
       preferences: _FailingPreferences(
         instance: await SharedPreferences.getInstance(),
       ),
@@ -336,21 +446,24 @@ void main() {
   });
 
   group('ZoneRemoteDataSourceImpl', () {
-    test('address zones come in order, without duplicates', () async {
+    test('address zones come in order, skipping unusable ones', () async {
       final FakeDioConsumer consumer = FakeDioConsumer(
         response: <String, dynamic>{
           'addresses': <dynamic>[
-            <String, dynamic>{'zone_id': 8},
-            <String, dynamic>{'zone_id': '7'},
-            <String, dynamic>{'zone_id': 8},
-            <String, dynamic>{'zone_id': null},
+            <String, dynamic>{'id': 9, 'zone_id': 8},
+            <String, dynamic>{'id': '3', 'zone_id': '7'},
+            <String, dynamic>{'id': 4, 'zone_id': null},
+            <String, dynamic>{'zone_id': 1},
           ],
         },
       );
 
       expect(
-        await ZoneRemoteDataSourceImpl(consumer: consumer).addressZoneIds(),
-        <int>[8, 7],
+        await ZoneRemoteDataSourceImpl(consumer: consumer).addressZones(),
+        const <AddressZone>[
+          (addressId: 9, zoneId: 8),
+          (addressId: 3, zoneId: 7),
+        ],
       );
       expect(consumer.lastPath, ApiEndpoints.addressList);
     });
@@ -361,13 +474,13 @@ void main() {
       );
 
       expect(
-        await ZoneRemoteDataSourceImpl(consumer: consumer).zoneIdsAt(_cairo),
+        await ZoneRemoteDataSourceImpl(consumer: consumer).zoneIdsAt(_riyadh),
         <int>[8],
       );
       expect(consumer.lastPath, ApiEndpoints.zoneAt);
       expect(consumer.lastQuery, <String, dynamic>{
-        'lat': 30.0463,
-        'lng': 31.3715,
+        'lat': 24.7136,
+        'lng': 46.6753,
       });
     });
 
@@ -377,7 +490,7 @@ void main() {
       );
 
       expect(
-        () => ZoneRemoteDataSourceImpl(consumer: consumer).zoneIdsAt(_cairo),
+        () => ZoneRemoteDataSourceImpl(consumer: consumer).zoneIdsAt(_riyadh),
         throwsA(isA<ServerException>()),
       );
     });

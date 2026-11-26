@@ -11,6 +11,7 @@ import 'config/routes/app_routes.dart';
 import 'core/session/session_cubit.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/theme_cubit.dart';
+import 'features/addresses/presentation/cubit/delivery_location_cubit.dart';
 import 'injection_container.dart';
 
 /// Set this to your Figma frame size. Every `.w/.h/.sp/.r` is relative to it.
@@ -26,9 +27,16 @@ class App extends StatefulWidget {
 class _AppState extends State<App> {
   StreamSubscription<void>? _unauthorizedSub;
 
+  final DeliveryLocationCubit _deliveryLocation =
+      ServiceLocator.instance<DeliveryLocationCubit>();
+
+  /// Back in the foreground, the catalog may need to follow the customer.
+  late final AppLifecycleListener _lifecycle;
+
   @override
   void initState() {
     super.initState();
+    _lifecycle = AppLifecycleListener(onResume: _deliveryLocation.appResumed);
     // A 401 on a request that carried the bearer token (an expired session)
     // lands here: clear the session and continue as a guest.
     _unauthorizedSub = eventBus.unauthorizedStream.listen((_) async {
@@ -43,6 +51,7 @@ class _AppState extends State<App> {
   @override
   void dispose() {
     _unauthorizedSub?.cancel();
+    _lifecycle.dispose();
     super.dispose();
   }
 
@@ -60,6 +69,8 @@ class _AppState extends State<App> {
             // Above the router so every route — and every sheet — can gate
             // on it (see `ensureSignedIn`).
             BlocProvider<SessionCubit>.value(value: sessionCubit),
+            // Home's location selector and its error states read it.
+            BlocProvider<DeliveryLocationCubit>.value(value: _deliveryLocation),
           ],
           child: BlocBuilder<LocaleCubit, Locale?>(
             builder: (BuildContext context, Locale? locale) {

@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
+import '../../../../core/error/failures.dart';
 import '../../../../core/theme/app_dimens.dart';
 import '../../../../core/utils/failure_message.dart';
 import '../../../../core/widgets/error_text.dart';
+import '../../../addresses/presentation/widgets/delivery_location_selector.dart';
 import '../../../promotions/presentation/widgets/featured_slider_widget.dart';
 import '../cubit/home_cubit.dart';
 import '../cubit/home_state.dart';
@@ -51,15 +53,32 @@ class _HomeCatalog extends StatelessWidget {
             const HomeStoresSection(),
           ],
         ),
-        HomeError(:final failure) => ErrorText(
-          message: failure.userMessage,
-          onRetry: () => context.read<HomeCubit>().load(),
-        ),
+        HomeError(:final failure) => _HomeCatalogError(failure: failure),
         HomeInitial() || HomeLoading() => Padding(
           padding: EdgeInsets.symmetric(vertical: AppSpacing.xxl.h),
           child: const Center(child: CircularProgressIndicator()),
         ),
       },
+    );
+  }
+}
+
+/// Says why there's nothing to browse — location off, outside coverage, or
+/// a network/server problem — with the action that fixes it.
+class _HomeCatalogError extends StatelessWidget {
+  final Failure failure;
+
+  const _HomeCatalogError({required this.failure});
+
+  @override
+  Widget build(BuildContext context) {
+    final fix = locationFixFor(failure);
+    return ErrorText(
+      message: failure.userMessage,
+      retryLabel: fix?.label,
+      onRetry: fix == null
+          ? () => context.read<HomeCubit>().load()
+          : () => fix.run(context),
     );
   }
 }

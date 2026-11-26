@@ -12,6 +12,7 @@ abstract class _Keys {
   static const String userType = 'userType';
   static const String userCycle = 'userCycle';
   static const String zoneIds = 'zoneIds';
+  static const String deliveryAddressId = 'deliveryAddressId';
   static const String onboardingSeen = 'onboardingSeen';
 }
 
@@ -73,6 +74,14 @@ abstract class AppSharedPreferences {
   Future<bool> saveZoneIds(List<int> ids);
 
   Future<bool> removeZoneIds();
+
+  /// The saved address the customer picked to deliver to; null means "my
+  /// current location" — the default.
+  int? getDeliveryAddressId();
+
+  Future<bool> saveDeliveryAddressId(int id);
+
+  Future<bool> removeDeliveryAddressId();
 
   // --- Onboarding ---
   /// True once the first-launch onboarding was completed or skipped.
@@ -176,6 +185,17 @@ class AppSharedPreferencesImpl extends AppSharedPreferences {
 
   @override
   Future<bool> removeZoneIds() => instance.remove(_Keys.zoneIds);
+
+  @override
+  int? getDeliveryAddressId() => instance.getInt(_Keys.deliveryAddressId);
+
+  @override
+  Future<bool> saveDeliveryAddressId(int id) =>
+      instance.setInt(_Keys.deliveryAddressId, id);
+
+  @override
+  Future<bool> removeDeliveryAddressId() =>
+      instance.remove(_Keys.deliveryAddressId);
 
   // --- Onboarding ---
   @override

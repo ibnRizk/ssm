@@ -11,6 +11,11 @@ abstract class DeviceLocationDataSource {
   /// Throws only [LocationException] — never a geolocator type — when
   /// services are off, access is denied, or no fix arrives.
   Future<GeoPoint> getCurrentLocation();
+
+  /// Opens where the customer can fix [reason]: the device's location
+  /// settings when location services are off, else the app's settings.
+  /// False when they couldn't be opened.
+  Future<bool> openSettingsFor(LocationFailureReason reason);
 }
 
 class DeviceLocationDataSourceImpl implements DeviceLocationDataSource {
@@ -47,6 +52,17 @@ class DeviceLocationDataSourceImpl implements DeviceLocationDataSource {
       // already open, platform channel errors — all "try again" for the
       // customer.
       throw const LocationException(reason: LocationFailureReason.unavailable);
+    }
+  }
+
+  @override
+  Future<bool> openSettingsFor(LocationFailureReason reason) async {
+    try {
+      return reason == LocationFailureReason.serviceDisabled
+          ? await _platform.openLocationSettings()
+          : await _platform.openAppSettings();
+    } catch (_) {
+      return false;
     }
   }
 

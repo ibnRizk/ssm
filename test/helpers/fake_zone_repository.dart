@@ -24,8 +24,4 @@ class FakeZoneRepository implements ZoneRepository {
   @override
   Future<Either<Failure, List<int>>> ensureZoneIds() async =>
       Right<Failure, List<int>>(currentZoneIds);
-
-  @override
-  Future<Either<Failure, Unit>> selectZoneIds(List<int> zoneIds) =>
-      throw UnimplementedError();
 }

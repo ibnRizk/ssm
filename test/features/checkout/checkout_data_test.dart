@@ -17,17 +17,13 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../helpers/fake_dio_consumer.dart';
 
 class _FakeZoneRepository implements ZoneRepository {
-  final List<List<int>> selected = <List<int>>[];
-  Either<Failure, Unit> selectAnswer = const Right<Failure, Unit>(unit);
+  Either<Failure, List<int>> answer = const Right<Failure, List<int>>(<int>[1]);
+  int calls = 0;
 
   @override
-  Future<Either<Failure, List<int>>> ensureZoneIds() async =>
-      Right<Failure, List<int>>(selected.lastOrNull ?? <int>[1]);
-
-  @override
-  Future<Either<Failure, Unit>> selectZoneIds(List<int> zoneIds) async {
-    selected.add(zoneIds);
-    return selectAnswer;
+  Future<Either<Failure, List<int>>> ensureZoneIds() async {
+    calls++;
+    return answer;
   }
 
   @override
@@ -148,7 +144,7 @@ void main() {
   });
 
   group('CheckoutRepositoryImpl.getQuote', () {
-    test('posts to the quote endpoint without switching zones', () async {
+    test('posts to the quote endpoint in the browsing zone', () async {
       final FakeDioConsumer consumer = FakeDioConsumer(response: _quoteBody());
       final _FakeZoneRepository zone = _FakeZoneRepository();
       final CheckoutRepositoryImpl repository = CheckoutRepositoryImpl(
@@ -161,7 +157,7 @@ void main() {
       );
 
       expect(consumer.lastPath, ApiEndpoints.orderQuote);
-      expect(zone.selected, isEmpty);
+      expect(zone.calls, 1);
       expect(result.isRight(), isTrue);
     });
   });
@@ -219,18 +215,23 @@ void main() {
       );
     });
 
-    test('switches to the address zone, then posts the order', () async {
+    test('posts the order in the address zone, leaving the browsing zone '
+        'alone', () async {
+      zone.answer = const Left<Failure, List<int>>(ZoneUnavailableFailure());
+
       final Either<Failure, PlacedOrder> result = await repository.placeOrder(
         _request,
         idempotencyKey: _key,
       );
 
-      expect(zone.selected, <List<int>>[
-        <int>[2],
-      ]);
+      expect(zone.calls, 0);
       expect(consumer.lastPath, ApiEndpoints.orderPlace);
       expect(consumer.lastBody, const PlaceOrderBody(_request).toJson());
-      expect(consumer.lastHeaders, <String, String>{'Idempotency-Key': _key});
+      expect(consumer.lastHeaders, <String, String>{
+        'Idempotency-Key': _key,
+        'moduleId': '1',
+        'zoneId': '[2]',
+      });
       expect(
         result.fold((_) => null, (PlacedOrder o) => o.props),
         const PlacedOrder(id: 9, totalAmount: 52.5).props,
@@ -272,15 +273,46 @@ void main() {
       );
     });
 
-    test('a zone that cannot be saved stops the order', () async {
-      zone.selectAnswer = const Left<Failure, Unit>(CacheFailure());
+    test('without an address zone, the order goes out in the browsing '
+        'zone', () async {
+      const OrderRequest noZone = OrderRequest(
+        storeId: 7,
+        orderAmount: 42.5,
+        distanceKm: 3.14159,
+        deliveryAddress: 'Olaya St 12, Riyadh',
+        location: GeoPoint(latitude: 24.71, longitude: 46.68),
+        contactPersonName: 'Sara Customer',
+        contactPersonNumber: '+966512345678',
+      );
+
+      await repository.placeOrder(noZone, idempotencyKey: _key);
+
+      expect(zone.calls, 1);
+      expect(consumer.lastHeaders, <String, String>{'Idempotency-Key': _key});
+    });
+
+    test('without an address zone or a browsing zone, nothing is '
+        'posted', () async {
+      zone.answer = const Left<Failure, List<int>>(ZoneUnavailableFailure());
+      const OrderRequest noZone = OrderRequest(
+        storeId: 7,
+        orderAmount: 42.5,
+        distanceKm: 3.14159,
+        deliveryAddress: 'Olaya St 12, Riyadh',
+        location: GeoPoint(latitude: 24.71, longitude: 46.68),
+        contactPersonName: 'Sara Customer',
+        contactPersonNumber: '+966512345678',
+      );
 
       final Either<Failure, PlacedOrder> result = await repository.placeOrder(
-        _request,
+        noZone,
         idempotencyKey: _key,
       );
 
-      expect(result, const Left<Failure, PlacedOrder>(CacheFailure()));
+      expect(
+        result,
+        const Left<Failure, PlacedOrder>(ZoneUnavailableFailure()),
+      );
       expect(consumer.lastPath, isNull);
     });
   });

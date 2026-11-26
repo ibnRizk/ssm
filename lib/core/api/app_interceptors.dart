@@ -19,7 +19,11 @@ class AppInterceptors extends Interceptor {
     // The backend translates messages by this header. Read per request so it
     // always matches the language the UI is currently showing.
     options.headers['X-localization'] = _languageCode;
-    options.headers.addAll(zoneHeaders(sharedPreferences.getZoneIds()));
+    // A request may carry its own zone (an order goes out in its delivery
+    // address's zone); the browsing zone only fills in what's missing.
+    zoneHeaders(sharedPreferences.getZoneIds()).forEach(
+      (String key, String value) => options.headers.putIfAbsent(key, () => value),
+    );
 
     super.onRequest(options, handler);
   }
@@ -28,7 +32,7 @@ class AppInterceptors extends Interceptor {
   /// request so switching the delivery address takes effect immediately;
   /// harmless on endpoints that ignore them. `zoneId` is omitted until a zone
   /// is known — an empty array would be rejected, not treated as "any zone".
-  @visibleForTesting
+  /// Also how a request scoped to its own zone builds its headers.
   static Map<String, String> zoneHeaders(List<int> zoneIds) => <String, String>{
     'moduleId': '$defaultModuleId',
     if (zoneIds.isNotEmpty) 'zoneId': jsonEncode(zoneIds),

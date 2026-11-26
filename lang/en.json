@@ -617,5 +617,13 @@
   "orders_type_stores": "Stores",
   "orders_type_pharmacy": "Pharmacy",
   "orders_type_parcels": "Parcels",
-  "orders_empty_filtered": "Nothing here yet"
+  "orders_empty_filtered": "Nothing here yet",
+  "delivery_location_deliver_to": "Deliver to",
+  "delivery_location_current": "Current location",
+  "delivery_location_sheet_title": "Choose delivery location",
+  "delivery_location_use_current": "Use my current location",
+  "delivery_location_add_address": "Add a new address",
+  "delivery_location_fallback": "Couldn't get your location — showing your saved address",
+  "delivery_location_open_settings": "Open settings",
+  "delivery_location_choose_address": "Choose an address"
 }

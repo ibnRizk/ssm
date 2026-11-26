@@ -1,4 +1,5 @@
 import '../../../../core/api/api_endpoints.dart';
+import '../../../../core/api/app_interceptors.dart';
 import '../../../../core/api/dio_consumer.dart';
 import '../models/order_quote_model.dart';
 import '../models/placed_order_model.dart';
@@ -8,9 +9,11 @@ import '../models/requests/quote_order_body.dart';
 abstract class CheckoutRemoteDataSource {
   Future<OrderQuoteModel> getQuote(QuoteOrderBody body);
 
+  /// [zoneIds], when given, scope this order instead of the browsing zone.
   Future<PlacedOrderModel> placeOrder(
     PlaceOrderBody body, {
     required String idempotencyKey,
+    List<int>? zoneIds,
   });
 }
 
@@ -31,11 +34,15 @@ class CheckoutRemoteDataSourceImpl implements CheckoutRemoteDataSource {
   Future<PlacedOrderModel> placeOrder(
     PlaceOrderBody body, {
     required String idempotencyKey,
+    List<int>? zoneIds,
   }) async => PlacedOrderModel.fromJson(
     await consumer.post(
       ApiEndpoints.orderPlace,
       body: body.toJson(),
-      headers: <String, String>{idempotencyHeader: idempotencyKey},
+      headers: <String, String>{
+        idempotencyHeader: idempotencyKey,
+        if (zoneIds != null) ...AppInterceptors.zoneHeaders(zoneIds),
+      },
     ),
   );
 }

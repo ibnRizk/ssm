@@ -2332,4 +2332,42 @@ abstract class Strings {
 
   static const String _ordersEmptyFiltered = 'orders_empty_filtered';
   static String get ordersEmptyFiltered => _ordersEmptyFiltered.tr;
+
+  // --- Delivery location selector ---
+  static const String _deliveryLocationDeliverTo =
+      'delivery_location_deliver_to';
+  static String get deliveryLocationDeliverTo =>
+      _deliveryLocationDeliverTo.tr;
+
+  static const String _deliveryLocationCurrent = 'delivery_location_current';
+  static String get deliveryLocationCurrent => _deliveryLocationCurrent.tr;
+
+  static const String _deliveryLocationSheetTitle =
+      'delivery_location_sheet_title';
+  static String get deliveryLocationSheetTitle =>
+      _deliveryLocationSheetTitle.tr;
+
+  static const String _deliveryLocationUseCurrent =
+      'delivery_location_use_current';
+  static String get deliveryLocationUseCurrent =>
+      _deliveryLocationUseCurrent.tr;
+
+  static const String _deliveryLocationAddAddress =
+      'delivery_location_add_address';
+  static String get deliveryLocationAddAddress =>
+      _deliveryLocationAddAddress.tr;
+
+  /// The live location couldn't be read, so a saved address stands in.
+  static const String _deliveryLocationFallback = 'delivery_location_fallback';
+  static String get deliveryLocationFallback => _deliveryLocationFallback.tr;
+
+  static const String _deliveryLocationOpenSettings =
+      'delivery_location_open_settings';
+  static String get deliveryLocationOpenSettings =>
+      _deliveryLocationOpenSettings.tr;
+
+  static const String _deliveryLocationChooseAddress =
+      'delivery_location_choose_address';
+  static String get deliveryLocationChooseAddress =>
+      _deliveryLocationChooseAddress.tr;
 }

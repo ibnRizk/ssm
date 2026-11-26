@@ -176,6 +176,43 @@ void main() {
     expect((cubit.state as HomeLoaded).zoneIds, <int>[7]);
   });
 
+  // The live bug: a zone switch while Home was loading was dropped, leaving
+  // the previous zone's stores on screen.
+  test('a new zone arriving mid-load reloads once that load ends', () async {
+    final Future<void> first = cubit.load();
+    zone.change(<int>[7]);
+    expect(catalog.categoryCalls, hasLength(1), reason: 'not concurrently');
+
+    await answer();
+    await pumpEventQueue();
+    expect(catalog.categoryCalls, hasLength(2), reason: 'reloaded');
+
+    await answer();
+    await first;
+    expect((cubit.state as HomeLoaded).zoneIds, <int>[7]);
+  });
+
+  test('a refresh failing for the location drops the shown stores', () async {
+    final Future<void> first = cubit.load();
+    await answer();
+    await first;
+
+    final Future<void> refresh = cubit.load();
+    await answer(
+      catalogFailure: const LocationFailure(
+        reason: LocationFailureReason.serviceDisabled,
+      ),
+    );
+    await refresh;
+
+    expect(
+      cubit.state,
+      const HomeError(
+        LocationFailure(reason: LocationFailureReason.serviceDisabled),
+      ),
+    );
+  });
+
   test('stops following zone changes once closed', () async {
     await cubit.close();
 
