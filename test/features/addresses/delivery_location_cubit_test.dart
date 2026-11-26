@@ -129,6 +129,21 @@ void main() {
       expect(location.refreshCalls, 2);
     });
 
+    test('retries when nothing resolved yet', () async {
+      location.activeLocation = null;
+      final DeliveryLocationCubit unresolved = DeliveryLocationCubit(
+        repository: location,
+        addressRepository: addresses,
+        sessionRepository: session,
+        now: () => now,
+      );
+      addTearDown(unresolved.close);
+
+      await unresolved.appResumed();
+
+      expect(location.refreshCalls, 1);
+    });
+
     test('leaves a chosen address alone', () async {
       location.announce(const ChosenAddressLocation(9));
       await pumpEventQueue();

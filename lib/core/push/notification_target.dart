@@ -28,11 +28,10 @@ sealed class NotificationTarget extends Equatable {
     final int? id = _id(entityId);
     final String kind = type?.trim().toLowerCase() ?? '';
 
-    NotificationTarget warehouseParcel() =>
-        switch (id ?? _id(parcelId)) {
-          final int parcel => ParcelTarget(parcel),
-          null => const ParcelsTarget(),
-        };
+    NotificationTarget warehouseParcel() => switch (id ?? _id(parcelId)) {
+      final int parcel => ParcelTarget(parcel),
+      null => const ParcelsTarget(),
+    };
     NotificationTarget pharmacyRequest() =>
         switch (id ?? _id(pharmacyRequestId)) {
           final int request => PharmacyRequestTarget(request),

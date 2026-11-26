@@ -98,8 +98,7 @@ class _TimelineRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final AppColors c = context.colors;
-    final bool alert =
-        step.isAlert && step.state != TimelineStepState.pending;
+    final bool alert = step.isAlert && step.state != TimelineStepState.pending;
     final Color dotColor = alert
         ? c.error
         : switch (step.state) {

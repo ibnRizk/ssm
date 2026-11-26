@@ -60,8 +60,7 @@ RealtimeEvent? parseRealtimeEvent({
       if (parcelId == null) return null;
       return WarehouseParcelStatusChanged(
         parcelId,
-        status:
-            jsonString(body['parcel_status']) ?? jsonString(body['status']),
+        status: jsonString(body['parcel_status']) ?? jsonString(body['status']),
         statusVersion: jsonInt(body['status_version']),
       );
     case 'parcel.created' ||

@@ -72,9 +72,7 @@ class PhoneField extends StatelessWidget {
       textDirection: TextDirection.ltr,
       textAlign: TextAlign.start,
       textInputAction: textInputAction,
-      autofillHints: const <String>[
-        AutofillHints.telephoneNumber,
-      ],
+      autofillHints: const <String>[AutofillHints.telephoneNumber],
       inputFormatters: <TextInputFormatter>[
         // 1. Normalise ٠–٩ / ۰–۹ → 0–9 as the user types.
         const ArabicToLatinInputFormatter(),
@@ -83,9 +81,7 @@ class PhoneField extends StatelessWidget {
         // 3. Hard cap at 13 characters (+9665XXXXXXXX).
         LengthLimitingTextInputFormatter(_maxLength),
       ],
-      style: AppTextStyles.bodyLarge(
-        color: context.colors.textPrimary,
-      ),
+      style: AppTextStyles.bodyLarge(color: context.colors.textPrimary),
       validator: (String? value) => _validate(value ?? ''),
       decoration: const InputDecoration(
         hintText: '05XXXXXXXXX / +9665XXXXXXXX',
@@ -93,4 +89,3 @@ class PhoneField extends StatelessWidget {
     );
   }
 }
-

@@ -26,9 +26,9 @@ abstract final class NumberInput {
   /// is blank or isn't one. `,` and `٬` are thousands separators
   /// (`1,000` is one thousand, never `1.0`); `.` and `٫` the decimal one.
   static double? parseAmount(String input) {
-    final String text = normalizeDigits(input.trim())
-        .replaceAll(RegExp('[,٬\\s]'), '')
-        .replaceAll('٫', '.');
+    final String text = normalizeDigits(
+      input.trim(),
+    ).replaceAll(RegExp('[,٬\\s]'), '').replaceAll('٫', '.');
     if (!_amount.hasMatch(text)) return null;
     return double.tryParse(text);
   }

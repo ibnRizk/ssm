@@ -15,7 +15,16 @@ abstract class DeviceLocationDataSource {
   /// With [askToEnableService], location services that are off are turned
   /// on in-app where the platform offers it (Android's "Turn on location"
   /// dialog); declining it is [LocationFailureReason.serviceDisabled].
-  Future<GeoPoint> getCurrentLocation({bool askToEnableService = false});
+  ///
+  /// Without [requestPermission], access that isn't granted yet fails
+  /// instead of prompting — for background reads. [coarse] trades
+  /// precision (~100 m) for a faster fix and accepts an older cached one —
+  /// enough to find a delivery zone.
+  Future<GeoPoint> getCurrentLocation({
+    bool askToEnableService = false,
+    bool requestPermission = true,
+    bool coarse = false,
+  });
 
   /// Whether [getCurrentLocation] can ask to turn location services on
   /// in-app. Where it can't (iOS), only the settings can.
@@ -49,17 +58,34 @@ class DeviceLocationDataSourceImpl implements DeviceLocationDataSource {
            (!kIsWeb && defaultTargetPlatform == TargetPlatform.android),
        _now = now ?? DateTime.now;
 
-  static const Duration _timeLimit = Duration(seconds: 10);
+  /// A precise fix waits this long, a coarse one less — Wi-Fi and cell
+  /// positioning answer in a second or two when they can at all.
+  static const Duration _preciseTimeLimit = Duration(seconds: 10);
+  static const Duration _coarseTimeLimit = Duration(seconds: 6);
 
-  /// A last known fix this recent is used as-is — no wait for a new one.
-  static const Duration _freshFix = Duration(minutes: 1);
+  /// While the "Turn on location" dialog is up the clock runs on the
+  /// customer reading it, not on the GPS.
+  static const Duration _serviceDialogTimeLimit = Duration(seconds: 30);
+
+  /// A last known fix this recent is used as-is — no wait for a new one. A
+  /// zone is kilometres wide, so a coarse read accepts an older one.
+  static const Duration _freshPreciseFix = Duration(minutes: 1);
+  static const Duration _freshCoarseFix = Duration(minutes: 5);
 
   /// The one boundary where geolocator errors become [LocationException]s,
   /// so the UI can tell "turn on GPS" from "allow access" from "try again".
   @override
-  Future<GeoPoint> getCurrentLocation({bool askToEnableService = false}) async {
+  Future<GeoPoint> getCurrentLocation({
+    bool askToEnableService = false,
+    bool requestPermission = true,
+    bool coarse = false,
+  }) async {
     try {
-      return await _locate(askToEnableService);
+      return await _locate(
+        askToEnableService: askToEnableService,
+        requestPermission: requestPermission,
+        coarse: coarse,
+      );
     } on LocationException {
       rethrow;
     } on LocationServiceDisabledException {
@@ -92,18 +118,25 @@ class DeviceLocationDataSourceImpl implements DeviceLocationDataSource {
     }
   }
 
-  Future<GeoPoint> _locate(bool askToEnableService) async {
+  Future<GeoPoint> _locate({
+    required bool askToEnableService,
+    required bool requestPermission,
+    required bool coarse,
+  }) async {
+    // First, and cheap: with services off there's no fix to wait for.
     final bool serviceOn = await _platform.isLocationServiceEnabled();
     // Reading the position with services off is what shows the in-app
     // dialog — only when asked to, and where there is one.
-    if (!serviceOn && !(askToEnableService && canAskToEnableService)) {
+    final bool showsServiceDialog =
+        !serviceOn && askToEnableService && canAskToEnableService;
+    if (!serviceOn && !showsServiceDialog) {
       throw const LocationException(
         reason: LocationFailureReason.serviceDisabled,
       );
     }
 
     LocationPermission permission = await _platform.checkPermission();
-    if (permission == LocationPermission.denied) {
+    if (permission == LocationPermission.denied && requestPermission) {
       permission = await _platform.requestPermission();
     }
     switch (permission) {
@@ -124,27 +157,30 @@ class DeviceLocationDataSourceImpl implements DeviceLocationDataSource {
     }
 
     if (serviceOn) {
-      if (await _freshLastKnown() case final Position last) {
+      final Duration maxAge = coarse ? _freshCoarseFix : _freshPreciseFix;
+      if (await _freshLastKnown(maxAge) case final Position last) {
         return GeoPoint(latitude: last.latitude, longitude: last.longitude);
       }
     }
 
     final Position position = await _platform.getCurrentPosition(
-      locationSettings: const LocationSettings(
-        accuracy: LocationAccuracy.high,
-        timeLimit: _timeLimit,
+      locationSettings: LocationSettings(
+        accuracy: coarse ? LocationAccuracy.medium : LocationAccuracy.high,
+        timeLimit: showsServiceDialog
+            ? _serviceDialogTimeLimit
+            : (coarse ? _coarseTimeLimit : _preciseTimeLimit),
       ),
     );
     return GeoPoint(latitude: position.latitude, longitude: position.longitude);
   }
 
-  /// Null when there's none, it's too old, or the platform has no cache
-  /// (web) — then a new fix is read.
-  Future<Position?> _freshLastKnown() async {
+  /// Null when there's none, it's older than [maxAge], or the platform has
+  /// no cache (web) — then a new fix is read.
+  Future<Position?> _freshLastKnown(Duration maxAge) async {
     try {
       final Position? last = await _platform.getLastKnownPosition();
       if (last == null) return null;
-      return _now().difference(last.timestamp) <= _freshFix ? last : null;
+      return _now().difference(last.timestamp) <= maxAge ? last : null;
     } catch (_) {
       return null;
     }

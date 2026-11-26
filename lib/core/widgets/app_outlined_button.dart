@@ -58,10 +58,7 @@ class AppOutlinedButton extends StatelessWidget {
                   icon!,
                   SizedBox(width: 8.w),
                   Flexible(
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: _text,
-                    ),
+                    child: FittedBox(fit: BoxFit.scaleDown, child: _text),
                   ),
                 ],
               );

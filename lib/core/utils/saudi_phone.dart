@@ -18,8 +18,9 @@ abstract class SaudiPhone {
   /// Arabic/Persian digits.
   static String national(String input) {
     // Normalise ٠-٩ / ۰-۹ → 0-9, then drop everything that isn't a digit.
-    String digits =
-        NumberInput.normalizeDigits(input).replaceAll(_nonDigits, '');
+    String digits = NumberInput.normalizeDigits(
+      input,
+    ).replaceAll(_nonDigits, '');
     if (digits.startsWith('00966')) {
       digits = digits.substring(5);
     } else if (digits.startsWith('966')) {

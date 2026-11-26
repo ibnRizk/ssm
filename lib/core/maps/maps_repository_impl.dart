@@ -55,13 +55,10 @@ class MapsRepositoryImpl implements MapsRepository {
     }
     // A block body: `=> _inFlight.remove(key)` would hand whenComplete the
     // removed future — this very one — to wait for, which never completes.
-    return _inFlight[key] ??= _fetchRoute(
-      key,
-      origin,
-      destination,
-    ).whenComplete(() {
-      _inFlight.remove(key);
-    });
+    return _inFlight[key] ??= _fetchRoute(key, origin, destination)
+        .whenComplete(() {
+          _inFlight.remove(key);
+        });
   }
 
   Future<Either<Failure, List<GeoPoint>>> _fetchRoute(

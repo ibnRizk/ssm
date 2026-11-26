@@ -22,7 +22,8 @@ class AppInterceptors extends Interceptor {
     // A request may carry its own zone (an order goes out in its delivery
     // address's zone); the browsing zone only fills in what's missing.
     zoneHeaders(sharedPreferences.getZoneIds()).forEach(
-      (String key, String value) => options.headers.putIfAbsent(key, () => value),
+      (String key, String value) =>
+          options.headers.putIfAbsent(key, () => value),
     );
 
     super.onRequest(options, handler);

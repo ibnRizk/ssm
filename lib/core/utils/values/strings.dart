@@ -2179,11 +2179,15 @@ abstract class Strings {
   static const String _parcelsStatusAtWarehouse = 'parcels_status_at_warehouse';
   static String get parcelsStatusAtWarehouse => _parcelsStatusAtWarehouse.tr;
 
-  static const String _parcelsStatusOutForDelivery = 'parcels_status_out_for_delivery';
-  static String get parcelsStatusOutForDelivery => _parcelsStatusOutForDelivery.tr;
+  static const String _parcelsStatusOutForDelivery =
+      'parcels_status_out_for_delivery';
+  static String get parcelsStatusOutForDelivery =>
+      _parcelsStatusOutForDelivery.tr;
 
-  static const String _parcelsStatusFailedDelivery = 'parcels_status_failed_delivery';
-  static String get parcelsStatusFailedDelivery => _parcelsStatusFailedDelivery.tr;
+  static const String _parcelsStatusFailedDelivery =
+      'parcels_status_failed_delivery';
+  static String get parcelsStatusFailedDelivery =>
+      _parcelsStatusFailedDelivery.tr;
 
   static const String _parcelsStatusReturned = 'parcels_status_returned';
   static String get parcelsStatusReturned => _parcelsStatusReturned.tr;
@@ -2191,13 +2195,16 @@ abstract class Strings {
   static const String _parcelsStatusDelivered = 'parcels_status_delivered';
   static String get parcelsStatusDelivered => _parcelsStatusDelivered.tr;
 
-  static const String _parcelsStepReturnedSubtitle = 'parcels_step_returned_subtitle';
-  static String get parcelsStepReturnedSubtitle => _parcelsStepReturnedSubtitle.tr;
+  static const String _parcelsStepReturnedSubtitle =
+      'parcels_step_returned_subtitle';
+  static String get parcelsStepReturnedSubtitle =>
+      _parcelsStepReturnedSubtitle.tr;
 
   static const String _parcelsStepFailedTitle = 'parcels_step_failed_title';
   static String get parcelsStepFailedTitle => _parcelsStepFailedTitle.tr;
 
-  static const String _parcelsStepFailedSubtitle = 'parcels_step_failed_subtitle';
+  static const String _parcelsStepFailedSubtitle =
+      'parcels_step_failed_subtitle';
   static String get parcelsStepFailedSubtitle => _parcelsStepFailedSubtitle.tr;
 
   static const String _orderTrackingPaidCash = 'order_tracking_paid_cash';
@@ -2237,56 +2244,88 @@ abstract class Strings {
   static String pharmacyRequestTitle(int id) =>
       _pharmacyRequestTitle.tr.replaceFirst('{id}', '$id');
 
-  static const String _pharmacyRequestStatusPending = 'pharmacy_request_status_pending';
-  static String get pharmacyRequestStatusPending => _pharmacyRequestStatusPending.tr;
+  static const String _pharmacyRequestStatusPending =
+      'pharmacy_request_status_pending';
+  static String get pharmacyRequestStatusPending =>
+      _pharmacyRequestStatusPending.tr;
 
-  static const String _pharmacyRequestStatusQuoted = 'pharmacy_request_status_quoted';
-  static String get pharmacyRequestStatusQuoted => _pharmacyRequestStatusQuoted.tr;
+  static const String _pharmacyRequestStatusQuoted =
+      'pharmacy_request_status_quoted';
+  static String get pharmacyRequestStatusQuoted =>
+      _pharmacyRequestStatusQuoted.tr;
 
-  static const String _pharmacyRequestStatusAccepted = 'pharmacy_request_status_accepted';
-  static String get pharmacyRequestStatusAccepted => _pharmacyRequestStatusAccepted.tr;
+  static const String _pharmacyRequestStatusAccepted =
+      'pharmacy_request_status_accepted';
+  static String get pharmacyRequestStatusAccepted =>
+      _pharmacyRequestStatusAccepted.tr;
 
-  static const String _pharmacyRequestStatusRejected = 'pharmacy_request_status_rejected';
-  static String get pharmacyRequestStatusRejected => _pharmacyRequestStatusRejected.tr;
+  static const String _pharmacyRequestStatusRejected =
+      'pharmacy_request_status_rejected';
+  static String get pharmacyRequestStatusRejected =>
+      _pharmacyRequestStatusRejected.tr;
 
-  static const String _pharmacyRequestStatusDeclined = 'pharmacy_request_status_declined';
-  static String get pharmacyRequestStatusDeclined => _pharmacyRequestStatusDeclined.tr;
+  static const String _pharmacyRequestStatusDeclined =
+      'pharmacy_request_status_declined';
+  static String get pharmacyRequestStatusDeclined =>
+      _pharmacyRequestStatusDeclined.tr;
 
-  static const String _pharmacyRequestStatusCancelled = 'pharmacy_request_status_cancelled';
-  static String get pharmacyRequestStatusCancelled => _pharmacyRequestStatusCancelled.tr;
+  static const String _pharmacyRequestStatusCancelled =
+      'pharmacy_request_status_cancelled';
+  static String get pharmacyRequestStatusCancelled =>
+      _pharmacyRequestStatusCancelled.tr;
 
-  static const String _pharmacyRequestPendingBody = 'pharmacy_request_pending_body';
-  static String get pharmacyRequestPendingBody => _pharmacyRequestPendingBody.tr;
+  static const String _pharmacyRequestPendingBody =
+      'pharmacy_request_pending_body';
+  static String get pharmacyRequestPendingBody =>
+      _pharmacyRequestPendingBody.tr;
 
-  static const String _pharmacyRequestQuotedBody = 'pharmacy_request_quoted_body';
+  static const String _pharmacyRequestQuotedBody =
+      'pharmacy_request_quoted_body';
   static String get pharmacyRequestQuotedBody => _pharmacyRequestQuotedBody.tr;
 
-  static const String _pharmacyRequestAcceptedBody = 'pharmacy_request_accepted_body';
-  static String get pharmacyRequestAcceptedBody => _pharmacyRequestAcceptedBody.tr;
+  static const String _pharmacyRequestAcceptedBody =
+      'pharmacy_request_accepted_body';
+  static String get pharmacyRequestAcceptedBody =>
+      _pharmacyRequestAcceptedBody.tr;
 
-  static const String _pharmacyRequestRejectedBody = 'pharmacy_request_rejected_body';
-  static String get pharmacyRequestRejectedBody => _pharmacyRequestRejectedBody.tr;
+  static const String _pharmacyRequestRejectedBody =
+      'pharmacy_request_rejected_body';
+  static String get pharmacyRequestRejectedBody =>
+      _pharmacyRequestRejectedBody.tr;
 
-  static const String _pharmacyRequestDeclinedBody = 'pharmacy_request_declined_body';
-  static String get pharmacyRequestDeclinedBody => _pharmacyRequestDeclinedBody.tr;
+  static const String _pharmacyRequestDeclinedBody =
+      'pharmacy_request_declined_body';
+  static String get pharmacyRequestDeclinedBody =>
+      _pharmacyRequestDeclinedBody.tr;
 
-  static const String _pharmacyRequestCancelledBody = 'pharmacy_request_cancelled_body';
-  static String get pharmacyRequestCancelledBody => _pharmacyRequestCancelledBody.tr;
+  static const String _pharmacyRequestCancelledBody =
+      'pharmacy_request_cancelled_body';
+  static String get pharmacyRequestCancelledBody =>
+      _pharmacyRequestCancelledBody.tr;
 
-  static const String _pharmacyRequestYourRequest = 'pharmacy_request_your_request';
-  static String get pharmacyRequestYourRequest => _pharmacyRequestYourRequest.tr;
+  static const String _pharmacyRequestYourRequest =
+      'pharmacy_request_your_request';
+  static String get pharmacyRequestYourRequest =>
+      _pharmacyRequestYourRequest.tr;
 
-  static const String _pharmacyRequestQuoteTitle = 'pharmacy_request_quote_title';
+  static const String _pharmacyRequestQuoteTitle =
+      'pharmacy_request_quote_title';
   static String get pharmacyRequestQuoteTitle => _pharmacyRequestQuoteTitle.tr;
 
-  static const String _pharmacyRequestMedicineLabel = 'pharmacy_request_medicine_label';
-  static String get pharmacyRequestMedicineLabel => _pharmacyRequestMedicineLabel.tr;
+  static const String _pharmacyRequestMedicineLabel =
+      'pharmacy_request_medicine_label';
+  static String get pharmacyRequestMedicineLabel =>
+      _pharmacyRequestMedicineLabel.tr;
 
-  static const String _pharmacyRequestPrescriptionLabel = 'pharmacy_request_prescription_label';
-  static String get pharmacyRequestPrescriptionLabel => _pharmacyRequestPrescriptionLabel.tr;
+  static const String _pharmacyRequestPrescriptionLabel =
+      'pharmacy_request_prescription_label';
+  static String get pharmacyRequestPrescriptionLabel =>
+      _pharmacyRequestPrescriptionLabel.tr;
 
-  static const String _pharmacyRequestPrescriptionFailed = 'pharmacy_request_prescription_failed';
-  static String get pharmacyRequestPrescriptionFailed => _pharmacyRequestPrescriptionFailed.tr;
+  static const String _pharmacyRequestPrescriptionFailed =
+      'pharmacy_request_prescription_failed';
+  static String get pharmacyRequestPrescriptionFailed =>
+      _pharmacyRequestPrescriptionFailed.tr;
 
   static const String _pharmacyRequestAccept = 'pharmacy_request_accept';
   static String get pharmacyRequestAccept => _pharmacyRequestAccept.tr;
@@ -2294,20 +2333,29 @@ abstract class Strings {
   static const String _pharmacyRequestReject = 'pharmacy_request_reject';
   static String get pharmacyRequestReject => _pharmacyRequestReject.tr;
 
-  static const String _pharmacyRequestRejectTitle = 'pharmacy_request_reject_title';
-  static String get pharmacyRequestRejectTitle => _pharmacyRequestRejectTitle.tr;
+  static const String _pharmacyRequestRejectTitle =
+      'pharmacy_request_reject_title';
+  static String get pharmacyRequestRejectTitle =>
+      _pharmacyRequestRejectTitle.tr;
 
-  static const String _pharmacyRequestRejectBody = 'pharmacy_request_reject_body';
+  static const String _pharmacyRequestRejectBody =
+      'pharmacy_request_reject_body';
   static String get pharmacyRequestRejectBody => _pharmacyRequestRejectBody.tr;
 
-  static const String _pharmacyRequestAcceptedToast = 'pharmacy_request_accepted_toast';
-  static String get pharmacyRequestAcceptedToast => _pharmacyRequestAcceptedToast.tr;
+  static const String _pharmacyRequestAcceptedToast =
+      'pharmacy_request_accepted_toast';
+  static String get pharmacyRequestAcceptedToast =>
+      _pharmacyRequestAcceptedToast.tr;
 
-  static const String _pharmacyRequestRejectedToast = 'pharmacy_request_rejected_toast';
-  static String get pharmacyRequestRejectedToast => _pharmacyRequestRejectedToast.tr;
+  static const String _pharmacyRequestRejectedToast =
+      'pharmacy_request_rejected_toast';
+  static String get pharmacyRequestRejectedToast =>
+      _pharmacyRequestRejectedToast.tr;
 
-  static const String _pharmacyQuoteNotActionable = 'pharmacy_quote_not_actionable';
-  static String get pharmacyQuoteNotActionable => _pharmacyQuoteNotActionable.tr;
+  static const String _pharmacyQuoteNotActionable =
+      'pharmacy_quote_not_actionable';
+  static String get pharmacyQuoteNotActionable =>
+      _pharmacyQuoteNotActionable.tr;
 
   static const String _ordersKindStore = 'orders_kind_store';
   static String get ordersKindStore => _ordersKindStore.tr;
@@ -2336,8 +2384,7 @@ abstract class Strings {
   // --- Delivery location selector ---
   static const String _deliveryLocationDeliverTo =
       'delivery_location_deliver_to';
-  static String get deliveryLocationDeliverTo =>
-      _deliveryLocationDeliverTo.tr;
+  static String get deliveryLocationDeliverTo => _deliveryLocationDeliverTo.tr;
 
   static const String _deliveryLocationCurrent = 'delivery_location_current';
   static String get deliveryLocationCurrent => _deliveryLocationCurrent.tr;

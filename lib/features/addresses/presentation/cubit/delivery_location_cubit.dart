@@ -102,7 +102,10 @@ class DeliveryLocationCubit extends Cubit<DeliveryLocationState> {
       LiveDeliveryLocation() => true,
       FallbackAddressLocation(:final LocationFailureReason reason) =>
         reason != LocationFailureReason.permissionDenied,
-      ChosenAddressLocation() || null => false,
+      // Nothing resolved (Home shows why): location may be fixed now. The
+      // refresh never prompts, so it's safe to try.
+      null => true,
+      ChosenAddressLocation() => false,
     };
     if (!fromSettings && !(followsLocation && due)) return;
     _awaitingSettings = false;

@@ -27,16 +27,12 @@ class CustomBackButton extends StatelessWidget {
           color: colors.surface,
           borderRadius: BorderRadius.circular(raduis.r),
           border: Border.all(
-            color: colors.textPrimary.withValues(
-              alpha: 0.2,
-            ),
+            color: colors.textPrimary.withValues(alpha: 0.2),
             width: 1.w,
           ),
         ),
         child: Transform.flip(
-          flipX:
-              Directionality.of(context) ==
-              TextDirection.rtl,
+          flipX: Directionality.of(context) == TextDirection.rtl,
           child: Icon(
             Icons.arrow_forward_ios_rounded,
             size: 16.w,

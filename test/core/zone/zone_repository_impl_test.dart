@@ -61,12 +61,22 @@ class _FakeLocation implements DeviceLocationDataSource {
 
   /// [getCurrentLocation]'s `askToEnableService`, per call.
   final List<bool> asked = <bool>[];
+
+  /// [getCurrentLocation]'s `requestPermission` and `coarse`, per call.
+  final List<bool> permissionRequested = <bool>[];
+  final List<bool> coarse = <bool>[];
   final List<LocationFailureReason> settingsOpened = <LocationFailureReason>[];
 
   @override
-  Future<GeoPoint> getCurrentLocation({bool askToEnableService = false}) async {
+  Future<GeoPoint> getCurrentLocation({
+    bool askToEnableService = false,
+    bool requestPermission = true,
+    bool coarse = false,
+  }) async {
     calls++;
     asked.add(askToEnableService);
+    permissionRequested.add(requestPermission);
+    this.coarse.add(coarse);
     if (serviceOff) {
       if (askToEnableService && canAskToEnableService && turnsOnWhenAsked) {
         serviceOff = false;
@@ -291,6 +301,92 @@ void main() {
       expect(zoneOf(await first), <int>[4]);
       expect(zoneOf(await second), <int>[4]);
       expect(remote.addressCalls, 1);
+    });
+  });
+
+  group('speed', () {
+    test('a chosen address with its saved zone is served at once — no '
+        'GPS, no waiting on the address list', () async {
+      await setUpWith(<String, Object>{
+        'deliveryAddressId': 3,
+        'zoneIds': <String>['2'],
+      });
+      remote
+        ..addresses = <AddressZone>[_cairoHome]
+        ..gate = Completer<void>(); // The address list hangs.
+
+      expect(zoneOf(await repository.ensureZoneIds()), <int>[2]);
+      expect(repository.activeLocation, const ChosenAddressLocation(3));
+      expect(location.calls, 0);
+
+      remote.gate!.complete();
+      await pumpEventQueue();
+      expect(remote.addressCalls, 1, reason: 'checked in the background');
+    });
+
+    test('the background check of a chosen address that was deleted moves '
+        'to the live location and announces it', () async {
+      await setUpWith(<String, Object>{
+        'deliveryAddressId': 3,
+        'zoneIds': <String>['2'],
+      });
+      remote.zonesHere = <int>[8];
+      location.point = _riyadh;
+      final List<List<int>> changes = <List<int>>[];
+      repository.zoneChanges.listen(changes.add);
+
+      expect(zoneOf(await repository.ensureZoneIds()), <int>[2]);
+      await pumpEventQueue();
+
+      expect(changes, <List<int>>[
+        <int>[8],
+      ]);
+      expect(repository.activeLocation, const LiveDeliveryLocation());
+    });
+
+    test('with a fix, the live location never waits on the address '
+        'list', () async {
+      await setUpWith(<String, Object>{});
+      remote
+        ..zonesHere = <int>[8]
+        ..gate = Completer<void>(); // The address list hangs.
+      location.point = _riyadh;
+
+      expect(zoneOf(await repository.ensureZoneIds()), <int>[8]);
+      expect(remote.addressCalls, 1, reason: 'fetched alongside the fix');
+    });
+
+    test('with a fix, an address list that fails (offline) does not fail '
+        'the live location', () async {
+      await setUpWith(<String, Object>{});
+      remote
+        ..zonesHere = <int>[8]
+        ..error = const InternetConnectionException(message: 'offline');
+      location.point = _riyadh;
+
+      expect(zoneOf(await repository.ensureZoneIds()), <int>[8]);
+    });
+
+    test('zone resolution reads a coarse fix', () async {
+      await setUpWith(<String, Object>{});
+      remote.zonesHere = <int>[8];
+      location.point = _riyadh;
+
+      await repository.ensureZoneIds();
+
+      expect(location.coarse, <bool>[true]);
+    });
+
+    test('only the first resolution of a launch may prompt — a customer '
+        'who said no is not asked by every screen', () async {
+      await setUpWith(<String, Object>{});
+      location.serviceOff = true;
+
+      await repository.ensureZoneIds();
+      await repository.ensureZoneIds();
+
+      expect(location.asked, <bool>[true, false]);
+      expect(location.permissionRequested, <bool>[true, false]);
     });
   });
 
@@ -530,9 +626,7 @@ void main() {
 
   group('zoneChanges', () {
     test('announces a zone that replaces a different one', () async {
-      await setUpWith(<String, Object>{
-        'zoneIds': <String>['7'],
-      });
+      await setUpWith(<String, Object>{});
       location.point = _riyadh;
       remote.zonesHere = <int>[8];
       final List<List<int>> changes = <List<int>>[];
@@ -544,8 +638,62 @@ void main() {
       await pumpEventQueue();
 
       expect(changes, <List<int>>[
-        <int>[8],
         <int>[9],
+      ]);
+    });
+
+    // Announcing it reloaded the screen that was loading on this very
+    // answer — every catalog fetched twice.
+    test('the launch resolution replacing a stale saved zone is not '
+        'announced — the screen asking is waiting on it', () async {
+      await setUpWith(<String, Object>{
+        'zoneIds': <String>['7'],
+      });
+      location.point = _riyadh;
+      remote.zonesHere = <int>[8];
+      final List<List<int>> changes = <List<int>>[];
+      repository.zoneChanges.listen(changes.add);
+
+      expect(zoneOf(await repository.ensureZoneIds()), <int>[8]);
+      await pumpEventQueue();
+
+      expect(changes, isEmpty);
+    });
+
+    test('a retry succeeding after a failure is not announced — the '
+        'retrying screen gets it', () async {
+      await setUpWith(<String, Object>{});
+      final List<List<int>> changes = <List<int>>[];
+      repository.zoneChanges.listen(changes.add);
+      await repository.ensureZoneIds(); // No location, no address.
+
+      location.point = _riyadh;
+      remote.zonesHere = <int>[8];
+      await repository.ensureZoneIds();
+      await pumpEventQueue();
+
+      expect(changes, isEmpty);
+    });
+
+    test('a replacement after the saved zone was served offline is '
+        'announced — screens may have loaded with it', () async {
+      await setUpWith(<String, Object>{
+        'zoneIds': <String>['7'],
+      });
+      remote.error = const InternetConnectionException(message: 'offline');
+      final List<List<int>> changes = <List<int>>[];
+      repository.zoneChanges.listen(changes.add);
+      await repository.ensureZoneIds(); // Served 7, unresolved.
+
+      remote
+        ..error = null
+        ..zonesHere = <int>[8];
+      location.point = _riyadh;
+      await repository.ensureZoneIds();
+      await pumpEventQueue();
+
+      expect(changes, <List<int>>[
+        <int>[8],
       ]);
     });
 

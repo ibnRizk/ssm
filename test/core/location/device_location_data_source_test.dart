@@ -17,6 +17,7 @@ class _FakeGeolocator extends GeolocatorPlatform {
   Object? positionError;
   int requests = 0;
   int positionReads = 0;
+  LocationSettings? lastSettings;
 
   /// What the platform cached; null means nothing (the default).
   Position? lastKnown;
@@ -38,6 +39,7 @@ class _FakeGeolocator extends GeolocatorPlatform {
     LocationSettings? locationSettings,
   }) async {
     positionReads++;
+    lastSettings = locationSettings;
     if (positionError case final Object e) throw e;
     return _position(24.71, 46.68, DateTime(2026));
   }
@@ -140,6 +142,69 @@ void main() {
         source.getCurrentLocation(askToEnableService: true),
         _throwsLocation(LocationFailureReason.deniedForever),
       );
+    });
+  });
+
+  group('speed', () {
+    test('services off: fails at once — no permission check, no fix', () async {
+      platform
+        ..serviceEnabled = false
+        ..permission = LocationPermission.denied;
+
+      await expectLater(
+        source.getCurrentLocation(coarse: true),
+        _throwsLocation(LocationFailureReason.serviceDisabled),
+      );
+      expect(platform.requests, 0);
+      expect(platform.positionReads, 0);
+    });
+
+    test('a coarse read asks for medium accuracy with a short limit', () async {
+      await source.getCurrentLocation(coarse: true);
+
+      expect(platform.lastSettings?.accuracy, LocationAccuracy.medium);
+      expect(platform.lastSettings?.timeLimit, const Duration(seconds: 6));
+    });
+
+    test('a precise read keeps high accuracy', () async {
+      await source.getCurrentLocation();
+
+      expect(platform.lastSettings?.accuracy, LocationAccuracy.high);
+      expect(platform.lastSettings?.timeLimit, const Duration(seconds: 10));
+    });
+
+    test('the "Turn on location" dialog gets time for the customer to '
+        'read it', () async {
+      platform.serviceEnabled = false;
+
+      await source.getCurrentLocation(askToEnableService: true, coarse: true);
+
+      expect(platform.lastSettings?.timeLimit, const Duration(seconds: 30));
+    });
+
+    test('a coarse read accepts a last known fix minutes old', () async {
+      platform.lastKnown = _position(
+        21.54,
+        39.17,
+        _now.subtract(const Duration(minutes: 3)),
+      );
+
+      expect(
+        await source.getCurrentLocation(coarse: true),
+        const GeoPoint(latitude: 21.54, longitude: 39.17),
+      );
+      expect(platform.positionReads, 0);
+    });
+
+    test('without requestPermission, access not yet granted fails without '
+        'prompting', () async {
+      platform.permission = LocationPermission.denied;
+
+      await expectLater(
+        source.getCurrentLocation(requestPermission: false),
+        _throwsLocation(LocationFailureReason.permissionDenied),
+      );
+      expect(platform.requests, 0);
     });
   });
 
