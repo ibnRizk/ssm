@@ -624,6 +624,7 @@
   "delivery_location_use_current": "استخدم موقعي الحالي",
   "delivery_location_add_address": "إضافة عنوان جديد",
   "delivery_location_fallback": "تعذّر تحديد موقعك — نعرض عنوانك المحفوظ",
-  "delivery_location_open_settings": "فتح الإعدادات",
+  "delivery_location_fallback_service_off": "الموقع مغلق — نعرض عنوانك المحفوظ",
+  "delivery_location_turn_on": "تفعيل الموقع",
   "delivery_location_choose_address": "اختر عنواناً"
 }

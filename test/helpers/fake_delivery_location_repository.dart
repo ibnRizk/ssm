@@ -19,8 +19,10 @@ class FakeDeliveryLocationRepository implements DeliveryLocationRepository {
   /// `null` for "use current location", else the address id.
   final List<int?> switches = <int?>[];
   int refreshCalls = 0;
-  final List<LocationFailureReason> settingsOpened = <LocationFailureReason>[];
-  bool settingsOpen = true;
+
+  /// What [turnOnLocation] answers; null means "sent to the settings".
+  Either<Failure, ActiveDeliveryLocation>? turnOnAnswer;
+  int turnOnCalls = 0;
 
   /// Announces [active], as a resolution elsewhere in the app would.
   void announce(ActiveDeliveryLocation active) {
@@ -52,8 +54,8 @@ class FakeDeliveryLocationRepository implements DeliveryLocationRepository {
   }
 
   @override
-  Future<bool> openLocationSettings(LocationFailureReason reason) async {
-    settingsOpened.add(reason);
-    return settingsOpen;
+  Future<Either<Failure, ActiveDeliveryLocation>?> turnOnLocation() async {
+    turnOnCalls++;
+    return turnOnAnswer;
   }
 }

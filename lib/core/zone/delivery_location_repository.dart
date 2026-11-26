@@ -17,10 +17,17 @@ abstract class DeliveryLocationRepository {
   /// so the location selector can follow.
   Stream<ActiveDeliveryLocation> get activeLocationChanges;
 
-  /// Browse from the live location (falling back to the most recent saved
-  /// address when the device can't tell where it is). On failure the
-  /// previous choice, and the zone, stay as they were.
+  /// Browse from the live location. Location services that are off are
+  /// asked to be turned on where that's possible in-app; declined — or
+  /// access denied — the most recent saved address stands in. On failure
+  /// the previous choice, and the zone, stay as they were.
   Future<Either<Failure, ActiveDeliveryLocation>> useCurrentLocation();
+
+  /// The customer asked to turn location services on: in-app where the
+  /// platform offers it — the result of browsing from the live location
+  /// then — else the device's location settings are opened and the answer
+  /// is null; [refresh] on their return picks the location up.
+  Future<Either<Failure, ActiveDeliveryLocation>?> turnOnLocation();
 
   /// Browse from the saved address [addressId]. On failure the previous
   /// choice, and the zone, stay as they were.
@@ -29,10 +36,6 @@ abstract class DeliveryLocationRepository {
   /// Re-resolves the zone with the current choice — after the saved
   /// addresses changed, or the customer may have moved or turned location
   /// on. A chosen address that no longer exists falls back to the live
-  /// location.
+  /// location. Runs in the background, so it never prompts the customer.
   Future<Either<Failure, ActiveDeliveryLocation>> refresh();
-
-  /// Opens the settings that fix [reason] (location services, or the app's
-  /// location access). False when they couldn't be opened.
-  Future<bool> openLocationSettings(LocationFailureReason reason);
 }

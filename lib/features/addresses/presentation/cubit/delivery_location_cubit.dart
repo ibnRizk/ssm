@@ -72,10 +72,21 @@ class DeliveryLocationCubit extends Cubit<DeliveryLocationState> {
   Future<void> useAddress(int addressId) =>
       _switch(() => repository.useAddress(addressId));
 
-  /// Opens the settings that fix [reason]; the next [appResumed] then
-  /// re-reads the location.
-  Future<void> openSettings(LocationFailureReason reason) async {
-    _awaitingSettings = await repository.openLocationSettings(reason);
+  /// Location services are off and the customer wants them on: the in-app
+  /// prompt where there is one, else the settings — then the next
+  /// [appResumed] re-reads the location.
+  Future<void> turnOnLocation() async {
+    if (state.switching) return;
+    emit(state.copyWith(switching: true));
+    final Either<Failure, ActiveDeliveryLocation>? result = await repository
+        .turnOnLocation();
+    if (isClosed) return;
+    if (result == null) {
+      _awaitingSettings = true;
+      emit(state.copyWith(switching: false));
+      return;
+    }
+    _emitSwitched(result);
   }
 
   /// Back in the foreground: the customer may have moved, or turned
@@ -107,6 +118,10 @@ class DeliveryLocationCubit extends Cubit<DeliveryLocationState> {
     emit(state.copyWith(switching: true));
     final Either<Failure, ActiveDeliveryLocation> result = await run();
     if (isClosed) return;
+    _emitSwitched(result);
+  }
+
+  void _emitSwitched(Either<Failure, ActiveDeliveryLocation> result) {
     result.fold(
       (Failure failure) =>
           emit(state.copyWith(switching: false, failure: failure)),

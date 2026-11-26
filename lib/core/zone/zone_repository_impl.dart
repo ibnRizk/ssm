@@ -62,7 +62,10 @@ class ZoneRepositoryImpl implements ZoneRepository, DeliveryLocationRepository {
   Future<Either<Failure, List<int>>> ensureZoneIds() async {
     final List<int> saved = preferences.getZoneIds();
     if (_resolved && saved.isNotEmpty) return Right(saved);
-    final Either<Failure, ActiveDeliveryLocation> result = await _pickShared();
+    // A screen is opening on it: worth asking to turn location on.
+    final Either<Failure, ActiveDeliveryLocation> result = await _pickShared(
+      askToEnableService: true,
+    );
     return result.fold((Failure failure) {
       // Offline or a server error: keep browsing the saved zone, and try
       // resolving again on the next call. Never for "no location" or
@@ -87,15 +90,18 @@ class ZoneRepositoryImpl implements ZoneRepository, DeliveryLocationRepository {
       _switchTo(addressId);
 
   @override
-  Future<Either<Failure, ActiveDeliveryLocation>> refresh() async {
-    // A resolution already running may have read the old choice.
-    await _picking;
-    return _pickShared();
+  Future<Either<Failure, ActiveDeliveryLocation>?> turnOnLocation() async {
+    if (location.canAskToEnableService) return useCurrentLocation();
+    await location.openSettingsFor(LocationFailureReason.serviceDisabled);
+    return null;
   }
 
   @override
-  Future<bool> openLocationSettings(LocationFailureReason reason) =>
-      location.openSettingsFor(reason);
+  Future<Either<Failure, ActiveDeliveryLocation>> refresh() async {
+    // A resolution already running may have read the old choice.
+    await _picking;
+    return _pickShared(askToEnableService: false);
+  }
 
   /// Stores the choice and resolves it; a choice that can't be resolved is
   /// undone, so the selector and the catalog keep agreeing.
@@ -109,7 +115,13 @@ class ZoneRepositoryImpl implements ZoneRepository, DeliveryLocationRepository {
     } catch (_) {
       return const Left(CacheFailure());
     }
-    final Either<Failure, ActiveDeliveryLocation> result = await refresh();
+    // One started meanwhile read the old choice.
+    await _picking;
+    // The customer picked it: browsing from the live location may ask to
+    // turn location on.
+    final Either<Failure, ActiveDeliveryLocation> result = await _pickShared(
+      askToEnableService: addressId == null,
+    );
     if (result.isLeft()) {
       try {
         await _storeChoice(before);
@@ -124,13 +136,21 @@ class ZoneRepositoryImpl implements ZoneRepository, DeliveryLocationRepository {
       ? preferences.removeDeliveryAddressId()
       : preferences.saveDeliveryAddressId(addressId);
 
-  Future<Either<Failure, ActiveDeliveryLocation>> _pickShared() =>
-      _picking ??= safeApiCall(_pick).whenComplete(() => _picking = null);
+  /// Concurrent callers share the running resolution, whatever it was
+  /// asked to do.
+  Future<Either<Failure, ActiveDeliveryLocation>> _pickShared({
+    required bool askToEnableService,
+  }) => _picking ??= safeApiCall(
+    () => _pick(askToEnableService: askToEnableService),
+  ).whenComplete(() => _picking = null);
 
-  /// The chosen address, else the live location, else the most recent
-  /// address. Throws [LocationException] when there's neither a location
-  /// nor an address, [_NoZoneException] when outside every zone.
-  Future<ActiveDeliveryLocation> _pick() async {
+  /// The chosen address, else the live location, else — services off and
+  /// not turned on, or access denied — the most recent address. Throws
+  /// [LocationException] when there's neither a location nor an address,
+  /// [_NoZoneException] when outside every zone.
+  Future<ActiveDeliveryLocation> _pick({
+    required bool askToEnableService,
+  }) async {
     final List<AddressZone> addresses = await _addressZonesOrNone();
 
     final int? chosenId = preferences.getDeliveryAddressId();
@@ -146,14 +166,15 @@ class ZoneRepositoryImpl implements ZoneRepository, DeliveryLocationRepository {
 
     final GeoPoint point;
     try {
-      point = await location.getCurrentLocation();
+      point = await location.getCurrentLocation(
+        askToEnableService: askToEnableService,
+      );
     } on LocationException catch (e) {
       final AddressZone? recent = _mostRecent(addresses);
       if (recent == null) rethrow;
-      return _use(
-        <int>[recent.zoneId],
-        FallbackAddressLocation(recent.addressId, e.reason),
-      );
+      return _use(<int>[
+        recent.zoneId,
+      ], FallbackAddressLocation(recent.addressId, e.reason));
     }
     final List<int> zoneIds;
     try {

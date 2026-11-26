@@ -70,10 +70,7 @@ void main() {
             'unread_count': 3,
             'notification': <String, dynamic>{
               'type': 'ssm.pharmacy.request_quoted',
-              'entity': <String, dynamic>{
-                'type': 'pharmacy_request',
-                'id': 13,
-              },
+              'entity': <String, dynamic>{'type': 'pharmacy_request', 'id': 13},
             },
           },
         ),

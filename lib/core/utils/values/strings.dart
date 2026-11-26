@@ -2361,10 +2361,14 @@ abstract class Strings {
   static const String _deliveryLocationFallback = 'delivery_location_fallback';
   static String get deliveryLocationFallback => _deliveryLocationFallback.tr;
 
-  static const String _deliveryLocationOpenSettings =
-      'delivery_location_open_settings';
-  static String get deliveryLocationOpenSettings =>
-      _deliveryLocationOpenSettings.tr;
+  /// Location services are off, so a saved address stands in.
+  static const String _deliveryLocationFallbackServiceOff =
+      'delivery_location_fallback_service_off';
+  static String get deliveryLocationFallbackServiceOff =>
+      _deliveryLocationFallbackServiceOff.tr;
+
+  static const String _deliveryLocationTurnOn = 'delivery_location_turn_on';
+  static String get deliveryLocationTurnOn => _deliveryLocationTurnOn.tr;
 
   static const String _deliveryLocationChooseAddress =
       'delivery_location_choose_address';

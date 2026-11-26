@@ -29,8 +29,9 @@ class DeliveryLocationChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final AppColors c = context.colors;
     return BlocConsumer<DeliveryLocationCubit, DeliveryLocationState>(
-      listenWhen: (DeliveryLocationState previous, DeliveryLocationState current) =>
-          current.failure != null && previous.failure != current.failure,
+      listenWhen:
+          (DeliveryLocationState previous, DeliveryLocationState current) =>
+              current.failure != null && previous.failure != current.failure,
       listener: (BuildContext context, DeliveryLocationState state) =>
           showAppSnackBar(
             context: context,
@@ -88,11 +89,11 @@ class DeliveryLocationChip extends StatelessWidget {
                       ),
                   ],
                 ),
-                if (fallback)
-                  Text(
-                    Strings.deliveryLocationFallback,
-                    style: AppTextStyles.caption(color: c.textSecondary),
-                    maxLines: 2,
+                if (state.active case FallbackAddressLocation(
+                  :final LocationFailureReason reason,
+                ))
+                  _FallbackNote(
+                    serviceOff: reason == LocationFailureReason.serviceDisabled,
                   ),
               ],
             ),
@@ -109,6 +110,41 @@ class DeliveryLocationChip extends StatelessWidget {
       ChosenAddressLocation() || FallbackAddressLocation() =>
         address == null ? '…' : _addressTitle(address),
     };
+  }
+}
+
+/// Why a saved address stands in for the live location — with a way to
+/// turn location on when that's the reason.
+class _FallbackNote extends StatelessWidget {
+  final bool serviceOff;
+
+  const _FallbackNote({required this.serviceOff});
+
+  @override
+  Widget build(BuildContext context) {
+    final AppColors c = context.colors;
+    final Text note = Text(
+      serviceOff
+          ? Strings.deliveryLocationFallbackServiceOff
+          : Strings.deliveryLocationFallback,
+      style: AppTextStyles.caption(color: c.textSecondary),
+      maxLines: 2,
+    );
+    if (!serviceOff) return note;
+    return Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: AppSpacing.xxs.w,
+      children: <Widget>[
+        note,
+        GestureDetector(
+          onTap: () => context.read<DeliveryLocationCubit>().turnOnLocation(),
+          child: Text(
+            Strings.deliveryLocationTurnOn,
+            style: AppTextStyles.caption(color: c.primary),
+          ),
+        ),
+      ],
+    );
   }
 }
 
@@ -133,8 +169,9 @@ Future<void> showDeliveryLocationSheet(BuildContext context) async {
     title: Strings.deliveryLocationSheetTitle,
     selectedId: switch (state.active) {
       ChosenAddressLocation(:final int addressId) => addressId,
-      LiveDeliveryLocation() || FallbackAddressLocation() || null =>
-        _useCurrentId,
+      LiveDeliveryLocation() ||
+      FallbackAddressLocation() ||
+      null => _useCurrentId,
     },
     emptyText: '',
     options: <PickerOption>[
@@ -163,20 +200,22 @@ Future<void> showDeliveryLocationSheet(BuildContext context) async {
   }
 }
 
-/// The fix to offer when Home or the store list can't load for [failure]:
-/// open the settings for a location turned off, or pick an address for one
-/// outside coverage. Null when plain retrying is the fix.
+/// The fix to offer when Home or the store list can't load for [failure]
+/// (no saved address stood in): turn location on when it's off; pick or add
+/// an address when access is denied or the location is outside coverage.
+/// Null when plain retrying is the fix.
 ({String label, Future<void> Function(BuildContext) run})? locationFixFor(
   Failure failure,
 ) => switch (failure) {
-  LocationFailure(:final LocationFailureReason reason)
-      when reason == LocationFailureReason.serviceDisabled ||
-          reason == LocationFailureReason.deniedForever =>
-    (
-      label: Strings.deliveryLocationOpenSettings,
-      run: (BuildContext context) =>
-          context.read<DeliveryLocationCubit>().openSettings(reason),
-    ),
+  LocationFailure(reason: LocationFailureReason.serviceDisabled) => (
+    label: Strings.deliveryLocationTurnOn,
+    run: (BuildContext context) =>
+        context.read<DeliveryLocationCubit>().turnOnLocation(),
+  ),
+  LocationFailure(
+    reason: LocationFailureReason.permissionDenied ||
+        LocationFailureReason.deniedForever,
+  ) ||
   ZoneUnavailableFailure() => (
     label: Strings.deliveryLocationChooseAddress,
     run: showDeliveryLocationSheet,

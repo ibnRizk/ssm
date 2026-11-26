@@ -48,12 +48,34 @@ class _FakeLocation implements DeviceLocationDataSource {
   /// Null means no fix — [reason] says why.
   GeoPoint? point;
   LocationFailureReason reason = LocationFailureReason.permissionDenied;
+
+  /// Location services off: [serviceDisabled] unless the in-app prompt is
+  /// allowed, available, and the customer accepts it ([turnsOnWhenAsked]).
+  bool serviceOff = false;
+  bool turnsOnWhenAsked = false;
+
+  @override
+  bool canAskToEnableService = true;
+
   int calls = 0;
+
+  /// [getCurrentLocation]'s `askToEnableService`, per call.
+  final List<bool> asked = <bool>[];
   final List<LocationFailureReason> settingsOpened = <LocationFailureReason>[];
 
   @override
-  Future<GeoPoint> getCurrentLocation() async {
+  Future<GeoPoint> getCurrentLocation({bool askToEnableService = false}) async {
     calls++;
+    asked.add(askToEnableService);
+    if (serviceOff) {
+      if (askToEnableService && canAskToEnableService && turnsOnWhenAsked) {
+        serviceOff = false;
+      } else {
+        throw const LocationException(
+          reason: LocationFailureReason.serviceDisabled,
+        );
+      }
+    }
     return point ?? (throw LocationException(reason: reason));
   }
 
@@ -168,13 +190,13 @@ void main() {
         'says why', () async {
       await setUpWith(<String, Object>{});
       // Listed oldest-last on purpose: the id decides, not the order.
-      remote.addresses = <AddressZone>[_riyadhHome, _cairoHome];
-      location.reason = LocationFailureReason.serviceDisabled;
+      remote.addresses = <AddressZone>[_cairoHome, _riyadhHome];
+      location.reason = LocationFailureReason.unavailable;
 
       expect(zoneOf(await repository.ensureZoneIds()), <int>[8]);
       expect(
         repository.activeLocation,
-        const FallbackAddressLocation(9, LocationFailureReason.serviceDisabled),
+        const FallbackAddressLocation(9, LocationFailureReason.unavailable),
       );
     });
 
@@ -272,6 +294,155 @@ void main() {
     });
   });
 
+  group('location services off', () {
+    test(
+      'asks to turn them on; turned on, browses the live location',
+      () async {
+        await setUpWith(<String, Object>{});
+        remote
+          ..addresses = <AddressZone>[_riyadhHome]
+          ..zonesHere = <int>[5];
+        location
+          ..serviceOff = true
+          ..turnsOnWhenAsked = true
+          ..point = _riyadh;
+
+        expect(zoneOf(await repository.ensureZoneIds()), <int>[5]);
+        expect(location.asked, <bool>[true]);
+        expect(repository.activeLocation, const LiveDeliveryLocation());
+      },
+    );
+
+    test('declined, falls back to the most recent saved address', () async {
+      await setUpWith(<String, Object>{});
+      remote.addresses = <AddressZone>[_cairoHome, _riyadhHome];
+      location
+        ..serviceOff = true
+        ..point = _riyadh;
+
+      expect(zoneOf(await repository.ensureZoneIds()), <int>[8]);
+      expect(location.asked, <bool>[true]);
+      expect(
+        repository.activeLocation,
+        const FallbackAddressLocation(9, LocationFailureReason.serviceDisabled),
+      );
+    });
+
+    test('declined without a saved address, is a serviceDisabled '
+        'LocationFailure', () async {
+      await setUpWith(<String, Object>{});
+      location.serviceOff = true;
+
+      expect(
+        await repository.ensureZoneIds(),
+        const Left<Failure, List<int>>(
+          LocationFailure(reason: LocationFailureReason.serviceDisabled),
+        ),
+      );
+    });
+
+    test('a background refresh never asks', () async {
+      await setUpWith(<String, Object>{});
+      remote.addresses = <AddressZone>[_riyadhHome];
+      location.serviceOff = true;
+      await repository.ensureZoneIds();
+
+      await repository.refresh();
+
+      expect(location.asked, <bool>[true, false]);
+    });
+
+    test('turnOnLocation asks in-app where it can, and browses the live '
+        'location once on', () async {
+      await setUpWith(<String, Object>{});
+      remote
+        ..addresses = <AddressZone>[_riyadhHome]
+        ..zonesHere = <int>[5];
+      location.serviceOff = true;
+      await repository.ensureZoneIds(); // Declined at launch.
+      location
+        ..turnsOnWhenAsked = true
+        ..point = _riyadh;
+
+      final Either<Failure, ActiveDeliveryLocation>? result = await repository
+          .turnOnLocation();
+
+      expect(
+        result,
+        const Right<Failure, ActiveDeliveryLocation>(LiveDeliveryLocation()),
+      );
+      expect(repository.currentZoneIds, <int>[5]);
+      expect(location.settingsOpened, isEmpty);
+    });
+
+    test('turnOnLocation opens the settings where there is no in-app '
+        'prompt; the refresh on return browses the live location', () async {
+      await setUpWith(<String, Object>{});
+      remote
+        ..addresses = <AddressZone>[_riyadhHome]
+        ..zonesHere = <int>[5];
+      location
+        ..serviceOff = true
+        ..canAskToEnableService = false;
+      await repository.ensureZoneIds();
+
+      expect(await repository.turnOnLocation(), isNull);
+      expect(location.settingsOpened, <LocationFailureReason>[
+        LocationFailureReason.serviceDisabled,
+      ]);
+
+      location
+        ..serviceOff = false
+        ..point = _riyadh;
+      await repository.refresh();
+
+      expect(repository.activeLocation, const LiveDeliveryLocation());
+      expect(repository.currentZoneIds, <int>[5]);
+    });
+  });
+
+  group('location access denied', () {
+    test('falls back to the most recent saved address', () async {
+      await setUpWith(<String, Object>{});
+      remote.addresses = <AddressZone>[_riyadhHome, _cairoHome];
+      location.reason = LocationFailureReason.permissionDenied;
+
+      expect(zoneOf(await repository.ensureZoneIds()), <int>[8]);
+      expect(
+        repository.activeLocation,
+        const FallbackAddressLocation(
+          9,
+          LocationFailureReason.permissionDenied,
+        ),
+      );
+    });
+
+    test('denied forever falls back the same way', () async {
+      await setUpWith(<String, Object>{});
+      remote.addresses = <AddressZone>[_riyadhHome];
+      location.reason = LocationFailureReason.deniedForever;
+
+      expect(zoneOf(await repository.ensureZoneIds()), <int>[8]);
+      expect(
+        repository.activeLocation,
+        const FallbackAddressLocation(9, LocationFailureReason.deniedForever),
+      );
+    });
+
+    test('without a saved address, is a permissionDenied LocationFailure — '
+        'the customer is asked to pick or add one', () async {
+      await setUpWith(<String, Object>{});
+      location.reason = LocationFailureReason.permissionDenied;
+
+      expect(
+        await repository.ensureZoneIds(),
+        const Left<Failure, List<int>>(
+          LocationFailure(reason: LocationFailureReason.permissionDenied),
+        ),
+      );
+    });
+  });
+
   group('choosing the delivery location', () {
     test('useAddress stores the choice and switches to its zone', () async {
       await setUpWith(<String, Object>{});
@@ -341,16 +512,19 @@ void main() {
       expect(repository.currentZoneIds, <int>[5]);
     });
 
-    test('opening the settings goes to the device', () async {
+    test('useCurrentLocation may ask to turn location on; useAddress never '
+        'reads the location', () async {
       await setUpWith(<String, Object>{});
+      remote
+        ..addresses = <AddressZone>[_cairoHome]
+        ..zonesHere = <int>[8];
+      location.point = _riyadh;
 
-      await repository.openLocationSettings(
-        LocationFailureReason.serviceDisabled,
-      );
+      await repository.useAddress(3);
+      expect(location.asked, isEmpty);
 
-      expect(location.settingsOpened, <LocationFailureReason>[
-        LocationFailureReason.serviceDisabled,
-      ]);
+      await repository.useCurrentLocation();
+      expect(location.asked, <bool>[true]);
     });
   });
 

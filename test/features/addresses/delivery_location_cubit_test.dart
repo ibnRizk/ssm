@@ -19,8 +19,9 @@ const Address _home = Address(
 );
 
 class _FakeAddressRepository implements AddressRepository {
-  Either<Failure, List<Address>> answer =
-      const Right<Failure, List<Address>>(<Address>[_home]);
+  Either<Failure, List<Address>> answer = const Right<Failure, List<Address>>(
+    <Address>[_home],
+  );
   int calls = 0;
 
   @override
@@ -151,18 +152,49 @@ void main() {
       expect(location.refreshCalls, 0);
     });
 
-    test('after the settings were opened, re-reads at once', () async {
-      location.announce(const ChosenAddressLocation(9));
+    test('after being sent to the settings, re-reads at once — even within '
+        'the interval', () async {
+      await cubit.appResumed(); // Starts the interval.
+      location.turnOnAnswer = null; // No in-app prompt (iOS).
+      await cubit.turnOnLocation();
+
+      await cubit.appResumed();
+      await cubit.appResumed();
+
+      expect(location.refreshCalls, 2);
+    });
+  });
+
+  group('turnOnLocation', () {
+    test('turned on in-app, browses the live location', () async {
+      location.announce(
+        const FallbackAddressLocation(9, LocationFailureReason.serviceDisabled),
+      );
       await pumpEventQueue();
-      await cubit.openSettings(LocationFailureReason.deniedForever);
+      location.turnOnAnswer = const Right<Failure, ActiveDeliveryLocation>(
+        LiveDeliveryLocation(),
+      );
 
-      await cubit.appResumed();
-      await cubit.appResumed();
+      await cubit.turnOnLocation();
 
-      expect(location.settingsOpened, <LocationFailureReason>[
-        LocationFailureReason.deniedForever,
-      ]);
-      expect(location.refreshCalls, 1);
+      expect(cubit.state.active, const LiveDeliveryLocation());
+      expect(cubit.state.switching, isFalse);
+    });
+
+    test('declined in-app, keeps the saved address', () async {
+      const ActiveDeliveryLocation fallback = FallbackAddressLocation(
+        9,
+        LocationFailureReason.serviceDisabled,
+      );
+      location
+        ..announce(fallback)
+        ..turnOnAnswer = const Right<Failure, ActiveDeliveryLocation>(fallback);
+      await pumpEventQueue();
+
+      await cubit.turnOnLocation();
+
+      expect(cubit.state.active, fallback);
+      expect(cubit.state.failure, isNull);
     });
   });
 }

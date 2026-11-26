@@ -624,6 +624,7 @@
   "delivery_location_use_current": "Use my current location",
   "delivery_location_add_address": "Add a new address",
   "delivery_location_fallback": "Couldn't get your location — showing your saved address",
-  "delivery_location_open_settings": "Open settings",
+  "delivery_location_fallback_service_off": "Location is off — showing your saved address",
+  "delivery_location_turn_on": "Turn on location",
   "delivery_location_choose_address": "Choose an address"
 }

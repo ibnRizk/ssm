@@ -32,8 +32,10 @@ class ZoneRemoteDataSourceImpl implements ZoneRemoteDataSource {
     return <AddressZone>[
       for (final dynamic a in addresses)
         if (a is Map)
-          if ((jsonInt(a['id']), jsonInt(a['zone_id']))
-              case (final int addressId, final int zoneId))
+          if ((jsonInt(a['id']), jsonInt(a['zone_id'])) case (
+            final int addressId,
+            final int zoneId,
+          ))
             (addressId: addressId, zoneId: zoneId),
     ];
   }

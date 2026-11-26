@@ -28,13 +28,12 @@ class AddressRepositoryImpl implements AddressRepository {
       safeApiCall(remote.getAddresses);
 
   @override
-  Future<Either<Failure, Unit>> addAddress(NewAddress address) =>
-      _thenRefresh(
-        safeApiCall(() async {
-          await remote.addAddress(AddAddressRequest(address));
-          return unit;
-        }),
-      );
+  Future<Either<Failure, Unit>> addAddress(NewAddress address) => _thenRefresh(
+    safeApiCall(() async {
+      await remote.addAddress(AddAddressRequest(address));
+      return unit;
+    }),
+  );
 
   @override
   Future<Either<Failure, Unit>> deleteAddress(int id) => _thenRefresh(

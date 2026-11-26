@@ -26,10 +26,13 @@ class _FakeDevice implements DeviceLocationDataSource {
   Object? error;
 
   @override
-  Future<GeoPoint> getCurrentLocation() async {
+  Future<GeoPoint> getCurrentLocation({bool askToEnableService = false}) async {
     if (error case final Object e) throw e;
     return const GeoPoint(latitude: 1, longitude: 2);
   }
+
+  @override
+  bool get canAskToEnableService => false;
 
   @override
   Future<bool> openSettingsFor(LocationFailureReason reason) async => true;

@@ -16,6 +16,10 @@ class _FakeGeolocator extends GeolocatorPlatform {
   LocationPermission afterRequest = LocationPermission.whileInUse;
   Object? positionError;
   int requests = 0;
+  int positionReads = 0;
+
+  /// What the platform cached; null means nothing (the default).
+  Position? lastKnown;
 
   @override
   Future<bool> isLocationServiceEnabled() async => serviceEnabled;
@@ -33,21 +37,31 @@ class _FakeGeolocator extends GeolocatorPlatform {
   Future<Position> getCurrentPosition({
     LocationSettings? locationSettings,
   }) async {
+    positionReads++;
     if (positionError case final Object e) throw e;
-    return Position(
-      latitude: 24.71,
-      longitude: 46.68,
-      timestamp: DateTime(2026),
-      accuracy: 5,
-      altitude: 0,
-      altitudeAccuracy: 0,
-      heading: 0,
-      headingAccuracy: 0,
-      speed: 0,
-      speedAccuracy: 0,
-    );
+    return _position(24.71, 46.68, DateTime(2026));
   }
+
+  @override
+  Future<Position?> getLastKnownPosition({
+    bool forceLocationManager = false,
+  }) async => lastKnown;
 }
+
+Position _position(double latitude, double longitude, DateTime at) => Position(
+  latitude: latitude,
+  longitude: longitude,
+  timestamp: at,
+  accuracy: 5,
+  altitude: 0,
+  altitudeAccuracy: 0,
+  heading: 0,
+  headingAccuracy: 0,
+  speed: 0,
+  speedAccuracy: 0,
+);
+
+final DateTime _now = DateTime(2026, 11, 26, 12);
 
 Matcher _throwsLocation(LocationFailureReason reason) => throwsA(
   isA<LocationException>().having(
@@ -63,7 +77,100 @@ void main() {
 
   setUp(() {
     platform = _FakeGeolocator();
-    source = DeviceLocationDataSourceImpl(platform: platform);
+    source = DeviceLocationDataSourceImpl(
+      platform: platform,
+      canAskToEnableService: true,
+      now: () => _now,
+    );
+  });
+
+  group('location services off', () {
+    test('asked to turn them on, reads the position — the in-app prompt '
+        'that turns them on', () async {
+      platform.serviceEnabled = false;
+
+      expect(
+        await source.getCurrentLocation(askToEnableService: true),
+        const GeoPoint(latitude: 24.71, longitude: 46.68),
+      );
+      expect(platform.positionReads, 1);
+    });
+
+    test('the prompt declined is serviceDisabled', () {
+      platform
+        ..serviceEnabled = false
+        ..positionError = const LocationServiceDisabledException();
+
+      expect(
+        source.getCurrentLocation(askToEnableService: true),
+        _throwsLocation(LocationFailureReason.serviceDisabled),
+      );
+    });
+
+    test('not asked to, fails without prompting', () async {
+      platform.serviceEnabled = false;
+
+      await expectLater(
+        source.getCurrentLocation(),
+        _throwsLocation(LocationFailureReason.serviceDisabled),
+      );
+      expect(platform.positionReads, 0);
+    });
+
+    test('without an in-app prompt (iOS), fails without prompting', () async {
+      platform.serviceEnabled = false;
+      source = DeviceLocationDataSourceImpl(
+        platform: platform,
+        canAskToEnableService: false,
+      );
+
+      await expectLater(
+        source.getCurrentLocation(askToEnableService: true),
+        _throwsLocation(LocationFailureReason.serviceDisabled),
+      );
+      expect(platform.positionReads, 0);
+    });
+
+    test('access denied is reported before asking to turn them on', () {
+      platform
+        ..serviceEnabled = false
+        ..permission = LocationPermission.deniedForever;
+
+      expect(
+        source.getCurrentLocation(askToEnableService: true),
+        _throwsLocation(LocationFailureReason.deniedForever),
+      );
+    });
+  });
+
+  group('last known fix', () {
+    test('a recent one is used without waiting for a new fix', () async {
+      platform.lastKnown = _position(
+        21.54,
+        39.17,
+        _now.subtract(const Duration(seconds: 30)),
+      );
+
+      expect(
+        await source.getCurrentLocation(),
+        const GeoPoint(latitude: 21.54, longitude: 39.17),
+      );
+      expect(platform.positionReads, 0);
+    });
+
+    test('an old one — maybe another city — is ignored', () async {
+      platform.lastKnown = _position(
+        30.04,
+        31.37,
+        _now.subtract(const Duration(hours: 3)),
+      );
+
+      expect(
+        await source.getCurrentLocation(),
+        const GeoPoint(latitude: 24.71, longitude: 46.68),
+      );
+      expect(platform.positionReads, 1);
+    });
   });
 
   test('returns the fix as a GeoPoint', () async {
