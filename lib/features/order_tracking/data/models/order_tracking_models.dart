@@ -77,11 +77,10 @@ abstract final class OrderTrackingModels {
 
   static DriverLocation? _locationFromJson(dynamic json) {
     if (json is! Map) return null;
-    final double? latitude = jsonDouble(json['latitude']);
-    final double? longitude = jsonDouble(json['longitude']);
-    if (latitude == null || longitude == null) return null;
+    final GeoPoint? point = jsonLatLng(json['latitude'], json['longitude']);
+    if (point == null) return null;
     return DriverLocation(
-      point: GeoPoint(latitude: latitude, longitude: longitude),
+      point: point,
       isFresh: jsonBool(json['is_fresh']) ?? false,
     );
   }

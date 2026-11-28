@@ -80,14 +80,14 @@ RealtimeEvent? parseRealtimeEvent({
       );
     case 'parcel.driver_location_updated':
       final int? parcelId = _parcelId(body, channelName);
-      final double? latitude = jsonDouble(body['latitude']);
-      final double? longitude = jsonDouble(body['longitude']);
-      if (parcelId == null || latitude == null || longitude == null) {
-        return null;
-      }
+      final GeoPoint? location = jsonLatLng(
+        body['latitude'],
+        body['longitude'],
+      );
+      if (parcelId == null || location == null) return null;
       return ParcelDriverLocationUpdated(
         parcelId,
-        location: GeoPoint(latitude: latitude, longitude: longitude),
+        location: location,
         heading: jsonDouble(body['heading']),
         recordedAt: DateTime.tryParse(jsonString(body['recorded_at']) ?? ''),
       );

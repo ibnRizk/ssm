@@ -596,7 +596,9 @@ void main() {
 
     setUp(() {
       syncParcels = _SyncParcelsRepo(
-        listResult: const Right<Failure, List<Parcel>>(<Parcel>[_outForDelivery]),
+        listResult: const Right<Failure, List<Parcel>>(<Parcel>[
+          _outForDelivery,
+        ]),
       );
       pollCubit = ParcelsCubit(
         parcelsRepository: syncParcels,
@@ -627,9 +629,9 @@ void main() {
 
     test('does not poll when every parcel is delivered', () {
       fakeAsync((FakeAsync async) {
-        syncParcels.listResult = const Right<Failure, List<Parcel>>(
-          <Parcel>[_delivered],
-        );
+        syncParcels.listResult = const Right<Failure, List<Parcel>>(<Parcel>[
+          _delivered,
+        ]);
         loadSync(async);
         pollCubit.startPolling();
 
@@ -688,7 +690,9 @@ void main() {
     // Future completes cleanly in the real event loop.
     test('close cancels the timer — no fetch fires after close', () async {
       final _SyncParcelsRepo closeRepo = _SyncParcelsRepo(
-        listResult: const Right<Failure, List<Parcel>>(<Parcel>[_outForDelivery]),
+        listResult: const Right<Failure, List<Parcel>>(<Parcel>[
+          _outForDelivery,
+        ]),
       );
       final ParcelsCubit closable = ParcelsCubit(
         parcelsRepository: closeRepo,
@@ -711,47 +715,57 @@ void main() {
       expect(closable.isClosed, isTrue);
     });
 
-    test('a poll tick while a fetch is in flight does not stack a second request', () {
-      fakeAsync((FakeAsync async) {
-        // Slow first load: controlled by a completer.
-        final Completer<Either<Failure, List<Parcel>>> slowFetch =
-            Completer<Either<Failure, List<Parcel>>>();
-        syncParcels.nextCompleter = slowFetch;
+    test(
+      'a poll tick while a fetch is in flight does not stack a second request',
+      () {
+        fakeAsync((FakeAsync async) {
+          // Slow first load: controlled by a completer.
+          final Completer<Either<Failure, List<Parcel>>> slowFetch =
+              Completer<Either<Failure, List<Parcel>>>();
+          syncParcels.nextCompleter = slowFetch;
 
-        pollCubit.fetchParcels(); // starts the slow initial load
-        pollCubit.startPolling();
+          pollCubit.fetchParcels(); // starts the slow initial load
+          pollCubit.startPolling();
 
-        // Timer fires at 30 s — fetch is still in flight, guard skips it.
-        async.elapse(const Duration(seconds: 30));
-        expect(syncParcels.listCalls, 1);
+          // Timer fires at 30 s — fetch is still in flight, guard skips it.
+          async.elapse(const Duration(seconds: 30));
+          expect(syncParcels.listCalls, 1);
 
-        // Complete the first fetch; timer fires again at 60 s.
-        slowFetch.complete(
-          const Right<Failure, List<Parcel>>(<Parcel>[_outForDelivery]),
-        );
-        async.flushMicrotasks();
+          // Complete the first fetch; timer fires again at 60 s.
+          slowFetch.complete(
+            const Right<Failure, List<Parcel>>(<Parcel>[_outForDelivery]),
+          );
+          async.flushMicrotasks();
 
-        async.elapse(const Duration(seconds: 30));
-        expect(syncParcels.listCalls, 2);
-      });
-    });
+          async.elapse(const Duration(seconds: 30));
+          expect(syncParcels.listCalls, 2);
+        });
+      },
+    );
 
-    test('a failed poll keeps the list and sets no refreshFailure (silent)', () {
-      fakeAsync((FakeAsync async) {
-        loadSync(async);
-        final ParcelsLoaded before = pollCubit.state as ParcelsLoaded;
+    test(
+      'a failed poll keeps the list and sets no refreshFailure (silent)',
+      () {
+        fakeAsync((FakeAsync async) {
+          loadSync(async);
+          final ParcelsLoaded before = pollCubit.state as ParcelsLoaded;
 
-        syncParcels.listResult = const Left<Failure, List<Parcel>>(
-          NetworkFailure(),
-        );
-        pollCubit.startPolling();
-        async.elapse(const Duration(seconds: 30));
+          syncParcels.listResult = const Left<Failure, List<Parcel>>(
+            NetworkFailure(),
+          );
+          pollCubit.startPolling();
+          async.elapse(const Duration(seconds: 30));
 
-        final ParcelsLoaded after = pollCubit.state as ParcelsLoaded;
-        expect(after.parcels, before.parcels, reason: 'list preserved');
-        expect(after.refreshFailure, isNull, reason: 'background poll is silent');
-      });
-    });
+          final ParcelsLoaded after = pollCubit.state as ParcelsLoaded;
+          expect(after.parcels, before.parcels, reason: 'list preserved');
+          expect(
+            after.refreshFailure,
+            isNull,
+            reason: 'background poll is silent',
+          );
+        });
+      },
+    );
 
     test('the next tick retries and recovers after a failed poll', () {
       fakeAsync((FakeAsync async) {
@@ -775,19 +789,13 @@ void main() {
           deliveryFee: 15,
           currency: 'SAR',
         );
-        syncParcels.listResult = const Right<Failure, List<Parcel>>(
-          <Parcel>[updated],
-        );
+        syncParcels.listResult = const Right<Failure, List<Parcel>>(<Parcel>[
+          updated,
+        ]);
         async.elapse(const Duration(seconds: 30));
 
-        expect(
-          (pollCubit.state as ParcelsLoaded).parcels,
-          <Parcel>[updated],
-        );
-        expect(
-          (pollCubit.state as ParcelsLoaded).refreshFailure,
-          isNull,
-        );
+        expect((pollCubit.state as ParcelsLoaded).parcels, <Parcel>[updated]);
+        expect((pollCubit.state as ParcelsLoaded).refreshFailure, isNull);
       });
     });
 

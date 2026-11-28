@@ -332,6 +332,27 @@ void main() {
       expect(tracking.pollingIntervalSeconds, 15);
     });
 
+    // Each of these reaching the native iOS Maps SDK crashes the app.
+    test('drops invalid driver, pickup and destination points', () {
+      final C2cParcelTracking tracking = C2cParcelModels.trackingFromJson(
+        <String, dynamic>{
+          'data': <String, dynamic>{
+            'status': 'picked_up',
+            'pickup': <String, dynamic>{'latitude': 'NaN', 'longitude': 31.23},
+            'destination': <String, dynamic>{'latitude': 0, 'longitude': 0},
+            'driver_location': <String, dynamic>{
+              'latitude': 30.05,
+              'longitude': 'Infinity',
+            },
+          },
+        },
+      );
+
+      expect(tracking.pickup, isNull);
+      expect(tracking.destination, isNull);
+      expect(tracking.driverLocation, isNull);
+    });
+
     test('a recipient has no pickup point', () {
       final C2cParcelTracking tracking = C2cParcelModels.trackingFromJson(
         <String, dynamic>{

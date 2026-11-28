@@ -101,6 +101,38 @@ void main() {
       expect(addresses.single.location, isNull);
     });
 
+    test('drops out-of-range, non-finite or unset coordinates', () {
+      final List<AddressModel> addresses = AddressModel.listFromJson(
+        <String, dynamic>{
+          'addresses': <dynamic>[
+            <String, dynamic>{
+              'id': 1,
+              'address': 'x',
+              'latitude': '95',
+              'longitude': '46',
+            },
+            <String, dynamic>{
+              'id': 2,
+              'address': 'y',
+              'latitude': 'Infinity',
+              'longitude': '46',
+            },
+            <String, dynamic>{
+              'id': 3,
+              'address': 'z',
+              'latitude': 0,
+              'longitude': 0,
+            },
+          ],
+        },
+      );
+
+      expect(
+        addresses.map((AddressModel a) => a.location),
+        everyElement(isNull),
+      );
+    });
+
     test('reads the zone the server resolved for the address', () {
       final List<AddressModel> addresses = AddressModel.listFromJson(
         <String, dynamic>{

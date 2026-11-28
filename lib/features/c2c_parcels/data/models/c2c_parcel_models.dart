@@ -183,13 +183,8 @@ abstract final class C2cParcelModels {
     return null;
   }
 
-  static GeoPoint? _point(Map<dynamic, dynamic> json) {
-    final double? latitude = jsonDouble(json['latitude']);
-    final double? longitude = jsonDouble(json['longitude']);
-    return latitude == null || longitude == null
-        ? null
-        : GeoPoint(latitude: latitude, longitude: longitude);
-  }
+  static GeoPoint? _point(Map<dynamic, dynamic> json) =>
+      jsonLatLng(json['latitude'], json['longitude']);
 
   static GeoPoint? _pointOf(dynamic json) => json is Map ? _point(json) : null;
 

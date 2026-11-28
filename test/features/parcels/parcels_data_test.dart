@@ -69,6 +69,16 @@ void main() {
       expect(parcel.hasDropoffLocation, isFalse);
     });
 
+    test('an invalid drop-off point reads as none', () {
+      final Parcel parcel = ParcelModel.listFromJson(<String, dynamic>{
+        'data': <dynamic>[
+          <String, dynamic>{'id': 7, 'latitude': 'NaN', 'longitude': '46.69'},
+        ],
+      }).single;
+
+      expect(parcel.hasDropoffLocation, isFalse);
+    });
+
     test('reads updated_at, and tolerates a missing or garbled one', () {
       final List<ParcelModel> list = ParcelModel.listFromJson(<String, dynamic>{
         'data': <dynamic>[
@@ -128,10 +138,7 @@ void main() {
         ParcelModel.statusFromWire('OUT_FOR_DELIVERY'),
         ParcelStatus.outForDelivery,
       );
-      expect(
-        ParcelModel.statusFromWire('DELIVERED'),
-        ParcelStatus.delivered,
-      );
+      expect(ParcelModel.statusFromWire('DELIVERED'), ParcelStatus.delivered);
     });
 
     test('reads the failed-delivery and returned statuses', () {

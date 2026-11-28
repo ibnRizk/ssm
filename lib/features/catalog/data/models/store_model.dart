@@ -56,13 +56,8 @@ class StoreModel extends Store {
 
   /// Both coordinates, in range — `0,0` is an unset pin, not the Gulf of
   /// Guinea.
-  static GeoPoint? _location(Map<dynamic, dynamic> json) {
-    final double? lat = jsonDouble(json['latitude']);
-    final double? lng = jsonDouble(json['longitude']);
-    if (lat == null || lng == null || (lat == 0 && lng == 0)) return null;
-    if (lat.abs() > 90 || lng.abs() > 180) return null;
-    return GeoPoint(latitude: lat, longitude: lng);
-  }
+  static GeoPoint? _location(Map<dynamic, dynamic> json) =>
+      jsonLatLng(json['latitude'], json['longitude']);
 
   /// `GET /stores/details/{id}` → the store object at the top level.
   /// Throws [ServerException] when it isn't a usable store.

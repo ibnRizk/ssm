@@ -1,6 +1,5 @@
 import '../../../../core/api/json_readers.dart';
 import '../../../../core/error/exceptions.dart';
-import '../../../../core/location/geo_point.dart';
 import '../../../../core/utils/localized_text.dart';
 import '../../domain/entities/parcel.dart';
 
@@ -30,8 +29,6 @@ class ParcelModel extends Parcel {
     if (json is! Map) return null;
     final int? id = jsonInt(json['id']) ?? jsonInt(json['parcel_id']);
     if (id == null) return null;
-    final double? latitude = jsonDouble(json['latitude']);
-    final double? longitude = jsonDouble(json['longitude']);
     return ParcelModel(
       id: id,
       reference: referenceFromJson(json, id),
@@ -44,9 +41,7 @@ class ParcelModel extends Parcel {
       codAmount: jsonDouble(json['cod_amount']) ?? 0,
       deliveryFee: jsonDouble(json['customer_delivery_fee']) ?? 0,
       currency: jsonString(json['customer_delivery_fee_currency']) ?? 'SAR',
-      dropoffLocation: latitude == null || longitude == null
-          ? null
-          : GeoPoint(latitude: latitude, longitude: longitude),
+      dropoffLocation: jsonLatLng(json['latitude'], json['longitude']),
       deliveryAddress: jsonString(json['delivery_address']),
       updatedAt: DateTime.tryParse(jsonString(json['updated_at']) ?? ''),
       statusLabel: jsonLocalizedText(json['status_label']),
@@ -113,30 +108,29 @@ class ParcelModel extends Parcel {
   /// `OUT_FOR_DELIVERY`, `FAILED_DELIVERY`, `RETURNED_TO_WAREHOUSE`,
   /// `DELIVERED`) plus older spellings. Anything unrecognised reads as
   /// [ParcelStatus.processing] — never as a later stage than it is.
-  static ParcelStatus statusFromWire(String? value) =>
-      switch (value?.toLowerCase()) {
-        'delivered' || 'completed' => ParcelStatus.delivered,
-        'failed_delivery' ||
-        'delivery_failed' ||
-        'failed' => ParcelStatus.failedDelivery,
-        'returned_to_warehouse' ||
-        'returned' => ParcelStatus.returnedToWarehouse,
-        'out_for_delivery' ||
-        'picked_up' ||
-        'driver_assigned' ||
-        'driver_accepted' ||
-        'assigned' ||
-        'dispatched' ||
-        'dispatching' ||
-        'on_the_way' => ParcelStatus.outForDelivery,
-        'at_warehouse' ||
-        'arrived_at_warehouse' ||
-        'in_warehouse' ||
-        'received' ||
-        'received_at_warehouse' ||
-        'arrived' ||
-        'ready_for_delivery' ||
-        'awaiting_location' => ParcelStatus.atWarehouse,
-        _ => ParcelStatus.processing,
-      };
+  static ParcelStatus statusFromWire(String? value) => switch (value
+      ?.toLowerCase()) {
+    'delivered' || 'completed' => ParcelStatus.delivered,
+    'failed_delivery' ||
+    'delivery_failed' ||
+    'failed' => ParcelStatus.failedDelivery,
+    'returned_to_warehouse' || 'returned' => ParcelStatus.returnedToWarehouse,
+    'out_for_delivery' ||
+    'picked_up' ||
+    'driver_assigned' ||
+    'driver_accepted' ||
+    'assigned' ||
+    'dispatched' ||
+    'dispatching' ||
+    'on_the_way' => ParcelStatus.outForDelivery,
+    'at_warehouse' ||
+    'arrived_at_warehouse' ||
+    'in_warehouse' ||
+    'received' ||
+    'received_at_warehouse' ||
+    'arrived' ||
+    'ready_for_delivery' ||
+    'awaiting_location' => ParcelStatus.atWarehouse,
+    _ => ParcelStatus.processing,
+  };
 }

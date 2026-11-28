@@ -161,6 +161,20 @@ void main() {
       );
     });
 
+    test('drops a driver location the map could not draw', () {
+      for (final Map<String, dynamic> location in <Map<String, dynamic>>[
+        <String, dynamic>{'latitude': 'NaN', 'longitude': 46.6},
+        <String, dynamic>{'latitude': 24.7, 'longitude': 400},
+        <String, dynamic>{'latitude': 0, 'longitude': 0},
+      ]) {
+        final OrderTracking tracking = OrderTrackingModels.trackingFromJson(
+          <String, dynamic>{'order_id': 9, 'location': location},
+        );
+
+        expect(tracking.location, isNull, reason: '$location');
+      }
+    });
+
     test('a null ssm_status (merchant not acted yet) stays null', () {
       final OrderTracking tracking =
           OrderTrackingModels.trackingFromJson(<String, dynamic>{

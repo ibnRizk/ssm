@@ -16,8 +16,19 @@ import '../utils/localized_text.dart';
 GeoPoint? jsonGeoPoint(dynamic value) {
   final dynamic json = jsonDecodedIfString(value);
   if (json is! Map) return null;
-  final double? lat = jsonDouble(json['latitude'] ?? json['lat']);
-  final double? lng = jsonDouble(json['longitude'] ?? json['lng']);
+  return jsonLatLng(
+    json['latitude'] ?? json['lat'],
+    json['longitude'] ?? json['lng'],
+  );
+}
+
+/// A point from two separate JSON values (each a number or numeric
+/// string). Null when either is missing, not finite, out of range, or for
+/// `0,0` (an unset pin). The one gate every server coordinate passes:
+/// the native iOS Maps SDK crashes the app on an invalid one.
+GeoPoint? jsonLatLng(dynamic latitude, dynamic longitude) {
+  final double? lat = jsonDouble(latitude);
+  final double? lng = jsonDouble(longitude);
   if (lat == null || lng == null || (lat == 0 && lng == 0)) return null;
   if (lat.abs() > 90 || lng.abs() > 180) return null;
   return GeoPoint(latitude: lat, longitude: lng);
@@ -62,16 +73,21 @@ dynamic jsonDecodedIfString(dynamic value) {
 
 int? jsonInt(dynamic value) => switch (value) {
   final int v => v,
-  final num v => v.toInt(),
+  final num v when v.isFinite => v.toInt(),
   final String v => int.tryParse(v.trim()),
   _ => null,
 };
 
-double? jsonDouble(dynamic value) => switch (value) {
-  final num v => v.toDouble(),
-  final String v => double.tryParse(v.trim()),
-  _ => null,
-};
+/// Null for `NaN` and infinities too — `double.tryParse` accepts "NaN"
+/// and "Infinity", and no field the backend sends can mean either.
+double? jsonDouble(dynamic value) {
+  final double? parsed = switch (value) {
+    final num v => v.toDouble(),
+    final String v => double.tryParse(v.trim()),
+    _ => null,
+  };
+  return parsed != null && parsed.isFinite ? parsed : null;
+}
 
 /// Trimmed, or null when missing, not a string, or blank.
 String? jsonString(dynamic value) =>

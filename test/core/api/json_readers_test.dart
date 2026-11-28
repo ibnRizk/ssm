@@ -17,6 +17,22 @@ void main() {
     });
   });
 
+  group('jsonDouble — non-finite', () {
+    test('is null for NaN and infinities, as numbers or strings', () {
+      expect(jsonDouble(double.nan), isNull);
+      expect(jsonDouble(double.infinity), isNull);
+      expect(jsonDouble('NaN'), isNull);
+      expect(jsonDouble('-Infinity'), isNull);
+    });
+  });
+
+  group('jsonInt — non-finite', () {
+    test('is null for an infinite number instead of throwing', () {
+      expect(jsonInt(double.infinity), isNull);
+      expect(jsonInt(double.nan), isNull);
+    });
+  });
+
   group('jsonDouble', () {
     test('reads numbers and numeric strings', () {
       expect(jsonDouble(24.71), 24.71);
@@ -104,6 +120,54 @@ void main() {
       expect(jsonGeoPoint(<String, dynamic>{'lat': 21}), isNull);
       expect(jsonGeoPoint('not json'), isNull);
       expect(jsonGeoPoint(null), isNull);
+    });
+
+    // A non-finite coordinate reaching the native iOS Maps SDK crashes the
+    // app; NaN also slipped past the range check (NaN > 90 is false).
+    test('is null for NaN or infinite coordinates', () {
+      expect(jsonGeoPoint(<String, dynamic>{'lat': 'NaN', 'lng': 41}), isNull);
+      expect(
+        jsonGeoPoint(<String, dynamic>{'lat': 21, 'lng': 'Infinity'}),
+        isNull,
+      );
+      expect(jsonGeoPoint('{"lat":1e400,"lng":41}'), isNull);
+    });
+  });
+
+  group('jsonLatLng', () {
+    test('reads two separate values, as numbers or strings', () {
+      expect(
+        jsonLatLng('21.2146', 41.633),
+        const GeoPoint(latitude: 21.2146, longitude: 41.633),
+      );
+    });
+
+    test('accepts the range edges', () {
+      expect(
+        jsonLatLng(-90, 180),
+        const GeoPoint(latitude: -90, longitude: 180),
+      );
+    });
+
+    test('is null for a missing coordinate', () {
+      expect(jsonLatLng(null, 41), isNull);
+      expect(jsonLatLng(21, null), isNull);
+    });
+
+    test('is null for 0,0 — an unset pin', () {
+      expect(jsonLatLng(0, 0), isNull);
+      expect(jsonLatLng('0', '0.0'), isNull);
+    });
+
+    test('is null for out-of-range coordinates', () {
+      expect(jsonLatLng(90.0001, 41), isNull);
+      expect(jsonLatLng(21, -180.0001), isNull);
+    });
+
+    test('is null for NaN or infinite coordinates', () {
+      expect(jsonLatLng(double.nan, 41), isNull);
+      expect(jsonLatLng(21, double.negativeInfinity), isNull);
+      expect(jsonLatLng('nan', '41'), isNull);
     });
   });
 }

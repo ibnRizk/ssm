@@ -337,22 +337,25 @@ void main() {
       expect(repository.trackingCalls, before + 1);
     });
 
-    test('a connected socket still syncs a quiet parcel every minute', () async {
-      // Its channel's authorization may have failed: no event would come.
-      await cubit.load();
-      realtime.connected = true;
-      final int before = repository.trackingCalls;
+    test(
+      'a connected socket still syncs a quiet parcel every minute',
+      () async {
+        // Its channel's authorization may have failed: no event would come.
+        await cubit.load();
+        realtime.connected = true;
+        final int before = repository.trackingCalls;
 
-      clock = clock.add(const Duration(seconds: 30));
-      liveTimer().fire();
-      await pumpEventQueue();
-      expect(repository.trackingCalls, before);
+        clock = clock.add(const Duration(seconds: 30));
+        liveTimer().fire();
+        await pumpEventQueue();
+        expect(repository.trackingCalls, before);
 
-      clock = clock.add(const Duration(seconds: 31));
-      liveTimer().fire();
-      await pumpEventQueue();
-      expect(repository.trackingCalls, before + 1);
-    });
+        clock = clock.add(const Duration(seconds: 31));
+        liveTimer().fire();
+        await pumpEventQueue();
+        expect(repository.trackingCalls, before + 1);
+      },
+    );
 
     test('an event for the parcel proves the channel works', () async {
       await cubit.load();

@@ -43,13 +43,9 @@ const Parcel _processing = Parcel(
 
 /// Answers at once with what each test sets.
 class _FakeParcelsRepository implements ParcelsRepository {
-  Either<Failure, List<Parcel>> list = const Right(<Parcel>[
-    _atWarehouse,
-  ]);
+  Either<Failure, List<Parcel>> list = const Right(<Parcel>[_atWarehouse]);
   Either<Failure, Parcel>? one;
-  Either<Failure, Unit> send = const Right<Failure, Unit>(
-    unit,
-  );
+  Either<Failure, Unit> send = const Right<Failure, Unit>(unit);
   final List<int> detailRequests = <int>[];
   int listCalls = 0;
 
@@ -60,9 +56,7 @@ class _FakeParcelsRepository implements ParcelsRepository {
   }
 
   @override
-  Future<Either<Failure, Parcel>> getParcel(
-    int parcelId,
-  ) async {
+  Future<Either<Failure, Parcel>> getParcel(int parcelId) async {
     detailRequests.add(parcelId);
     return one ??
         list.fold(
@@ -80,17 +74,13 @@ class _FakeParcelsRepository implements ParcelsRepository {
   ) async => send;
 
   @override
-  Future<Either<Failure, DeliveryOtp>> requestDeliveryOtp(
-    int parcelId,
-  ) async =>
+  Future<Either<Failure, DeliveryOtp>> requestDeliveryOtp(int parcelId) async =>
       const Left<Failure, DeliveryOtp>(ConflictFailure());
 }
 
-class _FakeLocationRepository
-    implements LocationRepository {
+class _FakeLocationRepository implements LocationRepository {
   @override
-  Future<Either<Failure, GeoPoint>>
-  getCurrentLocation() async =>
+  Future<Either<Failure, GeoPoint>> getCurrentLocation() async =>
       const Right<Failure, GeoPoint>(
         GeoPoint(latitude: 24.705, longitude: 46.69),
       );
@@ -100,8 +90,7 @@ void main() {
   setUpAll(() {
     installEnglishStrings();
     // Some core widgets (buttons, snack bars) read the context-free colors.
-    if (!ServiceLocator.instance
-        .isRegistered<AppColors>()) {
+    if (!ServiceLocator.instance.isRegistered<AppColors>()) {
       ServiceLocator.injectAppColors(AppColors.light);
     }
   });
@@ -116,10 +105,7 @@ void main() {
 
   /// Mounts [screen] the way the parcels route does: under one cubit and
   /// the snack-bar listener.
-  Future<ParcelsCubit> pump(
-    WidgetTester tester,
-    Widget screen,
-  ) async {
+  Future<ParcelsCubit> pump(WidgetTester tester, Widget screen) async {
     tester.view
       ..physicalSize = const Size(1170, 2532)
       ..devicePixelRatio = 3;
@@ -136,9 +122,7 @@ void main() {
           theme: appTheme,
           home: BlocProvider<ParcelsCubit>.value(
             value: cubit..fetchParcels(),
-            child: ParcelsFeedbackListener(
-              child: Scaffold(body: screen),
-            ),
+            child: ParcelsFeedbackListener(child: Scaffold(body: screen)),
           ),
         ),
       ),
@@ -161,44 +145,25 @@ void main() {
   });
 
   group('ParcelDetailScreen', () {
-    testWidgets(
-      'refetches the parcel and shows its timeline',
-      (WidgetTester tester) async {
-        await pump(
-          tester,
-          const ParcelDetailScreen(parcelId: 2048),
-        );
+    testWidgets('refetches the parcel and shows its timeline', (
+      WidgetTester tester,
+    ) async {
+      await pump(tester, const ParcelDetailScreen(parcelId: 2048));
 
-        expect(parcels.detailRequests, <int>[2048]);
-        expect(
-          find.text(Strings.parcelsStepArrivedTitle),
-          findsOneWidget,
-        );
-        expect(
-          find.text(Strings.parcelsActionButton),
-          findsOneWidget,
-        );
-      },
-    );
+      expect(parcels.detailRequests, <int>[2048]);
+      expect(find.text(Strings.parcelsStepArrivedTitle), findsOneWidget);
+      expect(find.text(Strings.parcelsActionButton), findsOneWidget);
+    });
 
     testWidgets('offers no drop-off before the warehouse', (
       WidgetTester tester,
     ) async {
       parcels.list = const Right(<Parcel>[_processing]);
 
-      await pump(
-        tester,
-        const ParcelDetailScreen(parcelId: 7),
-      );
+      await pump(tester, const ParcelDetailScreen(parcelId: 7));
 
-      expect(
-        find.text(Strings.parcelsStepArrivedTitle),
-        findsOneWidget,
-      );
-      expect(
-        find.text(Strings.parcelsActionButton),
-        findsNothing,
-      );
+      expect(find.text(Strings.parcelsStepArrivedTitle), findsOneWidget);
+      expect(find.text(Strings.parcelsActionButton), findsNothing);
     });
 
     testWidgets('says so when the parcel is not found', (
@@ -206,61 +171,34 @@ void main() {
     ) async {
       parcels
         ..list = const Right(<Parcel>[])
-        ..one = const Left<Failure, Parcel>(
-          NotFoundFailure(),
-        );
+        ..one = const Left<Failure, Parcel>(NotFoundFailure());
 
-      await pump(
-        tester,
-        const ParcelDetailScreen(parcelId: 99),
-      );
+      await pump(tester, const ParcelDetailScreen(parcelId: 99));
 
-      expect(
-        find.text(Strings.parcelsNotFound),
-        findsOneWidget,
-      );
+      expect(find.text(Strings.parcelsNotFound), findsOneWidget);
     });
 
     testWidgets('shows a load failure with a retry', (
       WidgetTester tester,
     ) async {
-      parcels.list = const Left(
-        ServerFailure(message: 'Server is down'),
-      );
+      parcels.list = const Left(ServerFailure(message: 'Server is down'));
 
-      await pump(
-        tester,
-        const ParcelDetailScreen(parcelId: 2048),
-      );
+      await pump(tester, const ParcelDetailScreen(parcelId: 2048));
 
       expect(find.text('Server is down'), findsOneWidget);
     });
 
     // Regression: a drop-off sent from the details screen failed silently.
-    testWidgets('announces a refused drop-off', (
-      WidgetTester tester,
-    ) async {
+    testWidgets('announces a refused drop-off', (WidgetTester tester) async {
       parcels.send = const Left<Failure, Unit>(
-        ServerFailure(
-          message: 'The parcel has already been delivered.',
-        ),
+        ServerFailure(message: 'The parcel has already been delivered.'),
       );
-      await pump(
-        tester,
-        const ParcelDetailScreen(parcelId: 2048),
-      );
+      await pump(tester, const ParcelDetailScreen(parcelId: 2048));
 
-      await tester.tap(
-        find.text(Strings.parcelsActionButton),
-      );
+      await tester.tap(find.text(Strings.parcelsActionButton));
       await tester.pumpAndSettle();
-      await tester.enterText(
-        find.byType(TextFormField).first,
-        'Gate 2',
-      );
-      await tester.tap(
-        find.text(Strings.parcelsDropoffConfirm),
-      );
+      await tester.enterText(find.byType(TextFormField).first, 'Gate 2');
+      await tester.tap(find.text(Strings.parcelsDropoffConfirm));
       await tester.pumpAndSettle();
 
       expect(
@@ -269,31 +207,16 @@ void main() {
       );
     });
 
-    testWidgets('announces an accepted drop-off', (
-      WidgetTester tester,
-    ) async {
-      await pump(
-        tester,
-        const ParcelDetailScreen(parcelId: 2048),
-      );
+    testWidgets('announces an accepted drop-off', (WidgetTester tester) async {
+      await pump(tester, const ParcelDetailScreen(parcelId: 2048));
 
-      await tester.tap(
-        find.text(Strings.parcelsActionButton),
-      );
+      await tester.tap(find.text(Strings.parcelsActionButton));
       await tester.pumpAndSettle();
-      await tester.enterText(
-        find.byType(TextFormField).first,
-        'Gate 2',
-      );
-      await tester.tap(
-        find.text(Strings.parcelsDropoffConfirm),
-      );
+      await tester.enterText(find.byType(TextFormField).first, 'Gate 2');
+      await tester.tap(find.text(Strings.parcelsDropoffConfirm));
       await tester.pumpAndSettle();
 
-      expect(
-        find.text(Strings.parcelsDropoffSent),
-        findsOneWidget,
-      );
+      expect(find.text(Strings.parcelsDropoffSent), findsOneWidget);
     });
   });
 
@@ -307,18 +230,12 @@ void main() {
 
   /// Mounts ParcelsPollingScope the same way the ShellRoute does:
   ///   TickerMode → BlocProvider<ParcelsCubit> → ParcelsPollingScope → child
-  Future<
-    ({ParcelsCubit cubit, _FakeParcelsRepository repo})
-  >
-  pumpScope(
+  Future<({ParcelsCubit cubit, _FakeParcelsRepository repo})> pumpScope(
     WidgetTester tester, {
     GlobalKey<_TickerToggleState>? tickerKey,
   }) async {
-    final _FakeParcelsRepository repo =
-        _FakeParcelsRepository();
-    repo.list = const Right<Failure, List<Parcel>>(<Parcel>[
-      _atWarehouse,
-    ]);
+    final _FakeParcelsRepository repo = _FakeParcelsRepository();
+    repo.list = const Right<Failure, List<Parcel>>(<Parcel>[_atWarehouse]);
 
     final ParcelsCubit cubit = ParcelsCubit(
       parcelsRepository: repo,
@@ -344,9 +261,7 @@ void main() {
             enabled: true,
             child: BlocProvider<ParcelsCubit>.value(
               value: cubit..fetchParcels(),
-              child: ParcelsPollingScope(
-                child: const SizedBox(),
-              ),
+              child: ParcelsPollingScope(child: const SizedBox()),
             ),
           ),
         ),
@@ -357,56 +272,46 @@ void main() {
   }
 
   group('ParcelsPollingScope', () {
-    testWidgets(
-      'starts polling on mount — timer fires after 30 s',
-      (WidgetTester tester) async {
-        final (:repo, cubit: _) = await pumpScope(tester);
-        final int callsAfterMount = repo.listCalls;
+    testWidgets('starts polling on mount — timer fires after 30 s', (
+      WidgetTester tester,
+    ) async {
+      final (:repo, cubit: _) = await pumpScope(tester);
+      final int callsAfterMount = repo.listCalls;
 
-        // Advance 30 s; the periodic timer fires one poll.
-        await tester.pump(const Duration(seconds: 30));
-        await tester.pump(); // flush the async fetch
+      // Advance 30 s; the periodic timer fires one poll.
+      await tester.pump(const Duration(seconds: 30));
+      await tester.pump(); // flush the async fetch
 
-        expect(repo.listCalls, callsAfterMount + 1);
-      },
-    );
+      expect(repo.listCalls, callsAfterMount + 1);
+    });
 
-    testWidgets(
-      'stops polling when TickerMode is disabled (tab switch)',
-      (WidgetTester tester) async {
-        final GlobalKey<_TickerToggleState> key =
-            GlobalKey();
-        final (:repo, cubit: _) = await pumpScope(
-          tester,
-          tickerKey: key,
-        );
+    testWidgets('stops polling when TickerMode is disabled (tab switch)', (
+      WidgetTester tester,
+    ) async {
+      final GlobalKey<_TickerToggleState> key = GlobalKey();
+      final (:repo, cubit: _) = await pumpScope(tester, tickerKey: key);
 
-        // Confirm polling is running.
-        await tester.pump(const Duration(seconds: 30));
-        await tester.pump();
-        final int callsWhileVisible = repo.listCalls;
+      // Confirm polling is running.
+      await tester.pump(const Duration(seconds: 30));
+      await tester.pump();
+      final int callsWhileVisible = repo.listCalls;
 
-        // Simulate switching to another tab (indexedStack disables ticker).
-        key.currentState!.setEnabled(enabled: false);
-        await tester.pump();
+      // Simulate switching to another tab (indexedStack disables ticker).
+      key.currentState!.setEnabled(enabled: false);
+      await tester.pump();
 
-        // Advance 30 s — timer should not fire.
-        await tester.pump(const Duration(seconds: 30));
-        await tester.pump();
+      // Advance 30 s — timer should not fire.
+      await tester.pump(const Duration(seconds: 30));
+      await tester.pump();
 
-        expect(repo.listCalls, callsWhileVisible);
-      },
-    );
+      expect(repo.listCalls, callsWhileVisible);
+    });
 
     testWidgets(
       'resumes polling with an immediate fetch when ticker re-enables',
       (WidgetTester tester) async {
-        final GlobalKey<_TickerToggleState> key =
-            GlobalKey();
-        final (:repo, cubit: _) = await pumpScope(
-          tester,
-          tickerKey: key,
-        );
+        final GlobalKey<_TickerToggleState> key = GlobalKey();
+        final (:repo, cubit: _) = await pumpScope(tester, tickerKey: key);
 
         // Simulate tab switch away.
         key.currentState!.setEnabled(enabled: false);
@@ -414,14 +319,10 @@ void main() {
         final int callsBeforeReturn = repo.listCalls;
 
         // Simulate returning to the parcels tab.
-        repo.list = const Right<Failure, List<Parcel>>(
-          <Parcel>[_atWarehouse],
-        );
+        repo.list = const Right<Failure, List<Parcel>>(<Parcel>[_atWarehouse]);
         key.currentState!.setEnabled(enabled: true);
-        await tester
-            .pump(); // didChangeDependencies fires → _resumePolling()
-        await tester
-            .pump(); // flush the immediate fetchParcels(silent: true)
+        await tester.pump(); // didChangeDependencies fires → _resumePolling()
+        await tester.pump(); // flush the immediate fetchParcels(silent: true)
 
         // One immediate refresh was issued on resume.
         expect(repo.listCalls, callsBeforeReturn + 1);
@@ -440,10 +341,8 @@ void main() {
       // Reset the binding to a known state (resumed) before mounting, then use
       // the proper two-step hide sequence in the test body.
       // The reset calls happen before pumpScope (no listener mounted yet).
-      tester.binding
-          .handleAppLifecycleStateChanged(AppLifecycleState.inactive);
-      tester.binding
-          .handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
 
       final (:repo, cubit: _) = await pumpScope(tester);
 
@@ -452,11 +351,9 @@ void main() {
       final int callsBeforeHide = repo.listCalls;
 
       // Proper hide sequence: resumed → inactive → hidden (onHide fires on hidden).
-      tester.binding
-          .handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
       await tester.pump();
-      tester.binding
-          .handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
       await tester.pump();
 
       await tester.pump(const Duration(seconds: 30));
@@ -465,48 +362,41 @@ void main() {
       expect(repo.listCalls, callsBeforeHide);
     });
 
-    testWidgets(
-      'resumes polling with an immediate fetch on app show',
-      (WidgetTester tester) async {
-        // Reset binding to a known state before mounting.
-        tester.binding
-            .handleAppLifecycleStateChanged(AppLifecycleState.inactive);
-        tester.binding
-            .handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    testWidgets('resumes polling with an immediate fetch on app show', (
+      WidgetTester tester,
+    ) async {
+      // Reset binding to a known state before mounting.
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
 
-        final (:repo, cubit: _) = await pumpScope(tester);
+      final (:repo, cubit: _) = await pumpScope(tester);
 
-        // Hide: inactive → hidden (onHide fires on hidden, stopPolling).
-        tester.binding
-            .handleAppLifecycleStateChanged(AppLifecycleState.inactive);
-        await tester.pump();
-        tester.binding
-            .handleAppLifecycleStateChanged(AppLifecycleState.hidden);
-        await tester.pump();
-        final int callsBeforeShow = repo.listCalls;
+      // Hide: inactive → hidden (onHide fires on hidden, stopPolling).
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pump();
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      await tester.pump();
+      final int callsBeforeShow = repo.listCalls;
 
-        // Show: hidden → inactive (onShow fires on inactive, _resumePolling).
-        repo.list = const Right<Failure, List<Parcel>>(<Parcel>[_atWarehouse]);
-        tester.binding
-            .handleAppLifecycleStateChanged(AppLifecycleState.inactive);
-        await tester.pump();
-        await tester.pump(); // flush the immediate fetchParcels(silent: true)
+      // Show: hidden → inactive (onShow fires on inactive, _resumePolling).
+      repo.list = const Right<Failure, List<Parcel>>(<Parcel>[_atWarehouse]);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pump();
+      await tester.pump(); // flush the immediate fetchParcels(silent: true)
 
-        expect(repo.listCalls, callsBeforeShow + 1);
-      },
-    );
+      expect(repo.listCalls, callsBeforeShow + 1);
+    });
 
-    testWidgets(
-      'disposing the scope cancels polling without exceptions',
-      (WidgetTester tester) async {
-        await pumpScope(tester);
+    testWidgets('disposing the scope cancels polling without exceptions', (
+      WidgetTester tester,
+    ) async {
+      await pumpScope(tester);
 
-        // Unmount everything.
-        await tester.pumpWidget(const SizedBox());
+      // Unmount everything.
+      await tester.pumpWidget(const SizedBox());
 
-        expect(tester.takeException(), isNull);
-      },
-    );
+      expect(tester.takeException(), isNull);
+    });
   });
 }
 
@@ -517,18 +407,13 @@ void main() {
 /// A StatefulWidget that lets tests toggle [TickerMode] dynamically, to
 /// simulate the `StatefulShellRoute.indexedStack` hiding and showing branches.
 class _TickerToggle extends StatefulWidget {
-  const _TickerToggle({
-    super.key,
-    required this.enabled,
-    required this.child,
-  });
+  const _TickerToggle({super.key, required this.enabled, required this.child});
 
   final bool enabled;
   final Widget child;
 
   @override
-  State<_TickerToggle> createState() =>
-      _TickerToggleState();
+  State<_TickerToggle> createState() => _TickerToggleState();
 }
 
 class _TickerToggleState extends State<_TickerToggle> {

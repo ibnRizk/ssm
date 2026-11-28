@@ -21,17 +21,13 @@ class AddressModel extends Address {
     final int? id = jsonInt(json['id']);
     final String? address = jsonString(json['address']);
     if (id == null || address == null) return null;
-    final double? latitude = jsonDouble(json['latitude']);
-    final double? longitude = jsonDouble(json['longitude']);
     return AddressModel(
       id: id,
       type: addressTypeFromWire(jsonString(json['address_type'])),
       contactPersonName: jsonString(json['contact_person_name']) ?? '',
       contactPersonNumber: jsonString(json['contact_person_number']) ?? '',
       address: address,
-      location: latitude == null || longitude == null
-          ? null
-          : GeoPoint(latitude: latitude, longitude: longitude),
+      location: jsonLatLng(json['latitude'], json['longitude']),
       zoneId: jsonInt(json['zone_id']),
     );
   }

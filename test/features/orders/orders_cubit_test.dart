@@ -186,8 +186,7 @@ void main() {
       id: 7,
     );
 
-    List<ActivityItem> items(OrdersSection section) =>
-        loaded(section).items;
+    List<ActivityItem> items(OrdersSection section) => loaded(section).items;
 
     test('page 1 carries the non-order cards next to the orders', () async {
       final Future<void> load = cubit.load();
@@ -259,7 +258,9 @@ void main() {
         <int>[1],
       );
       expect(
-        list.filtered(ActivityTypeFilter.pharmacy).map((ActivityItem i) => i.id),
+        list
+            .filtered(ActivityTypeFilter.pharmacy)
+            .map((ActivityItem i) => i.id),
         <int>[7],
       );
       expect(
@@ -472,17 +473,20 @@ void main() {
       expect(repository.requests.length, before + 2);
     });
 
-    test('driver location and non-pharmacy notifications are ignored', () async {
-      await loadBoth();
-      final int before = repository.requests.length;
+    test(
+      'driver location and non-pharmacy notifications are ignored',
+      () async {
+        await loadBoth();
+        final int before = repository.requests.length;
 
-      realtime
-        ..emit(const DriverLocationUpdated(1))
-        ..emit(const NotificationCreated())
-        ..emit(const NotificationCreated(type: 'ssm.order.delivered'));
+        realtime
+          ..emit(const DriverLocationUpdated(1))
+          ..emit(const NotificationCreated())
+          ..emit(const NotificationCreated(type: 'ssm.order.delivered'));
 
-      expect(repository.requests.length, before);
-    });
+        expect(repository.requests.length, before);
+      },
+    );
 
     test('a warehouse parcel status change reloads both lists', () async {
       await loadBoth();

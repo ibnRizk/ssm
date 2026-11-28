@@ -172,6 +172,39 @@ void main() {
       );
     });
 
+    test('a location with a NaN coordinate is dropped', () {
+      expect(
+        parseRealtimeEvent(
+          name: 'parcel.driver_location_updated',
+          channelName: 'private-c2c-parcel.12.tracking',
+          data: <String, dynamic>{'latitude': 'NaN', 'longitude': 31.24},
+        ),
+        isNull,
+      );
+    });
+
+    test('a location out of range is dropped', () {
+      expect(
+        parseRealtimeEvent(
+          name: 'parcel.driver_location_updated',
+          channelName: 'private-c2c-parcel.12.tracking',
+          data: <String, dynamic>{'latitude': 300, 'longitude': 31.24},
+        ),
+        isNull,
+      );
+    });
+
+    test('an unset 0,0 location is dropped', () {
+      expect(
+        parseRealtimeEvent(
+          name: 'parcel.driver_location_updated',
+          channelName: 'private-c2c-parcel.12.tracking',
+          data: <String, dynamic>{'latitude': 0, 'longitude': 0},
+        ),
+        isNull,
+      );
+    });
+
     test('a status event without any parcel id is dropped', () {
       expect(
         parseRealtimeEvent(
