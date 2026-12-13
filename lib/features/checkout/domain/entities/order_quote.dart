@@ -37,6 +37,22 @@ class OrderQuote extends Equatable {
   /// ISO code, e.g. `SAR`.
   final String currency;
 
+  /// Item, store and flash-sale discounts.
+  final double productDiscount;
+
+  /// The new-customer first-order discount.
+  final double firstOrderDiscount;
+
+  /// The store's minimum order; 0 when it has none.
+  final double minimumOrder;
+
+  /// `order/place` would refuse the cart: it's below [minimumOrder].
+  final bool belowMinimumOrder;
+
+  /// Cart lines whose item is no longer available — they must be removed
+  /// before the order can be placed.
+  final List<int> unavailableCartIds;
+
   const OrderQuote({
     required this.subtotal,
     required this.deliveryCharge,
@@ -47,7 +63,15 @@ class OrderQuote extends Equatable {
     double? originalDeliveryCharge,
     this.freeDelivery = false,
     this.freeDeliverySource,
+    this.productDiscount = 0,
+    this.firstOrderDiscount = 0,
+    this.minimumOrder = 0,
+    this.belowMinimumOrder = false,
+    this.unavailableCartIds = const <int>[],
   }) : originalDeliveryCharge = originalDeliveryCharge ?? deliveryCharge;
+
+  /// Whether the server would place this cart as quoted.
+  bool get canBePlaced => !belowMinimumOrder && unavailableCartIds.isEmpty;
 
   @override
   List<Object?> get props => [
@@ -60,5 +84,10 @@ class OrderQuote extends Equatable {
     freeDeliverySource,
     total,
     currency,
+    productDiscount,
+    firstOrderDiscount,
+    minimumOrder,
+    belowMinimumOrder,
+    unavailableCartIds,
   ];
 }

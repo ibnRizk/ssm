@@ -2,9 +2,10 @@ import '../../../../core/api/json_readers.dart';
 import '../../../../core/error/exceptions.dart';
 import '../../domain/entities/order_quote.dart';
 
-/// `{ subtotal, tax, discounts { coupon, delivery }, original_delivery_charge,
-/// delivery_charge, free_delivery_applied, free_delivery_source, total,
-/// currency }`, at the top level.
+/// `{ subtotal, tax, discounts { coupon, delivery, product, first_order },
+/// original_delivery_charge, delivery_charge, free_delivery_applied,
+/// free_delivery_source, total, currency, minimum_order,
+/// below_minimum_order, unavailable_cart_ids }`, at the top level.
 class OrderQuoteModel extends OrderQuote {
   const OrderQuoteModel({
     required super.subtotal,
@@ -16,6 +17,11 @@ class OrderQuoteModel extends OrderQuote {
     super.originalDeliveryCharge,
     super.freeDelivery,
     super.freeDeliverySource,
+    super.productDiscount,
+    super.firstOrderDiscount,
+    super.minimumOrder,
+    super.belowMinimumOrder,
+    super.unavailableCartIds,
   });
 
   /// Throws [ServerException] without the amounts the checkout shows — a
@@ -44,8 +50,21 @@ class OrderQuoteModel extends OrderQuote {
       freeDeliverySource: freeDelivery
           ? _source(json['free_delivery_source'])
           : null,
+      productDiscount: discounts is Map
+          ? jsonDouble(discounts['product']) ?? 0
+          : 0,
+      firstOrderDiscount: discounts is Map
+          ? jsonDouble(discounts['first_order']) ?? 0
+          : 0,
+      minimumOrder: jsonDouble(json['minimum_order']) ?? 0,
+      belowMinimumOrder: jsonBool(json['below_minimum_order']) ?? false,
+      unavailableCartIds: _ids(json['unavailable_cart_ids']),
     );
   }
+
+  static List<int> _ids(dynamic value) => value is List
+      ? value.map(jsonInt).whereType<int>().toList(growable: false)
+      : const <int>[];
 
   static FreeDeliverySource? _source(dynamic value) =>
       switch (jsonString(value)?.toLowerCase()) {

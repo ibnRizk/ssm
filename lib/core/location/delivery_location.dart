@@ -1,16 +1,13 @@
 import 'package:equatable/equatable.dart';
 
-import '../error/failures.dart';
+import 'geo_point.dart';
 
 /// What the catalog is scoped to right now — the outcome of resolving the
-/// delivery zone. The live location wins unless the customer picked one of
-/// their saved addresses; a saved address only stands in for the location
-/// when the device can't tell where it is.
+/// delivery zone. The live location by default; a spot the customer picked
+/// on the map when they'd rather (or the GPS can't be read). Saved
+/// addresses are gone: nothing here comes from the server.
 sealed class ActiveDeliveryLocation extends Equatable {
   const ActiveDeliveryLocation();
-
-  /// The saved address whose zone is in use; null for the live location.
-  int? get addressId => null;
 
   @override
   List<Object?> get props => [];
@@ -21,29 +18,15 @@ final class LiveDeliveryLocation extends ActiveDeliveryLocation {
   const LiveDeliveryLocation();
 }
 
-/// A saved address the customer picked in the location selector.
-final class ChosenAddressLocation extends ActiveDeliveryLocation {
-  @override
-  final int addressId;
+/// A spot the customer picked on the map, kept on the device only.
+final class PinnedDeliveryLocation extends ActiveDeliveryLocation {
+  final GeoPoint point;
 
-  const ChosenAddressLocation(this.addressId);
+  /// The spot's name, when the map knew it.
+  final String? label;
+
+  const PinnedDeliveryLocation(this.point, {this.label});
 
   @override
-  List<Object?> get props => [addressId];
+  List<Object?> get props => [point, label];
 }
-
-/// The customer's most recent address, used because the live location
-/// couldn't be read — [reason] says why, so the UI can offer the fix.
-final class FallbackAddressLocation extends ActiveDeliveryLocation {
-  @override
-  final int addressId;
-  final LocationFailureReason reason;
-
-  const FallbackAddressLocation(this.addressId, this.reason);
-
-  @override
-  List<Object?> get props => [addressId, reason];
-}
-
-/// One saved address's delivery zone.
-typedef AddressZone = ({int addressId, int zoneId});

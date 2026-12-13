@@ -10,10 +10,6 @@ import '../../features/account/presentation/cubit/edit_profile_cubit.dart';
 import '../../features/account/presentation/cubit/profile_cubit.dart';
 import '../../features/account/presentation/screens/account_screen.dart';
 import '../../features/account/presentation/screens/edit_profile_screen.dart';
-import '../../features/addresses/presentation/cubit/add_address_cubit.dart';
-import '../../features/addresses/presentation/cubit/addresses_cubit.dart';
-import '../../features/addresses/presentation/screens/add_address_screen.dart';
-import '../../features/addresses/presentation/screens/addresses_screen.dart';
 import '../../features/auth/presentation/cubit/auth_cubit.dart';
 import '../../features/auth/presentation/cubit/forgot_password_cubit.dart';
 import '../../features/auth/presentation/screens/forgot_password_screen.dart';
@@ -113,8 +109,6 @@ abstract class AppRoutes {
   static String pharmacyRequestPath(int requestId) =>
       '/pharmacy-request/$requestId';
   static const String editProfile = '/edit-profile';
-  static const String addresses = '/addresses';
-  static const String addAddress = '/addresses/add';
   static const String helpSupport = '/help-support';
   static const String notifications = '/notifications';
 
@@ -146,8 +140,6 @@ abstract class AppRoutes {
   static const String pharmacyOrderName = 'pharmacyOrder';
   static const String pharmacyRequestName = 'pharmacyRequest';
   static const String editProfileName = 'editProfile';
-  static const String addressesName = 'addresses';
-  static const String addAddressName = 'addAddress';
   static const String helpSupportName = 'helpSupport';
   static const String notificationsName = 'notifications';
 
@@ -567,9 +559,8 @@ abstract class AppRoutes {
         builder: (_, GoRouterState state) => _cartScope(
           state.extra,
           BlocProvider<CheckoutCubit>(
-            create: (_) =>
-                ServiceLocator.instance<CheckoutCubit>()
-                  ..loadAddresses(),
+            // The screen hands over the cart; locating starts with it.
+            create: (_) => ServiceLocator.instance<CheckoutCubit>(),
             child: const OrderConfirmationScreen(),
           ),
         ),
@@ -635,7 +626,7 @@ abstract class AppRoutes {
         name: sendParcelName,
         builder: (_, __) => BlocProvider<SendParcelCubit>(
           create: (_) =>
-              ServiceLocator.instance<SendParcelCubit>(),
+              ServiceLocator.instance<SendParcelCubit>()..loadCategories(),
           child: const SendParcelScreen(),
         ),
       ),
@@ -769,31 +760,6 @@ abstract class AppRoutes {
             child: const EditProfileScreen(),
           );
         },
-      ),
-      GoRoute(
-        path: addresses,
-        name: addressesName,
-        builder: (_, __) => BlocProvider<AddressesCubit>(
-          create: (_) =>
-              ServiceLocator.instance<AddressesCubit>()
-                ..load(),
-          child: const AddressesScreen(),
-        ),
-        routes: <RouteBase>[
-          // Pops `true` on save — see `AddressesScreen._openAddAddress`.
-          GoRoute(
-            path: 'add',
-            name: addAddressName,
-            builder: (_, __) =>
-                BlocProvider<AddAddressCubit>(
-                  create: (_) =>
-                      ServiceLocator.instance<
-                        AddAddressCubit
-                      >(),
-                  child: const AddAddressScreen(),
-                ),
-          ),
-        ],
       ),
       // Pushed from the bell in the home header, outside the shell like
       // `loyalty`. Also opened by a tapped push that points nowhere more

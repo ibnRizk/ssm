@@ -95,7 +95,6 @@ void main() {
     quote: quote,
     newIdempotencyKey: () => 'key-${++keys}',
     now: () => now,
-    titleFor: (ParcelCategory category) => 'type:${category.name}',
   );
 
   setUp(() {
@@ -212,13 +211,14 @@ void main() {
       expect(draft.deliveryInstructions, isNull);
     });
 
-    test('the title is the chosen parcel type', () async {
+    test('draft title is null — the server names the parcel after its type',
+        () async {
       await withPhoto();
       repository.onCreate = (_, _) async => const Right(_created);
 
       await cubit.submit(_form);
 
-      expect(repository.creates.single.$1.title, 'type:medium');
+      expect(repository.creates.single.$1.title, isNull);
     });
 
     test('an unreadable profile is reported and nothing is sent', () async {

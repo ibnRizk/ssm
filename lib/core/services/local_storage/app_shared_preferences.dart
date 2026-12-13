@@ -2,8 +2,13 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../location/geo_point.dart';
 import '../../utils/enum_extensions.dart';
 import '../../utils/enums.dart';
+
+/// A spot the customer picked on the map to browse from, with its name
+/// when the map knew it.
+typedef BrowsingPin = ({GeoPoint point, String? label});
 
 abstract class _Keys {
   static const String userId = 'userId';
@@ -12,7 +17,10 @@ abstract class _Keys {
   static const String userType = 'userType';
   static const String userCycle = 'userCycle';
   static const String zoneIds = 'zoneIds';
+  /// Legacy: the saved address once picked to browse from. Saved addresses
+  /// were removed; the key is only ever cleared now.
   static const String deliveryAddressId = 'deliveryAddressId';
+  static const String browsingPin = 'browsingPin';
   static const String onboardingSeen = 'onboardingSeen';
 }
 
@@ -75,13 +83,14 @@ abstract class AppSharedPreferences {
 
   Future<bool> removeZoneIds();
 
-  /// The saved address the customer picked to deliver to; null means "my
-  /// current location" — the default.
-  int? getDeliveryAddressId();
+  /// The map pin the customer picked to browse from; null means "my
+  /// current location" — the default. Kept on the device only.
+  BrowsingPin? getBrowsingPin();
 
-  Future<bool> saveDeliveryAddressId(int id);
+  Future<bool> saveBrowsingPin(BrowsingPin pin);
 
-  Future<bool> removeDeliveryAddressId();
+  /// Also clears the legacy saved-address choice.
+  Future<bool> removeBrowsingPin();
 
   // --- Onboarding ---
   /// True once the first-launch onboarding was completed or skipped.
@@ -186,16 +195,34 @@ class AppSharedPreferencesImpl extends AppSharedPreferences {
   @override
   Future<bool> removeZoneIds() => instance.remove(_Keys.zoneIds);
 
+  /// Stored as `[latitude, longitude, label]` (label may be empty). Null
+  /// when missing or unreadable.
   @override
-  int? getDeliveryAddressId() => instance.getInt(_Keys.deliveryAddressId);
+  BrowsingPin? getBrowsingPin() {
+    final List<String>? parts = instance.getStringList(_Keys.browsingPin);
+    if (parts == null || parts.length < 2) return null;
+    final double? lat = double.tryParse(parts[0]);
+    final double? lng = double.tryParse(parts[1]);
+    if (lat == null || lng == null) return null;
+    final String? label = parts.length > 2 && parts[2].isNotEmpty
+        ? parts[2]
+        : null;
+    return (point: GeoPoint(latitude: lat, longitude: lng), label: label);
+  }
 
   @override
-  Future<bool> saveDeliveryAddressId(int id) =>
-      instance.setInt(_Keys.deliveryAddressId, id);
+  Future<bool> saveBrowsingPin(BrowsingPin pin) =>
+      instance.setStringList(_Keys.browsingPin, <String>[
+        '${pin.point.latitude}',
+        '${pin.point.longitude}',
+        pin.label ?? '',
+      ]);
 
   @override
-  Future<bool> removeDeliveryAddressId() =>
-      instance.remove(_Keys.deliveryAddressId);
+  Future<bool> removeBrowsingPin() async {
+    await instance.remove(_Keys.deliveryAddressId);
+    return instance.remove(_Keys.browsingPin);
+  }
 
   // --- Onboarding ---
   @override

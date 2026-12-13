@@ -20,6 +20,20 @@ class _FakeRemote implements MapsRemoteDataSource {
 
   List<GeoPoint> nextRoute = const <GeoPoint>[_a, _b];
 
+  /// The server search's answer; null makes it fail, so search falls back
+  /// to [autocomplete].
+  List<PlaceSuggestion>? mapSearchResults;
+  int mapSearchCalls = 0;
+
+  @override
+  Future<List<PlaceSuggestion>> mapSearch(
+    String query, {
+    String? language,
+  }) async {
+    mapSearchCalls++;
+    return mapSearchResults ?? (throw const ServerException());
+  }
+
   @override
   Future<List<PlaceSuggestion>> autocomplete(String query) async {
     autocompleteCalls++;
@@ -76,6 +90,34 @@ void main() {
         await repository.searchPlaces('mall'),
         isA<Left<Failure, dynamic>>(),
       );
+    });
+
+    test('when map-search succeeds, autocomplete is not called', () async {
+      remote.mapSearchResults = const <PlaceSuggestion>[_x];
+
+      await repository.searchPlaces('turbah');
+
+      expect(remote.mapSearchCalls, 1);
+      expect(remote.autocompleteCalls, 0);
+    });
+
+    test('when map-search fails, autocomplete is used as fallback', () async {
+      // mapSearchResults is null by default → mapSearch throws → fallback
+      await repository.searchPlaces('turbah');
+
+      expect(remote.mapSearchCalls, 1);
+      expect(remote.autocompleteCalls, 1);
+    });
+
+    test('when both map-search and autocomplete fail, returns Left', () async {
+      remote.searchError = const ServerException();
+
+      final Either<Failure, List<PlaceSuggestion>> result =
+          await repository.searchPlaces('turbah');
+
+      expect(result, isA<Left<Failure, dynamic>>());
+      expect(remote.mapSearchCalls, 1);
+      expect(remote.autocompleteCalls, 1);
     });
   });
 

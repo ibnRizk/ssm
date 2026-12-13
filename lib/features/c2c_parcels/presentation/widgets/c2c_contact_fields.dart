@@ -32,9 +32,10 @@ class C2cContactControllers {
   }
 }
 
-/// One side of the parcel: the address in words, building and apartment
-/// included (the pin was set on the quote step), and the name and phone
-/// when [controllers] has them.
+/// One side of the parcel: the optional address in words, building and
+/// apartment included (the pin was set on the quote step; left blank, the
+/// server uses the pin's address), and the name and phone when
+/// [controllers] has them.
 class C2cContactFields extends StatelessWidget {
   final String title;
   final IconData icon;
@@ -101,7 +102,6 @@ class C2cContactFields extends StatelessWidget {
               decoration: InputDecoration(
                 hintText: Strings.createParcelAddressHint,
               ),
-              validator: _required,
             ),
           ),
         ],

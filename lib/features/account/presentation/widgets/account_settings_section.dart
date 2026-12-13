@@ -28,12 +28,6 @@ class AccountSettingsSection extends StatelessWidget {
     final AppColors c = context.colors;
 
     final List<Widget> tiles = <Widget>[
-      AccountSettingsTile(
-        icon: Icons.location_on_outlined,
-        title: Strings.accountAddressesTitle,
-        subtitle: Strings.accountAddressesSubtitle,
-        onTap: () => context.push(AppRoutes.addresses),
-      ),
       const _LoyaltyTile(),
       AccountSettingsTile(
         icon: Icons.help_outline,

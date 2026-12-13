@@ -183,6 +183,9 @@ class C2cParcelItem extends Equatable {
   final String? title;
   final String? description;
   final ParcelCategory? category;
+
+  /// The server's localized name for [category] (`category_label`).
+  final String? categoryLabel;
   final double? weightKg;
   final bool isFragile;
   final double? declaredValue;
@@ -193,6 +196,7 @@ class C2cParcelItem extends Equatable {
     this.title,
     this.description,
     this.category,
+    this.categoryLabel,
     this.weightKg,
     this.isFragile = false,
     this.declaredValue,
@@ -205,6 +209,7 @@ class C2cParcelItem extends Equatable {
     title,
     description,
     category,
+    categoryLabel,
     weightKg,
     isFragile,
     declaredValue,

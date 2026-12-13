@@ -8,30 +8,35 @@ enum CheckoutIssue {
 
   /// The cart lines don't say which store they're from.
   unknownStore,
-  noAddress,
 
-  /// The saved address has no map pin; the backend needs coordinates.
-  addressWithoutLocation,
+  /// No delivery location yet — the GPS fix or map pin is still missing.
+  noDeliveryLocation,
 
-  /// The store has no map pin, so the delivery distance is unknown.
-  storeWithoutLocation,
+  /// The cart is below the store's minimum order.
+  belowMinimumOrder,
+
+  /// Some cart items are no longer available.
+  unavailableItems,
 }
 
-/// A cash-on-delivery order for the customer's cart. The server builds the
-/// order from the cart and recomputes prices, tax and the delivery fee, so
-/// [orderAmount] only satisfies validation.
+/// A cash-on-delivery order for the customer's cart, delivered to a
+/// one-time location. The server builds the order from the cart and
+/// recomputes prices, tax and the delivery fee, so [orderAmount] only
+/// satisfies validation.
 class OrderRequest extends Equatable {
   final int storeId;
   final double orderAmount;
 
-  /// Store to delivery address, as quoted — the delivery fee depends on it.
+  /// Store to delivery location, as quoted — the delivery fee depends on it.
   final double distanceKm;
   final String deliveryAddress;
   final GeoPoint location;
-  final String contactPersonName;
-  final String contactPersonNumber;
 
-  /// The delivery address's zone; the order is scoped to it when known.
+  /// Null to let the server use the signed-in customer's own.
+  final String? contactPersonName;
+  final String? contactPersonNumber;
+
+  /// The delivery location's zone; the order is scoped to it when known.
   final int? zoneId;
 
   const OrderRequest({
@@ -40,8 +45,8 @@ class OrderRequest extends Equatable {
     required this.distanceKm,
     required this.deliveryAddress,
     required this.location,
-    required this.contactPersonName,
-    required this.contactPersonNumber,
+    this.contactPersonName,
+    this.contactPersonNumber,
     this.zoneId,
   });
 

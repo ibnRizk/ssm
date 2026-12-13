@@ -1,0 +1,2188 @@
+{
+  "info": {
+    "_postman_id": "0335e056-167c-4c2e-9388-705f400283fc",
+    "name": "SSM - API changes 12/12/2026",
+    "description": "API additions and changes of 12/12/2026, amended on 13/12/2026. See SSM_DEC_12_2026_CHANGES.md next to this file.\n\nSaved addresses were removed completely: do not show an address book in Profile or Checkout. Use the current location endpoint for every delivery order. The former /customer/address/* URLs return 410 saved_addresses_removed for old app builds.\n\nPass credentials as environment variables, never save them in the file: `customer_phone`, `customer_password`. Defaults target production (api.ssm-sa.com), store 26 in zone 2 (Turbah). Folders 1, 3 and 4 create a test account / order / parcel and delete or cancel them at the end.\n\nRun from the `docs/postman` folder so the parcel photo `fixtures/sample-image.png` is found (Newman: `--working-dir docs/postman`).\n\nPharmacy prescription flow added: no catalogue/products are required. Folder 6 is a manual lifecycle collection; configure pharmacy_store_id, pharmacy_merchant_token and driver_token.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "0. Setup (customer login)",
+      "item": [
+        {
+          "name": "Customer login",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "X-localization",
+                "value": "{{lang}}",
+                "type": "text"
+              },
+              {
+                "key": "zoneId",
+                "value": "[{{zone_id}}]",
+                "type": "text"
+              },
+              {
+                "key": "moduleId",
+                "value": "{{module_id}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/auth/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ],
+              "query": []
+            },
+            "description": "Existing test customer. Pass `customer_phone` and `customer_password` as environment variables; never save them in the file.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"login_type\": \"manual\",\n  \"email_or_phone\": \"{{customer_phone}}\",\n  \"field_type\": \"phone\",\n  \"password\": \"{{customer_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const EXPECTED = [200];",
+                  "let json = null; try { json = pm.response.json(); } catch (e) { json = null; }",
+                  "pm.test('No server error (< 500)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+                  "pm.test('Status is ' + EXPECTED.join(' or '), function () { pm.expect(EXPECTED).to.include(pm.response.code); });",
+                  "if (pm.response.code === 200 || pm.response.code === 201) { pm.collectionVariables.set('customer_token', json.token); }"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "1. FIXED - Guest cart is kept after sign-up / login",
+      "description": "Before the fix, `POST /auth/sign-up` ignored `guest_id`, so items added as a guest disappeared after the customer created an account. Login, OTP and social login already moved them. No change in the request or response shape; the app already sends `guest_id`.\n\nThis folder creates a real test account and deletes it at the end (`DELETE /customer/remove-account`).",
+      "item": [
+        {
+          "name": "Guest session",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "X-localization",
+                "value": "{{lang}}",
+                "type": "text"
+              },
+              {
+                "key": "zoneId",
+                "value": "[{{zone_id}}]",
+                "type": "text"
+              },
+              {
+                "key": "moduleId",
+                "value": "{{module_id}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/auth/guest/request",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "guest",
+                "request"
+              ],
+              "query": []
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const EXPECTED = [200];",
+                  "let json = null; try { json = pm.response.json(); } catch (e) { json = null; }",
+                  "pm.test('No server error (< 500)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+                  "pm.test('Status is ' + EXPECTED.join(' or '), function () { pm.expect(EXPECTED).to.include(pm.response.code); });",
+                  "if (pm.response.code === 200 || pm.response.code === 201) { pm.collectionVariables.set('guest_id', json.guest_id); pm.collectionVariables.set('guest_token', json.guest_token); }"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Guest adds an item to the cart",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "X-localization",
+                "value": "{{lang}}",
+                "type": "text"
+              },
+              {
+                "key": "zoneId",
+                "value": "[{{zone_id}}]",
+                "type": "text"
+              },
+              {
+                "key": "moduleId",
+                "value": "{{module_id}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "X-Guest-Token",
+                "value": "{{guest_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/customer/cart/add?guest_id={{guest_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "customer",
+                "cart",
+                "add"
+              ],
+              "query": [
+                {
+                  "key": "guest_id",
+                  "value": "{{guest_id}}"
+                }
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"item_id\": \"{{item_id}}\",\n  \"model\": \"Item\",\n  \"quantity\": 2,\n  \"price\": 0,\n  \"variation\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const EXPECTED = [200];",
+                  "let json = null; try { json = pm.response.json(); } catch (e) { json = null; }",
+                  "pm.test('No server error (< 500)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+                  "pm.test('Status is ' + EXPECTED.join(' or '), function () { pm.expect(EXPECTED).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Sign up with guest_id (cart moves to the new account)",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "X-localization",
+                "value": "{{lang}}",
+                "type": "text"
+              },
+              {
+                "key": "zoneId",
+                "value": "[{{zone_id}}]",
+                "type": "text"
+              },
+              {
+                "key": "moduleId",
+                "value": "{{module_id}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/auth/sign-up",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "sign-up"
+              ],
+              "query": []
+            },
+            "description": "`guest_id` is the value returned by `/auth/guest/request`. The same applies to `/auth/login` (manual, OTP, social).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman Cart Test\",\n  \"phone\": \"{{new_customer_phone}}\",\n  \"password\": \"Passw0rd!Postman\",\n  \"guest_id\": \"{{guest_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('new_customer_phone', '+96650' + Math.floor(1000000 + Math.random() * 8999999));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const EXPECTED = [200];",
+                  "let json = null; try { json = pm.response.json(); } catch (e) { json = null; }",
+                  "pm.test('No server error (< 500)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+                  "pm.test('Status is ' + EXPECTED.join(' or '), function () { pm.expect(EXPECTED).to.include(pm.response.code); });",
+                  "if (pm.response.code === 200 || pm.response.code === 201) { pm.test('Token returned', function () { pm.expect(json.token).to.be.a('string'); }); pm.collectionVariables.set('new_customer_token', json.token); }"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Cart of the new account has the guest items",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "X-localization",
+                "value": "{{lang}}",
+                "type": "text"
+              },
+              {
+                "key": "zoneId",
+                "value": "[{{zone_id}}]",
+                "type": "text"
+              },
+              {
+                "key": "moduleId",
+                "value": "{{module_id}}",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{new_customer_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/customer/cart/list",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "customer",
+                "cart",
+                "list"
+              ],
+              "query": []
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const EXPECTED = [200];",
+                  "let json = null; try { json = pm.response.json(); } catch (e) { json = null; }",
+                  "pm.test('No server error (< 500)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+                  "pm.test('Status is ' + EXPECTED.join(' or '), function () { pm.expect(EXPECTED).to.include(pm.response.code); });",
+                  "if (pm.response.code === 200 || pm.response.code === 201) { pm.test('Guest item moved to the account', function () { pm.expect(json.length).to.be.above(0); pm.expect(String(json[0].item_id)).to.eql(String(pm.collectionVariables.get('item_id'))); }); }"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Guest cart is now empty",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "X-localization",
+                "value": "{{lang}}",
+                "type": "text"
+              },
+              {
+                "key": "zoneId",
+                "value": "[{{zone_id}}]",
+                "type": "text"
+              },
+              {
+                "key": "moduleId",
+                "value": "{{module_id}}",
+                "type": "text"
+              },
+              {
+                "key": "X-Guest-Token",
+                "value": "{{guest_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/customer/cart/list?guest_id={{guest_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "customer",
+                "cart",
+                "list"
+              ],
+              "query": [
+                {
+                  "key": "guest_id",
+                  "value": "{{guest_id}}"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const EXPECTED = [200];",
+                  "let json = null; try { json = pm.response.json(); } catch (e) { json = null; }",
+                  "pm.test('No server error (< 500)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+                  "pm.test('Status is ' + EXPECTED.join(' or '), function () { pm.expect(EXPECTED).to.include(pm.response.code); });",
+                  "if (pm.response.code === 200 || pm.response.code === 201) { pm.test('Nothing left on the guest', function () { pm.expect(json.length).to.eql(0); }); }"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Cleanup: delete the test account",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "X-localization",
+                "value": "{{lang}}",
+                "type": "text"
+              },
+              {
+                "key": "zoneId",
+                "value": "[{{zone_id}}]",
+                "type": "text"
+              },
+              {
+                "key": "moduleId",
+                "value": "{{module_id}}",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{new_customer_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/customer/remove-account",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "customer",
+                "remove-account"
+              ],
+              "query": []
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const EXPECTED = [200];",
+                  "let json = null; try { json = pm.response.json(); } catch (e) { json = null; }",
+                  "pm.test('No server error (< 500)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+                  "pm.test('Status is ' + EXPECTED.join(' or '), function () { pm.expect(EXPECTED).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "2. REMOVED - Saved addresses (Profile + Checkout)",
+      "description": "Remove Saved Addresses from Profile and the saved-address selector / onboarding popup from Checkout. Delivery uses a fresh current map pin for every order. Legacy address URLs deliberately return 410.",
+      "item": [
+        {
+          "name": "Legacy saved-address endpoint is disabled (410)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customer_token}}",
+                "type": "text"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{base_url}}/customer/address/list",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "customer",
+                "address",
+                "list"
+              ],
+              "query": []
+            },
+            "description": "Saved addresses were removed. The customer profile and checkout must not call any /customer/address/* endpoint."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text",
+                "exec": [
+                  "let json = null; try { json = pm.response.json(); } catch (e) {}",
+                  "pm.test('Saved-address endpoint is gone (410)', function () { pm.expect(pm.response.code).to.eql(410); });",
+                  "pm.test('Clear removal code returned', function () { pm.expect(json.errors[0].code).to.eql('saved_addresses_removed'); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3. NEW - Checkout with my current location + CHANGED quote",
+      "description": "Current location -> quote with its distance -> place the order with `order_address` -> the order total equals the quote total. The order is cancelled at the end.",
+      "item": [
+        {
+          "name": "Clear cart",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "X-localization",
+                "value": "{{lang}}",
+                "type": "text"
+              },
+              {
+                "key": "zoneId",
+                "value": "[{{zone_id}}]",
+                "type": "text"
+              },
+              {
+                "key": "moduleId",
+                "value": "{{module_id}}",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customer_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/customer/cart/remove",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "customer",
+                "cart",
+                "remove"
+              ],
+              "query": []
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const EXPECTED = [200, 403, 404];",
+                  "let json = null; try { json = pm.response.json(); } catch (e) { json = null; }",
+                  "pm.test('No server error (< 500)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+                  "pm.test('Status is ' + EXPECTED.join(' or '), function () { pm.expect(EXPECTED).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Add item to cart",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "X-localization",
+                "value": "{{lang}}",
+                "type": "text"
+              },
+              {
+                "key": "zoneId",
+                "value": "[{{zone_id}}]",
+                "type": "text"
+              },
+              {
+                "key": "moduleId",
+                "value": "{{module_id}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customer_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/customer/cart/add",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "customer",
+                "cart",
+                "add"
+              ],
+              "query": []
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"item_id\": \"{{item_id}}\",\n  \"model\": \"Item\",\n  \"quantity\": 2,\n  \"price\": 0,\n  \"variation\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const EXPECTED = [200];",
+                  "let json = null; try { json = pm.response.json(); } catch (e) { json = null; }",
+                  "pm.test('No server error (< 500)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+                  "pm.test('Status is ' + EXPECTED.join(' or '), function () { pm.expect(EXPECTED).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Current location inside the store zone",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "X-localization",
+                "value": "{{lang}}",
+                "type": "text"
+              },
+              {
+                "key": "zoneId",
+                "value": "[{{zone_id}}]",
+                "type": "text"
+              },
+              {
+                "key": "moduleId",
+                "value": "{{module_id}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customer_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/customer/checkout/current-location",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "customer",
+                "checkout",
+                "current-location"
+              ],
+              "query": []
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"store_id\": \"{{store_id}}\",\n  \"latitude\": \"{{customer_lat}}\",\n  \"longitude\": \"{{customer_lng}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const EXPECTED = [200];",
+                  "let json = null; try { json = pm.response.json(); } catch (e) { json = null; }",
+                  "pm.test('No server error (< 500)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+                  "pm.test('Status is ' + EXPECTED.join(' or '), function () { pm.expect(EXPECTED).to.include(pm.response.code); });",
+                  "pm.test('Deliverable with address, distance and fee', function () { pm.expect(json.deliverable).to.eql(true); pm.expect(json.address).to.be.a('string').and.not.empty; pm.expect(json.distance_km).to.be.a('number'); pm.expect(json.delivery_charge).to.be.a('number'); pm.expect(json.order_address.address_type).to.eql('current_location'); });",
+                  "if (pm.response.code === 200 || pm.response.code === 201) { pm.collectionVariables.set('current_location_distance', json.order_address.distance); pm.collectionVariables.set('current_location_address', json.order_address.address); pm.collectionVariables.set('current_location_fee', json.delivery_charge); }"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Current location outside the store zone -> 422",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "X-localization",
+                "value": "{{lang}}",
+                "type": "text"
+              },
+              {
+                "key": "zoneId",
+                "value": "[{{zone_id}}]",
+                "type": "text"
+              },
+              {
+                "key": "moduleId",
+                "value": "{{module_id}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customer_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/customer/checkout/current-location",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "customer",
+                "checkout",
+                "current-location"
+              ],
+              "query": []
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"store_id\": \"{{store_id}}\",\n  \"latitude\": 51.5,\n  \"longitude\": -0.12\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const EXPECTED = [422];",
+                  "let json = null; try { json = pm.response.json(); } catch (e) { json = null; }",
+                  "pm.test('No server error (< 500)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+                  "pm.test('Status is ' + EXPECTED.join(' or '), function () { pm.expect(EXPECTED).to.include(pm.response.code); });",
+                  "pm.test('coordinates + deliverable false', function () { pm.expect(json.errors[0].code).to.eql('coordinates'); pm.expect(json.deliverable).to.eql(false); });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Unknown store -> 404",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "X-localization",
+                "value": "{{lang}}",
+                "type": "text"
+              },
+              {
+                "key": "zoneId",
+                "value": "[{{zone_id}}]",
+                "type": "text"
+              },
+              {
+                "key": "moduleId",
+                "value": "{{module_id}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customer_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/customer/checkout/current-location",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "customer",
+                "checkout",
+                "current-location"
+              ],
+              "query": []
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"store_id\": 999999,\n  \"latitude\": \"{{customer_lat}}\",\n  \"longitude\": \"{{customer_lng}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const EXPECTED = [404];",
+                  "let json = null; try { json = pm.response.json(); } catch (e) { json = null; }",
+                  "pm.test('No server error (< 500)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+                  "pm.test('Status is ' + EXPECTED.join(' or '), function () { pm.expect(EXPECTED).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Quote with the current-location distance",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "X-localization",
+                "value": "{{lang}}",
+                "type": "text"
+              },
+              {
+                "key": "zoneId",
+                "value": "[{{zone_id}}]",
+                "type": "text"
+              },
+              {
+                "key": "moduleId",
+                "value": "{{module_id}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customer_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/customer/order/quote",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "customer",
+                "order",
+                "quote"
+              ],
+              "query": []
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"store_id\": \"{{store_id}}\",\n  \"order_type\": \"delivery\",\n  \"distance\": \"{{current_location_distance}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const EXPECTED = [200];",
+                  "let json = null; try { json = pm.response.json(); } catch (e) { json = null; }",
+                  "pm.test('No server error (< 500)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+                  "pm.test('Status is ' + EXPECTED.join(' or '), function () { pm.expect(EXPECTED).to.include(pm.response.code); });",
+                  "pm.test('Old keys kept + new keys present', function () { ['subtotal','tax','discounts','original_delivery_charge','delivery_charge','free_delivery_applied','delivery_pricing','total','cart_lines','additional_charge','dm_tips','extra_packaging_amount','minimum_order','below_minimum_order','unavailable_cart_ids'].forEach(k => pm.expect(json).to.have.property(k)); pm.expect(json.discounts).to.have.property('product'); pm.expect(json.discounts).to.have.property('first_order'); });",
+                  "pm.test('Delivery fee equals current-location fee', function () { pm.expect(json.original_delivery_charge).to.eql(Number(pm.collectionVariables.get('current_location_fee'))); });",
+                  "if (pm.response.code === 200 || pm.response.code === 201) { pm.collectionVariables.set('quote_total', json.total); }"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Place order with the current location (not the saved address)",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "X-localization",
+                "value": "{{lang}}",
+                "type": "text"
+              },
+              {
+                "key": "zoneId",
+                "value": "[{{zone_id}}]",
+                "type": "text"
+              },
+              {
+                "key": "moduleId",
+                "value": "{{module_id}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customer_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/customer/order/place",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "customer",
+                "order",
+                "place"
+              ],
+              "query": []
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"order_type\": \"delivery\",\n  \"payment_method\": \"cash_on_delivery\",\n  \"store_id\": \"{{store_id}}\",\n  \"order_amount\": \"{{quote_total}}\",\n  \"distance\": \"{{current_location_distance}}\",\n  \"address\": \"{{current_location_address}}\",\n  \"latitude\": \"{{customer_lat}}\",\n  \"longitude\": \"{{customer_lng}}\",\n  \"address_type\": \"current_location\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const EXPECTED = [200];",
+                  "let json = null; try { json = pm.response.json(); } catch (e) { json = null; }",
+                  "pm.test('No server error (< 500)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+                  "pm.test('Status is ' + EXPECTED.join(' or '), function () { pm.expect(EXPECTED).to.include(pm.response.code); });",
+                  "pm.test('Saved total equals quote total', function () { pm.expect(Number(json.total_ammount)).to.eql(Number(pm.collectionVariables.get('quote_total'))); });",
+                  "if (pm.response.code === 200 || pm.response.code === 201) { pm.collectionVariables.set('order_id', json.order_id); }"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Cart is empty after the order",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "X-localization",
+                "value": "{{lang}}",
+                "type": "text"
+              },
+              {
+                "key": "zoneId",
+                "value": "[{{zone_id}}]",
+                "type": "text"
+              },
+              {
+                "key": "moduleId",
+                "value": "{{module_id}}",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customer_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/customer/cart/list",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "customer",
+                "cart",
+                "list"
+              ],
+              "query": []
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const EXPECTED = [200];",
+                  "let json = null; try { json = pm.response.json(); } catch (e) { json = null; }",
+                  "pm.test('No server error (< 500)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+                  "pm.test('Status is ' + EXPECTED.join(' or '), function () { pm.expect(EXPECTED).to.include(pm.response.code); });",
+                  "if (pm.response.code === 200 || pm.response.code === 201) { pm.test('Cart cleared only after a successful order', function () { pm.expect(json.length).to.eql(0); }); }"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Cleanup: cancel the test order",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "X-localization",
+                "value": "{{lang}}",
+                "type": "text"
+              },
+              {
+                "key": "zoneId",
+                "value": "[{{zone_id}}]",
+                "type": "text"
+              },
+              {
+                "key": "moduleId",
+                "value": "{{module_id}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customer_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/customer/order/cancel",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "customer",
+                "order",
+                "cancel"
+              ],
+              "query": []
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"order_id\": \"{{order_id}}\",\n  \"reason\": \"postman test\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const EXPECTED = [200];",
+                  "let json = null; try { json = pm.response.json(); } catch (e) { json = null; }",
+                  "pm.test('No server error (< 500)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+                  "pm.test('Status is ' + EXPECTED.join(' or '), function () { pm.expect(EXPECTED).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "4. CHANGED - Customer-to-customer parcels (shorter send screen + type names)",
+      "description": "The parcel is created with only the two pins, recipient name/phone, type, weight, the prohibited-items checkbox and one photo, then cancelled.",
+      "item": [
+        {
+          "name": "Parcel types (public)",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "X-localization",
+                "value": "{{lang}}",
+                "type": "text"
+              },
+              {
+                "key": "zoneId",
+                "value": "[{{zone_id}}]",
+                "type": "text"
+              },
+              {
+                "key": "moduleId",
+                "value": "{{module_id}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/customer/c2c-parcels/categories",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "customer",
+                "c2c-parcels",
+                "categories"
+              ],
+              "query": []
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const EXPECTED = [200];",
+                  "let json = null; try { json = pm.response.json(); } catch (e) { json = null; }",
+                  "pm.test('No server error (< 500)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+                  "pm.test('Status is ' + EXPECTED.join(' or '), function () { pm.expect(EXPECTED).to.include(pm.response.code); });",
+                  "pm.test('Names and fees', function () { const f = json.data.find(c => c.key === 'fragile'); pm.expect(f).to.be.an('object'); pm.expect(f.name_en).to.eql('Glass / Fragile'); pm.expect(f.extra_fee).to.be.a('number'); });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Quote",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "X-localization",
+                "value": "{{lang}}",
+                "type": "text"
+              },
+              {
+                "key": "zoneId",
+                "value": "[{{zone_id}}]",
+                "type": "text"
+              },
+              {
+                "key": "moduleId",
+                "value": "{{module_id}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customer_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/customer/c2c-parcels/quote",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "customer",
+                "c2c-parcels",
+                "quote"
+              ],
+              "query": []
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sender_latitude\": \"{{customer_lat}}\",\n  \"sender_longitude\": \"{{customer_lng}}\",\n  \"recipient_latitude\": \"{{recipient_lat}}\",\n  \"recipient_longitude\": \"{{recipient_lng}}\",\n  \"category\": \"fragile\",\n  \"weight_kg\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const EXPECTED = [200];",
+                  "let json = null; try { json = pm.response.json(); } catch (e) { json = null; }",
+                  "pm.test('No server error (< 500)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+                  "pm.test('Status is ' + EXPECTED.join(' or '), function () { pm.expect(EXPECTED).to.include(pm.response.code); });",
+                  "if (pm.response.code === 200 || pm.response.code === 201) { pm.collectionVariables.set('parcel_quote_token', json.data.quote_token); pm.test('Total fee >= minimum', function () { pm.expect(json.data.total_fee).to.be.at.least(json.data.minimum_fee); }); }"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Create with the short form",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "X-localization",
+                "value": "{{lang}}",
+                "type": "text"
+              },
+              {
+                "key": "zoneId",
+                "value": "[{{zone_id}}]",
+                "type": "text"
+              },
+              {
+                "key": "moduleId",
+                "value": "{{module_id}}",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customer_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/customer/c2c-parcels",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "customer",
+                "c2c-parcels"
+              ],
+              "query": []
+            },
+            "description": "",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "sender_latitude",
+                  "value": "{{customer_lat}}",
+                  "type": "text"
+                },
+                {
+                  "key": "sender_longitude",
+                  "value": "{{customer_lng}}",
+                  "type": "text"
+                },
+                {
+                  "key": "recipient_latitude",
+                  "value": "{{recipient_lat}}",
+                  "type": "text"
+                },
+                {
+                  "key": "recipient_longitude",
+                  "value": "{{recipient_lng}}",
+                  "type": "text"
+                },
+                {
+                  "key": "recipient_name",
+                  "value": "Postman Recipient",
+                  "type": "text"
+                },
+                {
+                  "key": "recipient_phone",
+                  "value": "0509000001",
+                  "type": "text"
+                },
+                {
+                  "key": "category",
+                  "value": "fragile",
+                  "type": "text"
+                },
+                {
+                  "key": "weight_kg",
+                  "value": "2",
+                  "type": "text"
+                },
+                {
+                  "key": "payment_method",
+                  "value": "cash_by_sender",
+                  "type": "text"
+                },
+                {
+                  "key": "prohibited_items_acknowledged",
+                  "value": "1",
+                  "type": "text"
+                },
+                {
+                  "key": "quote_token",
+                  "value": "{{parcel_quote_token}}",
+                  "type": "text"
+                },
+                {
+                  "key": "images[]",
+                  "type": "file",
+                  "src": "fixtures/sample-image.png"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const EXPECTED = [201];",
+                  "let json = null; try { json = pm.response.json(); } catch (e) { json = null; }",
+                  "pm.test('No server error (< 500)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+                  "pm.test('Status is ' + EXPECTED.join(' or '), function () { pm.expect(EXPECTED).to.include(pm.response.code); });",
+                  "if (pm.response.code === 200 || pm.response.code === 201) { const p = json.data || json; pm.collectionVariables.set('parcel_id', p.id); pm.test('Server filled title, addresses and label', function () { pm.expect(p.parcel.title).to.be.a('string').and.not.empty; pm.expect(p.parcel.category_label).to.be.a('string').and.not.empty; pm.expect(p.sender.address).to.be.a('string').and.not.empty; pm.expect(p.recipient.address).to.be.a('string').and.not.empty; }); }"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Cleanup: cancel the test parcel",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "X-localization",
+                "value": "{{lang}}",
+                "type": "text"
+              },
+              {
+                "key": "zoneId",
+                "value": "[{{zone_id}}]",
+                "type": "text"
+              },
+              {
+                "key": "moduleId",
+                "value": "{{module_id}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customer_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/customer/c2c-parcels/{{parcel_id}}/cancel",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "customer",
+                "c2c-parcels",
+                "{{parcel_id}}",
+                "cancel"
+              ],
+              "query": []
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"postman test\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const EXPECTED = [200];",
+                  "let json = null; try { json = pm.response.json(); } catch (e) { json = null; }",
+                  "pm.test('No server error (< 500)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+                  "pm.test('Status is ' + EXPECTED.join(' or '), function () { pm.expect(EXPECTED).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "5. Map search (free, for every location picker)",
+      "item": [
+        {
+          "name": "Search a place",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "X-localization",
+                "value": "{{lang}}",
+                "type": "text"
+              },
+              {
+                "key": "zoneId",
+                "value": "[{{zone_id}}]",
+                "type": "text"
+              },
+              {
+                "key": "moduleId",
+                "value": "{{module_id}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/config/map-search?search_text=%D8%A7%D9%84%D9%85%D9%86%D8%B5%D9%88%D8%B1%D8%A9&language=ar",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "config",
+                "map-search"
+              ],
+              "query": [
+                {
+                  "key": "search_text",
+                  "value": "%D8%A7%D9%84%D9%85%D9%86%D8%B5%D9%88%D8%B1%D8%A9"
+                },
+                {
+                  "key": "language",
+                  "value": "ar"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const EXPECTED = [200];",
+                  "let json = null; try { json = pm.response.json(); } catch (e) { json = null; }",
+                  "pm.test('No server error (< 500)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+                  "pm.test('Status is ' + EXPECTED.join(' or '), function () { pm.expect(EXPECTED).to.include(pm.response.code); });",
+                  "if (pm.response.code === 200 || pm.response.code === 201) { pm.test('Results with coordinates', function () { pm.expect(json.data.length).to.be.above(0); pm.expect(json.data[0]).to.have.property('latitude'); }); }"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "6. Pharmacy prescriptions (no catalogue ? manual flow)",
+      "description": "A pharmacy catalogue is NOT involved. Set pharmacy_store_id, pharmacy_merchant_token and (optionally) driver_token before running. Run in order: create ? pharmacy quote ? customer accept ? merchant start preparing ? merchant ready. The final ready call releases the order to normal nearest-driver dispatch; it does not force assignment to the pharmacy owner.",
+      "item": [
+        {
+          "name": "Customer ? submit prescription without products",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customer_token}}",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "pharmacy_store_id",
+                  "value": "{{pharmacy_store_id}}",
+                  "type": "text"
+                },
+                {
+                  "key": "delivery_address",
+                  "value": "{{current_location_address}}",
+                  "type": "text"
+                },
+                {
+                  "key": "latitude",
+                  "value": "{{customer_lat}}",
+                  "type": "text"
+                },
+                {
+                  "key": "longitude",
+                  "value": "{{customer_lng}}",
+                  "type": "text"
+                },
+                {
+                  "key": "request_text",
+                  "value": "Manual test prescription ? no catalogue products",
+                  "type": "text"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/customer/pharmacy-requests",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "customer",
+                "pharmacy-requests"
+              ]
+            },
+            "description": "Optional image field: add `prescription` as a jpg/png/webp file. No product, cart item, or customer_address_id is sent."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('No server error (< 500)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+                  "if (pm.response.code === 201) { pm.collectionVariables.set('pharmacy_request_id', pm.response.json().pharmacy_request.id); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Pharmacy ? list prescription requests",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{pharmacy_merchant_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/vendor/pharmacy-requests",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "vendor",
+                "pharmacy-requests"
+              ]
+            },
+            "description": "Merchant/pharmacy token. Confirms the request is visible even when the pharmacy has zero products."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('No server error (< 500)', function () { pm.expect(pm.response.code).to.be.below(500); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Pharmacy ? quote prescription (no catalogue)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{pharmacy_merchant_token}}",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"medicine_amount\": 75.5,\n  \"medicine_summary\": \"Medicine name and quantity agreed after reviewing prescription\",\n  \"pharmacy_note\": \"Optional pharmacy note\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/vendor/pharmacy-requests/{{pharmacy_request_id}}/price",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "vendor",
+                "pharmacy-requests",
+                "{{pharmacy_request_id}}",
+                "price"
+              ]
+            },
+            "description": "This changes request status to quoted. It creates NO order yet."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('No server error (< 500)', function () { pm.expect(pm.response.code).to.be.below(500); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Customer ? accept pharmacy quote and create delivery order",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customer_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/customer/pharmacy-requests/{{pharmacy_request_id}}/accept-quote",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "customer",
+                "pharmacy-requests",
+                "{{pharmacy_request_id}}",
+                "accept-quote"
+              ]
+            },
+            "description": "Creates the normal COD delivery order only after customer approval."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('No server error (< 500)', function () { pm.expect(pm.response.code).to.be.below(500); });",
+                  "if (pm.response.code === 200) { pm.collectionVariables.set('pharmacy_order_id', pm.response.json().order_id); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Pharmacy ? start preparing accepted prescription order",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{pharmacy_merchant_token}}",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/vendor/orders/{{pharmacy_order_id}}/start-preparing",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "vendor",
+                "orders",
+                "{{pharmacy_order_id}}",
+                "start-preparing"
+              ]
+            },
+            "description": "Call after the customer accepts and while the medicine is being purchased/prepared."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('No server error (< 500)', function () { pm.expect(pm.response.code).to.be.below(500); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Pharmacy ? ready for pickup (starts normal driver dispatch)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{pharmacy_merchant_token}}",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/vendor/orders/{{pharmacy_order_id}}/ready-for-pickup",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "vendor",
+                "orders",
+                "{{pharmacy_order_id}}",
+                "ready-for-pickup"
+              ]
+            },
+            "description": "Only call after the medicine is ready. This triggers nearest eligible online driver dispatch."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('No server error (< 500)', function () { pm.expect(pm.response.code).to.be.below(500); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Driver ? check active offer",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{driver_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/delivery-man/active-offer",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "delivery-man",
+                "active-offer"
+              ]
+            },
+            "description": "The driver must be approved, online and eligible. A pharmacy merchant is not auto-linked to a driver account."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('No server error (< 500)', function () { pm.expect(pm.response.code).to.be.below(500); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "https://api.ssm-sa.com/api/v1"
+    },
+    {
+      "key": "lang",
+      "value": "ar"
+    },
+    {
+      "key": "zone_id",
+      "value": "2"
+    },
+    {
+      "key": "module_id",
+      "value": "1"
+    },
+    {
+      "key": "store_id",
+      "value": "26"
+    },
+    {
+      "key": "item_id",
+      "value": "206"
+    },
+    {
+      "key": "customer_lat",
+      "value": "21.221571"
+    },
+    {
+      "key": "customer_lng",
+      "value": "41.627950"
+    },
+    {
+      "key": "recipient_lat",
+      "value": "21.227571"
+    },
+    {
+      "key": "recipient_lng",
+      "value": "41.618950"
+    },
+    {
+      "key": "customer_token",
+      "value": ""
+    },
+    {
+      "key": "new_customer_token",
+      "value": ""
+    },
+    {
+      "key": "new_customer_phone",
+      "value": ""
+    },
+    {
+      "key": "guest_id",
+      "value": ""
+    },
+    {
+      "key": "guest_token",
+      "value": ""
+    },
+    {
+      "key": "current_location_distance",
+      "value": ""
+    },
+    {
+      "key": "current_location_address",
+      "value": ""
+    },
+    {
+      "key": "current_location_fee",
+      "value": ""
+    },
+    {
+      "key": "quote_total",
+      "value": ""
+    },
+    {
+      "key": "order_id",
+      "value": ""
+    },
+    {
+      "key": "parcel_quote_token",
+      "value": ""
+    },
+    {
+      "key": "parcel_id",
+      "value": ""
+    },
+    {
+      "key": "pharmacy_store_id",
+      "value": ""
+    },
+    {
+      "key": "pharmacy_merchant_token",
+      "value": ""
+    },
+    {
+      "key": "driver_token",
+      "value": ""
+    },
+    {
+      "key": "pharmacy_request_id",
+      "value": ""
+    },
+    {
+      "key": "pharmacy_order_id",
+      "value": ""
+    }
+  ]
+}

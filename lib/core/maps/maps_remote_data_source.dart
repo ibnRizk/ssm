@@ -10,6 +10,10 @@ import 'polyline_codec.dart';
 /// body holds nothing usable — Google refusing (no server key yet) arrives
 /// as an `error` / `status` body with HTTP 200, so it lands here too.
 abstract class MapsRemoteDataSource {
+  /// The server's own search; every result carries its point. Empty when
+  /// nothing matches — not an error.
+  Future<List<PlaceSuggestion>> mapSearch(String query, {String? language});
+
   /// Empty when nothing matches — not an error.
   Future<List<PlaceSuggestion>> autocomplete(String query);
 
@@ -26,6 +30,20 @@ class MapsRemoteDataSourceImpl implements MapsRemoteDataSource {
   final DioConsumer consumer;
 
   const MapsRemoteDataSourceImpl({required this.consumer});
+
+  @override
+  Future<List<PlaceSuggestion>> mapSearch(
+    String query, {
+    String? language,
+  }) async => MapsModels.mapSearchFromJson(
+    await consumer.get(
+      ApiEndpoints.mapSearch,
+      queryParameters: <String, dynamic>{
+        'search_text': query,
+        if (language != null) 'language': language,
+      },
+    ),
+  );
 
   @override
   Future<List<PlaceSuggestion>> autocomplete(String query) async =>
@@ -75,6 +93,30 @@ class MapsRemoteDataSourceImpl implements MapsRemoteDataSource {
 /// generations are read — Places (New) / Routes and the legacy Places /
 /// Directions — since which one the server calls is its choice.
 abstract final class MapsModels {
+  /// `/config/map-search`: `{ data: [ { place_id, title, address,
+  /// full_text, latitude, longitude } ] }`. Rows without an id, a name or
+  /// a point are skipped. Throws when there's no `data` list.
+  static List<PlaceSuggestion> mapSearchFromJson(dynamic json) {
+    final dynamic data = json is Map ? json['data'] : null;
+    if (data is! List) throw const ServerException();
+    return <PlaceSuggestion>[
+      for (final dynamic row in data)
+        if (row is Map)
+          if ((
+                jsonString(row['place_id']),
+                jsonString(row['title']) ?? jsonString(row['full_text']),
+                jsonLatLng(row['latitude'], row['longitude']),
+              )
+              case (final String id, final String title, final GeoPoint point))
+            PlaceSuggestion(
+              placeId: id,
+              title: title,
+              subtitle: jsonString(row['address']),
+              point: point,
+            ),
+    ];
+  }
+
   /// `{ suggestions: [ { placePrediction: { placeId, text: { text },
   /// structuredFormat: { mainText: { text }, secondaryText: { text } } } } ] }`
   /// or legacy `{ predictions: [ { place_id, description,

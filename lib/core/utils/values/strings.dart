@@ -1245,11 +1245,6 @@ abstract class Strings {
   static String get orderConfirmationAddressSectionTitle =>
       _orderConfirmationAddressSectionTitle.tr;
 
-  static const String _orderConfirmationChangeButton =
-      'order_confirmation_change_button';
-  static String get orderConfirmationChangeButton =>
-      _orderConfirmationChangeButton.tr;
-
   static const String _orderConfirmationPaymentSectionTitle =
       'order_confirmation_payment_section_title';
   static String get orderConfirmationPaymentSectionTitle =>
@@ -1354,37 +1349,17 @@ abstract class Strings {
   static String get orderTrackingStepDeliveredSubtitle =>
       _orderTrackingStepDeliveredSubtitle.tr;
 
-  static const String _checkoutAddAddress = 'checkout_add_address';
-  static String get checkoutAddAddress => _checkoutAddAddress.tr;
-
-  static const String _checkoutNoAddresses = 'checkout_no_addresses';
-  static String get checkoutNoAddresses => _checkoutNoAddresses.tr;
-
   static const String _checkoutEmptyCart = 'checkout_empty_cart';
   static String get checkoutEmptyCart => _checkoutEmptyCart.tr;
 
   static const String _checkoutUnknownStore = 'checkout_unknown_store';
   static String get checkoutUnknownStore => _checkoutUnknownStore.tr;
 
-  static const String _checkoutNoAddress = 'checkout_no_address';
-  static String get checkoutNoAddress => _checkoutNoAddress.tr;
-
-  static const String _checkoutAddressWithoutLocation =
-      'checkout_address_without_location';
-  static String get checkoutAddressWithoutLocation =>
-      _checkoutAddressWithoutLocation.tr;
-
   static const String _checkoutOutOfCoverage = 'checkout_out_of_coverage';
   static String get checkoutOutOfCoverage => _checkoutOutOfCoverage.tr;
 
   static const String _checkoutCodLimit = 'checkout_cod_limit';
   static String get checkoutCodLimit => _checkoutCodLimit.tr;
-
-  /// The store has no map pin, so delivery can't be quoted.
-  static const String _checkoutStoreWithoutLocation =
-      'checkout_store_without_location';
-  static String get checkoutStoreWithoutLocation =>
-      _checkoutStoreWithoutLocation.tr;
 
   static const String _checkoutQuoteLoading = 'checkout_quote_loading';
   static String get checkoutQuoteLoading => _checkoutQuoteLoading.tr;
@@ -1871,22 +1846,11 @@ abstract class Strings {
   static const String _pharmacyAddressLabel = 'pharmacy_address_label';
   static String get pharmacyAddressLabel => _pharmacyAddressLabel.tr;
 
-  static const String _pharmacyAddressPlaceholder =
-      'pharmacy_address_placeholder';
-  static String get pharmacyAddressPlaceholder =>
-      _pharmacyAddressPlaceholder.tr;
-
-  static const String _pharmacyAddAddress = 'pharmacy_add_address';
-  static String get pharmacyAddAddress => _pharmacyAddAddress.tr;
-
   static const String _pharmacyNoPharmacies = 'pharmacy_no_pharmacies';
   static String get pharmacyNoPharmacies => _pharmacyNoPharmacies.tr;
 
   static const String _pharmacyIssueNoPharmacy = 'pharmacy_issue_no_pharmacy';
   static String get pharmacyIssueNoPharmacy => _pharmacyIssueNoPharmacy.tr;
-
-  static const String _pharmacyIssueNoAddress = 'pharmacy_issue_no_address';
-  static String get pharmacyIssueNoAddress => _pharmacyIssueNoAddress.tr;
 
   static const String _pharmacyIssueNoContent = 'pharmacy_issue_no_content';
   static String get pharmacyIssueNoContent => _pharmacyIssueNoContent.tr;
@@ -1936,12 +1900,6 @@ abstract class Strings {
   static const String _accountMyInfoSubtitle = 'account_my_info_subtitle';
   static String get accountMyInfoSubtitle => _accountMyInfoSubtitle.tr;
 
-  static const String _accountAddressesTitle = 'account_addresses_title';
-  static String get accountAddressesTitle => _accountAddressesTitle.tr;
-
-  static const String _accountAddressesSubtitle = 'account_addresses_subtitle';
-  static String get accountAddressesSubtitle => _accountAddressesSubtitle.tr;
-
   static const String _accountSubscriptionsTitle =
       'account_subscriptions_title';
   static String get accountSubscriptionsTitle => _accountSubscriptionsTitle.tr;
@@ -1978,72 +1936,12 @@ abstract class Strings {
   static String get editProfileSuccess => _editProfileSuccess.tr;
 
   // --- Addresses ---
-  static const String _addressesEmpty = 'addresses_empty';
-  static String get addressesEmpty => _addressesEmpty.tr;
-
-  static const String _addressesAddButton = 'addresses_add_button';
-  static String get addressesAddButton => _addressesAddButton.tr;
-
-  static const String _addressDeleteConfirmTitle =
-      'address_delete_confirm_title';
-  static String get addressDeleteConfirmTitle => _addressDeleteConfirmTitle.tr;
-
-  static const String _addressDeleteConfirmMessage =
-      'address_delete_confirm_message';
-  static String get addressDeleteConfirmMessage =>
-      _addressDeleteConfirmMessage.tr;
-
-  static const String _addressTypeHome = 'address_type_home';
-  static String get addressTypeHome => _addressTypeHome.tr;
-
-  static const String _addressTypeOffice = 'address_type_office';
-  static String get addressTypeOffice => _addressTypeOffice.tr;
-
-  static const String _addressTypeOther = 'address_type_other';
-  static String get addressTypeOther => _addressTypeOther.tr;
-
-  static const String _addAddressTitle = 'add_address_title';
-  static String get addAddressTitle => _addAddressTitle.tr;
-
-  static const String _addressTypeLabel = 'address_type_label';
-  static String get addressTypeLabel => _addressTypeLabel.tr;
-
-  static const String _addressLocationLabel = 'address_location_label';
-  static String get addressLocationLabel => _addressLocationLabel.tr;
-
-  static const String _addressMapHint = 'address_map_hint';
-  static String get addressMapHint => _addressMapHint.tr;
-
-  static const String _addressLocateButton = 'address_locate_button';
-  static String get addressLocateButton => _addressLocateButton.tr;
-
-  static const String _addressLocationPicked = 'address_location_picked';
-  static String get addressLocationPicked => _addressLocationPicked.tr;
-
-  static const String _addressLocationRequired = 'address_location_required';
-  static String get addressLocationRequired => _addressLocationRequired.tr;
 
   static const String _addressDetailsLabel = 'address_details_label';
   static String get addressDetailsLabel => _addressDetailsLabel.tr;
 
   static const String _addressDetailsHint = 'address_details_hint';
   static String get addressDetailsHint => _addressDetailsHint.tr;
-
-  static const String _addressContactNameLabel = 'address_contact_name_label';
-  static String get addressContactNameLabel => _addressContactNameLabel.tr;
-
-  static const String _addressContactNameHint = 'address_contact_name_hint';
-  static String get addressContactNameHint => _addressContactNameHint.tr;
-
-  static const String _addressContactPhoneLabel = 'address_contact_phone_label';
-  static String get addressContactPhoneLabel => _addressContactPhoneLabel.tr;
-
-  static const String _addressAdded = 'address_added';
-  static String get addressAdded => _addressAdded.tr;
-
-  /// 403 `coordinates` — the point is outside every delivery zone.
-  static const String _addressOutOfCoverage = 'address_out_of_coverage';
-  static String get addressOutOfCoverage => _addressOutOfCoverage.tr;
 
   // --- Device location ---
   static const String _locationServiceDisabled = 'location_service_disabled';
@@ -2399,26 +2297,78 @@ abstract class Strings {
   static String get deliveryLocationUseCurrent =>
       _deliveryLocationUseCurrent.tr;
 
-  static const String _deliveryLocationAddAddress =
-      'delivery_location_add_address';
-  static String get deliveryLocationAddAddress =>
-      _deliveryLocationAddAddress.tr;
-
-  /// The live location couldn't be read, so a saved address stands in.
-  static const String _deliveryLocationFallback = 'delivery_location_fallback';
-  static String get deliveryLocationFallback => _deliveryLocationFallback.tr;
-
-  /// Location services are off, so a saved address stands in.
-  static const String _deliveryLocationFallbackServiceOff =
-      'delivery_location_fallback_service_off';
-  static String get deliveryLocationFallbackServiceOff =>
-      _deliveryLocationFallbackServiceOff.tr;
-
   static const String _deliveryLocationTurnOn = 'delivery_location_turn_on';
   static String get deliveryLocationTurnOn => _deliveryLocationTurnOn.tr;
 
-  static const String _deliveryLocationChooseAddress =
-      'delivery_location_choose_address';
-  static String get deliveryLocationChooseAddress =>
-      _deliveryLocationChooseAddress.tr;
+  // --- One-time delivery location (checkout, pharmacy) ---
+  static const String _deliveryLocating = 'delivery_locating';
+  static String get deliveryLocating => _deliveryLocating.tr;
+
+  static const String _deliveryCurrentLocation = 'delivery_current_location';
+  static String get deliveryCurrentLocation => _deliveryCurrentLocation.tr;
+
+  static const String _deliveryMapPin = 'delivery_map_pin';
+  static String get deliveryMapPin => _deliveryMapPin.tr;
+
+  static const String _deliveryUseCurrentLocation =
+      'delivery_use_current_location';
+  static String get deliveryUseCurrentLocation =>
+      _deliveryUseCurrentLocation.tr;
+
+  static const String _deliveryPickOnMap = 'delivery_pick_on_map';
+  static String get deliveryPickOnMap => _deliveryPickOnMap.tr;
+
+  static const String _deliveryOutOfZone = 'delivery_out_of_zone';
+  static String get deliveryOutOfZone => _deliveryOutOfZone.tr;
+
+  static const String _deliveryReceiverLabel = 'delivery_receiver_label';
+  static String get deliveryReceiverLabel => _deliveryReceiverLabel.tr;
+
+  static const String _deliveryReceiverYou = 'delivery_receiver_you';
+  static String get deliveryReceiverYou => _deliveryReceiverYou.tr;
+
+  static const String _deliveryChange = 'delivery_change';
+  static String get deliveryChange => _deliveryChange.tr;
+
+  static const String _deliveryRecipientTitle = 'delivery_recipient_title';
+  static String get deliveryRecipientTitle => _deliveryRecipientTitle.tr;
+
+  static const String _deliveryRecipientMe = 'delivery_recipient_me';
+  static String get deliveryRecipientMe => _deliveryRecipientMe.tr;
+
+  static const String _deliveryRecipientSomeoneElse =
+      'delivery_recipient_someone_else';
+  static String get deliveryRecipientSomeoneElse =>
+      _deliveryRecipientSomeoneElse.tr;
+
+  static const String _checkoutNoDeliveryLocation =
+      'checkout_no_delivery_location';
+  static String get checkoutNoDeliveryLocation =>
+      _checkoutNoDeliveryLocation.tr;
+
+  static const String _checkoutBelowMinimum = 'checkout_below_minimum';
+  static String checkoutBelowMinimum(String amount) =>
+      _checkoutBelowMinimum.tr.replaceFirst('{amount}', amount);
+
+  static const String _checkoutUnavailableItems = 'checkout_unavailable_items';
+  static String get checkoutUnavailableItems => _checkoutUnavailableItems.tr;
+
+  static const String _checkoutProductDiscountLabel =
+      'checkout_product_discount_label';
+  static String get checkoutProductDiscountLabel =>
+      _checkoutProductDiscountLabel.tr;
+
+  static const String _checkoutFirstOrderDiscountLabel =
+      'checkout_first_order_discount_label';
+  static String get checkoutFirstOrderDiscountLabel =>
+      _checkoutFirstOrderDiscountLabel.tr;
+
+  static const String _checkoutBelowMinimumShort = 'checkout_below_minimum_short';
+  static String get checkoutBelowMinimumShort => _checkoutBelowMinimumShort.tr;
+
+  static const String _pharmacyIssueNoLocation = 'pharmacy_issue_no_location';
+  static String get pharmacyIssueNoLocation => _pharmacyIssueNoLocation.tr;
+
+  static const String _pharmacyChoosePharmacyFirst = 'pharmacy_choose_pharmacy_first';
+  static String get pharmacyChoosePharmacyFirst => _pharmacyChoosePharmacyFirst.tr;
 }

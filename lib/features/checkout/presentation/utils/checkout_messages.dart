@@ -9,10 +9,9 @@ extension CheckoutIssueMessage on CheckoutIssue {
   String get message => switch (this) {
     CheckoutIssue.emptyCart => Strings.checkoutEmptyCart,
     CheckoutIssue.unknownStore => Strings.checkoutUnknownStore,
-    CheckoutIssue.noAddress => Strings.checkoutNoAddress,
-    CheckoutIssue.addressWithoutLocation =>
-      Strings.checkoutAddressWithoutLocation,
-    CheckoutIssue.storeWithoutLocation => Strings.checkoutStoreWithoutLocation,
+    CheckoutIssue.noDeliveryLocation => Strings.checkoutNoDeliveryLocation,
+    CheckoutIssue.belowMinimumOrder => Strings.checkoutBelowMinimumShort,
+    CheckoutIssue.unavailableItems => Strings.checkoutUnavailableItems,
   };
 }
 

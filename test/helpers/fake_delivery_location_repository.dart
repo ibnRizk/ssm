@@ -3,9 +3,10 @@ import 'dart:async';
 import 'package:dartz/dartz.dart';
 import 'package:ssm/core/error/failures.dart';
 import 'package:ssm/core/location/delivery_location.dart';
+import 'package:ssm/core/location/geo_point.dart';
 import 'package:ssm/core/zone/delivery_location_repository.dart';
 
-/// Records every switch and refresh; [answer] is what each one returns.
+/// Records every switch and refresh; [answer] is what each call returns.
 class FakeDeliveryLocationRepository implements DeliveryLocationRepository {
   final StreamController<ActiveDeliveryLocation> _changes =
       StreamController<ActiveDeliveryLocation>.broadcast(sync: true);
@@ -16,8 +17,8 @@ class FakeDeliveryLocationRepository implements DeliveryLocationRepository {
   Either<Failure, ActiveDeliveryLocation> answer =
       const Right<Failure, ActiveDeliveryLocation>(LiveDeliveryLocation());
 
-  /// `null` for "use current location", else the address id.
-  final List<int?> switches = <int?>[];
+  /// null for "use current location", non-null for a pin point.
+  final List<GeoPoint?> switches = <GeoPoint?>[];
   int refreshCalls = 0;
 
   /// What [turnOnLocation] answers; null means "sent to the settings".
@@ -40,10 +41,11 @@ class FakeDeliveryLocationRepository implements DeliveryLocationRepository {
   }
 
   @override
-  Future<Either<Failure, ActiveDeliveryLocation>> useAddress(
-    int addressId,
-  ) async {
-    switches.add(addressId);
+  Future<Either<Failure, ActiveDeliveryLocation>> usePin(
+    GeoPoint point, {
+    String? label,
+  }) async {
+    switches.add(point);
     return answer;
   }
 

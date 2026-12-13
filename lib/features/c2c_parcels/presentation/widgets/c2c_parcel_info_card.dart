@@ -27,7 +27,8 @@ class C2cParcelInfoCard extends StatelessWidget {
     final double? weight = item.weightKg;
     final double? declaredValue = parcel.declaredValue;
     final List<String> chips = <String>[
-      if (item.category != null) item.category!.label,
+      if (item.categoryLabel ?? item.category?.label case final String type)
+        type,
       if (weight != null) Strings.c2cTrackingWeight(formatAmount(weight)),
       if (item.isFragile) Strings.sendParcelFragile,
       if (parcel.imageCount > 0)

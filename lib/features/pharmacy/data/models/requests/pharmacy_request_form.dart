@@ -17,13 +17,13 @@ class PharmacyRequestForm {
     return <String, String>{
       'pharmacy_store_id': '${draft.pharmacyStoreId}',
       if (text != null && text.isNotEmpty) 'request_text': text,
-      'recipient_name': draft.recipientName,
-      'recipient_phone': draft.recipientPhone,
+      if (draft.recipientName case final String name) 'recipient_name': name,
+      if (draft.recipientPhone case final String phone)
+        'recipient_phone': phone,
+      // One-time location: all three required, no customer_address_id.
       'delivery_address': draft.deliveryAddress,
-      if (draft.location case final location?) ...<String, String>{
-        'latitude': '${location.latitude}',
-        'longitude': '${location.longitude}',
-      },
+      'latitude': '${draft.location.latitude}',
+      'longitude': '${draft.location.longitude}',
     };
   }
 

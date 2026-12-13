@@ -4,9 +4,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import '../../../../core/error/failures.dart';
 import '../../../../core/theme/app_dimens.dart';
-import '../../../../core/utils/failure_message.dart';
-import '../../../../core/widgets/error_text.dart';
-import '../../../addresses/presentation/widgets/delivery_location_selector.dart';
+import '../../../../core/location/widgets/location_error_view.dart';
 import '../../../promotions/presentation/widgets/featured_slider_widget.dart';
 import '../cubit/home_cubit.dart';
 import '../cubit/home_state.dart';
@@ -72,13 +70,9 @@ class _HomeCatalogError extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fix = locationFixFor(failure);
-    return ErrorText(
-      message: failure.userMessage,
-      retryLabel: fix?.label,
-      onRetry: fix == null
-          ? () => context.read<HomeCubit>().load()
-          : () => fix.run(context),
+    return LocationErrorView(
+      failure: failure,
+      onRetry: () => context.read<HomeCubit>().load(),
     );
   }
 }

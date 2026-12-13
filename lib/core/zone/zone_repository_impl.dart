@@ -69,7 +69,7 @@ class ZoneRepositoryImpl implements ZoneRepository, DeliveryLocationRepository {
   Future<Either<Failure, List<int>>> ensureZoneIds() async {
     final List<int> saved = preferences.getZoneIds();
     if (_resolved && saved.isNotEmpty) return Right(saved);
-    if (_servesChosenAddress(saved)) return Right(saved);
+    if (_servesPin(saved)) return Right(saved);
     // The screen asking is waiting on this answer — announcing it too would
     // only reload what's about to load. Unless the saved zone was served
     // meanwhile (offline): what loaded with it may be another zone's.
@@ -101,15 +101,14 @@ class ZoneRepositoryImpl implements ZoneRepository, DeliveryLocationRepository {
     }, (_) => Right(preferences.getZoneIds()));
   }
 
-  /// An address the customer chose needs no GPS: its zone — saved when it
-  /// was chosen — is served at once, and checked against the address list
-  /// in the background; a deleted address or a moved zone then reloads
-  /// the screens through [zoneChanges].
-  bool _servesChosenAddress(List<int> saved) {
-    final int? chosenId = preferences.getDeliveryAddressId();
-    if (chosenId == null || saved.isEmpty || _picking != null) return false;
+  /// A pin the customer picked needs no GPS: its zone — saved when it was
+  /// picked — is served at once, and checked again in the background; a
+  /// moved zone then reloads the screens through [zoneChanges].
+  bool _servesPin(List<int> saved) {
+    final BrowsingPin? pin = preferences.getBrowsingPin();
+    if (pin == null || saved.isEmpty || _picking != null) return false;
     _resolved = true;
-    _setActive(ChosenAddressLocation(chosenId));
+    _setActive(PinnedDeliveryLocation(pin.point, label: pin.label));
     unawaited(
       refresh().then((Either<Failure, ActiveDeliveryLocation> result) {
         // Couldn't check (offline): check again on the next call.
@@ -124,8 +123,10 @@ class ZoneRepositoryImpl implements ZoneRepository, DeliveryLocationRepository {
       _switchTo(null);
 
   @override
-  Future<Either<Failure, ActiveDeliveryLocation>> useAddress(int addressId) =>
-      _switchTo(addressId);
+  Future<Either<Failure, ActiveDeliveryLocation>> usePin(
+    GeoPoint point, {
+    String? label,
+  }) => _switchTo((point: point, label: label));
 
   @override
   Future<Either<Failure, ActiveDeliveryLocation>?> turnOnLocation() async {
@@ -144,12 +145,12 @@ class ZoneRepositoryImpl implements ZoneRepository, DeliveryLocationRepository {
   /// Stores the choice and resolves it; a choice that can't be resolved is
   /// undone, so the selector and the catalog keep agreeing.
   Future<Either<Failure, ActiveDeliveryLocation>> _switchTo(
-    int? addressId,
+    BrowsingPin? pin,
   ) async {
     await _picking;
-    final int? before = preferences.getDeliveryAddressId();
+    final BrowsingPin? before = preferences.getBrowsingPin();
     try {
-      await _storeChoice(addressId);
+      await _storeChoice(pin);
     } catch (_) {
       return const Left(CacheFailure());
     }
@@ -158,7 +159,7 @@ class ZoneRepositoryImpl implements ZoneRepository, DeliveryLocationRepository {
     // The customer picked it: browsing from the live location may ask to
     // turn location on.
     final Either<Failure, ActiveDeliveryLocation> result = await _pickShared(
-      interactive: addressId == null,
+      interactive: pin == null,
       announce: true,
     );
     if (result.isLeft()) {
@@ -171,9 +172,9 @@ class ZoneRepositoryImpl implements ZoneRepository, DeliveryLocationRepository {
     return result;
   }
 
-  Future<void> _storeChoice(int? addressId) => addressId == null
-      ? preferences.removeDeliveryAddressId()
-      : preferences.saveDeliveryAddressId(addressId);
+  Future<void> _storeChoice(BrowsingPin? pin) => pin == null
+      ? preferences.removeBrowsingPin()
+      : preferences.saveBrowsingPin(pin);
 
   /// Concurrent callers share the running resolution, whatever it was
   /// asked to do.
@@ -184,10 +185,9 @@ class ZoneRepositoryImpl implements ZoneRepository, DeliveryLocationRepository {
     () => _pick(interactive: interactive, announce: announce),
   ).whenComplete(() => _picking = null);
 
-  /// The chosen address, else the live location, else — services off and
-  /// not turned on, or access denied — the most recent address. Throws
-  /// [LocationException] when there's neither a location nor an address,
-  /// [_NoZoneException] when outside every zone.
+  /// The picked pin, else the live location. Throws [LocationException]
+  /// when there's no pin and no fix, [_NoZoneException] when outside every
+  /// zone.
   ///
   /// [interactive] may prompt the customer (turn location on, allow
   /// access); [announce] reports a new zone through [zoneChanges].
@@ -195,65 +195,32 @@ class ZoneRepositoryImpl implements ZoneRepository, DeliveryLocationRepository {
     required bool interactive,
     required bool announce,
   }) async {
-    final int? chosenId = preferences.getDeliveryAddressId();
-    if (chosenId == null) {
-      // Both at once: the fix decides, the addresses only matter without
-      // one — no waiting on the network before the GPS, or the other way.
-      return _pickLive(
-        _addressZonesOrNone(),
-        interactive: interactive,
+    final BrowsingPin? pin = preferences.getBrowsingPin();
+    if (pin != null) {
+      // A pin never waits on the GPS.
+      return _use(
+        await _zonesAt(pin.point),
+        PinnedDeliveryLocation(pin.point, label: pin.label),
         announce: announce,
       );
     }
-
-    // A chosen address never waits on the GPS.
-    final List<AddressZone> addresses = await _addressZonesOrNone();
-    for (final AddressZone a in addresses) {
-      if (a.addressId == chosenId) {
-        return _use(
-          <int>[a.zoneId],
-          ChosenAddressLocation(chosenId),
-          announce: announce,
-        );
-      }
-    }
-    // Deleted since it was picked: back to the live location.
-    await preferences.removeDeliveryAddressId();
-    return _pickLive(
-      Future<List<AddressZone>>.value(addresses),
+    final (GeoPoint? point, LocationException? noFix) = await _fix(
       interactive: interactive,
+    );
+    if (point == null) throw noFix!;
+    return _use(
+      await _zonesAt(point),
+      const LiveDeliveryLocation(),
       announce: announce,
     );
   }
 
-  Future<ActiveDeliveryLocation> _pickLive(
-    Future<List<AddressZone>> addresses, {
-    required bool interactive,
-    required bool announce,
-  }) async {
-    // It may fail (offline) while the fix is read, before anything awaits
-    // it — that's not unhandled: it's awaited below when it matters.
-    addresses.ignore();
-    final (GeoPoint? point, LocationException? noFix) = await _fix(
-      interactive: interactive,
-    );
-    if (point == null) {
-      final AddressZone? recent = _mostRecent(await addresses);
-      if (recent == null) throw noFix!;
-      return _use(
-        <int>[recent.zoneId],
-        FallbackAddressLocation(recent.addressId, noFix!.reason),
-        announce: announce,
-      );
-    }
-    // With a fix the addresses aren't needed — nor their failure.
-    final List<int> zoneIds;
+  Future<List<int>> _zonesAt(GeoPoint point) async {
     try {
-      zoneIds = await remote.zoneIdsAt(point);
+      return await remote.zoneIdsAt(point);
     } on NotFoundException catch (e) {
       throw _NoZoneException(message: e.message);
     }
-    return _use(zoneIds, const LiveDeliveryLocation(), announce: announce);
   }
 
   /// A coarse fix — enough for a zone, and the fastest. Only [interactive]
@@ -273,15 +240,6 @@ class ZoneRepositoryImpl implements ZoneRepository, DeliveryLocationRepository {
       return (null, e);
     }
   }
-
-  /// Ids grow with each address saved, so the highest is the newest —
-  /// whatever order the backend lists them in.
-  static AddressZone? _mostRecent(List<AddressZone> addresses) =>
-      addresses.isEmpty
-      ? null
-      : addresses.reduce(
-          (AddressZone a, AddressZone b) => a.addressId >= b.addressId ? a : b,
-        );
 
   Future<ActiveDeliveryLocation> _use(
     List<int> zoneIds,
@@ -305,17 +263,6 @@ class ZoneRepositoryImpl implements ZoneRepository, DeliveryLocationRepository {
     if (active == _active) return;
     _active = active;
     _locationChanges.add(active);
-  }
-
-  /// Saved addresses need an account: a guest's 401 just means "no
-  /// addresses", so the zone comes from the location instead — the catalog
-  /// itself is public.
-  Future<List<AddressZone>> _addressZonesOrNone() async {
-    try {
-      return await remote.addressZones();
-    } on UnauthorizedException {
-      return const <AddressZone>[];
-    }
   }
 
   /// Stores [zoneIds]; when [announce], says so if it replaces a different

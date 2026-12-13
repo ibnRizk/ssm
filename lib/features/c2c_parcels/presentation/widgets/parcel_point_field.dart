@@ -10,7 +10,7 @@ import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/utils/values/strings.dart';
 import '../cubit/send_parcel_cubit.dart';
 import '../cubit/send_parcel_state.dart';
-import 'map_pin_picker_sheet.dart';
+import '../../../../core/maps/widgets/map_pin_picker_sheet.dart';
 
 /// One end of the trip: a status line plus "on the map" / "my location".
 /// Takes part in the enclosing [Form] — asking for a price without this

@@ -7,11 +7,9 @@ import '../../../../config/routes/app_routes.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_dimens.dart';
 import '../../../../core/theme/app_text_styles.dart';
-import '../../../../core/utils/failure_message.dart';
 import '../../../../core/utils/values/strings.dart';
-import '../../../../core/widgets/error_text.dart';
 import '../../../../core/widgets/load_more_footer.dart';
-import '../../../addresses/presentation/widgets/delivery_location_selector.dart';
+import '../../../../core/location/widgets/location_error_view.dart';
 import '../../../catalog/domain/entities/catalog_category.dart';
 import '../../../catalog/presentation/widgets/store_card.dart';
 import '../cubit/stores_cubit.dart';
@@ -157,16 +155,10 @@ class _StoresList extends StatelessWidget {
         ),
         StoresError(:final failure) => SliverToBoxAdapter(
           child: Builder(
-            builder: (BuildContext context) {
-              final fix = locationFixFor(failure);
-              return ErrorText(
-                message: failure.userMessage,
-                retryLabel: fix?.label,
-                onRetry: fix == null
-                    ? () => context.read<StoresCubit>().load()
-                    : () => fix.run(context),
-              );
-            },
+            builder: (BuildContext context) => LocationErrorView(
+              failure: failure,
+              onRetry: () => context.read<StoresCubit>().load(),
+            ),
           ),
         ),
         StoresInitial() || StoresLoading() => SliverToBoxAdapter(

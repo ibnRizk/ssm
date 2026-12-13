@@ -85,6 +85,20 @@ class PlaceSearchCubit extends Cubit<PlaceSearchState> {
   Future<void> select(PlaceSuggestion suggestion) async {
     clearSuggestions();
     final int generation = ++_pinGeneration;
+    // Already located by the search: no lookup to wait for.
+    if (suggestion.point case final GeoPoint point) {
+      final ResolvedPlace place = ResolvedPlace(
+        point: point,
+        address: suggestion.description,
+      );
+      emit(
+        state.copyWith(
+          address: () => place.address,
+          selection: PlaceSelection(place, ++_selections),
+        ),
+      );
+      return;
+    }
     final Either<Failure, ResolvedPlace> result = await repository.placeDetails(
       suggestion.placeId,
     );

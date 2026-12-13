@@ -2,11 +2,13 @@ import 'dart:async';
 
 import 'package:dartz/dartz.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ssm/core/delivery/delivery_point.dart';
+import 'package:ssm/core/delivery/delivery_point_repository.dart';
+import 'package:ssm/core/delivery/delivery_point_status.dart';
 import 'package:ssm/core/error/failures.dart';
-import 'package:ssm/features/addresses/domain/entities/address.dart';
-import 'package:ssm/features/addresses/domain/repos/address_repository.dart';
+import 'package:ssm/core/location/geo_point.dart';
+import 'package:ssm/core/location/location_repository.dart';
 import 'package:ssm/features/cart/domain/entities/cart.dart';
-import 'package:ssm/features/catalog/domain/entities/store.dart';
 import 'package:ssm/features/checkout/domain/entities/order_quote.dart';
 import 'package:ssm/features/checkout/domain/entities/order_request.dart';
 import 'package:ssm/features/checkout/domain/repos/checkout_repository.dart';
@@ -14,49 +16,52 @@ import 'package:ssm/features/checkout/presentation/cubit/checkout_cubit.dart';
 import 'package:ssm/features/checkout/presentation/cubit/checkout_state.dart';
 import 'package:ssm/features/checkout/presentation/utils/checkout_messages.dart';
 
-import '../../helpers/fake_catalog_repository.dart';
 import '../../helpers/test_strings.dart';
 
-class _FakeAddressRepository implements AddressRepository {
-  Either<Failure, List<Address>> answer = const Right<Failure, List<Address>>(
-    <Address>[_home, _office],
-  );
+// ---------------------------------------------------------------------------
+// Fakes
+// ---------------------------------------------------------------------------
 
-  @override
-  Future<Either<Failure, List<Address>>> getAddresses() async => answer;
-
-  @override
-  Future<Either<Failure, Unit>> addAddress(NewAddress address) =>
-      throw UnimplementedError();
-
-  @override
-  Future<Either<Failure, Unit>> deleteAddress(int id) =>
-      throw UnimplementedError();
-}
-
-/// Answers store details at once, and counts the calls.
-class _FakeStores extends FakeCatalogRepository {
-  Either<Failure, Store> answer = const Right<Failure, Store>(_store);
+class _FakeLocationRepository implements LocationRepository {
+  Either<Failure, GeoPoint> answer = const Right<Failure, GeoPoint>(_gpsPoint);
+  Completer<void>? gate;
   int calls = 0;
 
   @override
-  Future<Either<Failure, Store>> getStoreDetails(int storeId) async {
+  Future<Either<Failure, GeoPoint>> getCurrentLocation() async {
     calls++;
+    await gate?.future;
+    return answer;
+  }
+}
+
+class _FakeDeliveryPointRepository implements DeliveryPointRepository {
+  Either<Failure, DeliveryPoint> answer =
+      const Right<Failure, DeliveryPoint>(_dp);
+  Completer<void>? gate;
+  final List<({int storeId, GeoPoint point})> calls =
+      <({int storeId, GeoPoint point})>[];
+
+  @override
+  Future<Either<Failure, DeliveryPoint>> check({
+    required int storeId,
+    required GeoPoint point,
+  }) async {
+    calls.add((storeId: storeId, point: point));
+    await gate?.future;
     return answer;
   }
 }
 
 class _FakeCheckoutRepository implements CheckoutRepository {
   final List<QuoteRequest> quotes = <QuoteRequest>[];
-  Either<Failure, OrderQuote> quoteAnswer = const Right<Failure, OrderQuote>(
-    _quote,
-  );
-
-  /// When set, quotes wait on it — lets a test change inputs mid-quote.
+  Either<Failure, OrderQuote> quoteAnswer =
+      const Right<Failure, OrderQuote>(_quote);
   Completer<void>? quoteGate;
 
   final List<(OrderRequest, String)> placed = <(OrderRequest, String)>[];
-  Completer<Either<Failure, PlacedOrder>> answer = Completer();
+  Completer<Either<Failure, PlacedOrder>> placeAnswer =
+      Completer<Either<Failure, PlacedOrder>>();
 
   @override
   Future<Either<Failure, OrderQuote>> getQuote(QuoteRequest request) async {
@@ -71,49 +76,32 @@ class _FakeCheckoutRepository implements CheckoutRepository {
     required String idempotencyKey,
   }) {
     placed.add((request, idempotencyKey));
-    return answer.future;
+    return placeAnswer.future;
   }
 
-  /// Answers the pending placement and gets ready for the next one.
   void answerPlacement(Either<Failure, PlacedOrder> result) {
-    final Completer<Either<Failure, PlacedOrder>> pending = answer;
-    answer = Completer();
+    final Completer<Either<Failure, PlacedOrder>> pending = placeAnswer;
+    placeAnswer = Completer<Either<Failure, PlacedOrder>>();
     pending.complete(result);
   }
 }
 
-const Address _home = Address(
-  id: 3,
-  type: AddressType.home,
-  contactPersonName: 'Sara Customer',
-  contactPersonNumber: '+966512345678',
-  address: 'Olaya St 12, Riyadh',
-  location: GeoPoint(latitude: 24.71, longitude: 46.68),
+// ---------------------------------------------------------------------------
+// Fixtures
+// ---------------------------------------------------------------------------
+
+const GeoPoint _gpsPoint = GeoPoint(latitude: 24.71, longitude: 46.68);
+const GeoPoint _pinPoint = GeoPoint(latitude: 24.75, longitude: 46.70);
+
+const DeliveryPoint _dp = DeliveryPoint(
+  storeId: 7,
   zoneId: 1,
-);
-
-const Address _office = Address(
-  id: 4,
-  type: AddressType.office,
-  contactPersonName: 'Sara Customer',
-  contactPersonNumber: '+966512345678',
-  address: 'King Fahd Rd 5, Riyadh',
-  location: GeoPoint(latitude: 24.75, longitude: 46.70),
-  zoneId: 2,
-);
-
-const Address _unpinned = Address(
-  id: 5,
-  type: AddressType.other,
-  contactPersonName: 'Sara Customer',
-  contactPersonNumber: '+966512345678',
-  address: 'Somewhere',
-);
-
-const Store _store = Store(
-  id: 7,
-  name: 'Burger Place',
-  location: GeoPoint(latitude: 24.70, longitude: 46.67),
+  address: 'Olaya St 12, Riyadh',
+  location: _gpsPoint,
+  distanceKm: 2.5,
+  deliveryCharge: 7,
+  contactPersonName: 'Ahmed Ali',
+  contactPersonNumber: '+966500000000',
 );
 
 const OrderQuote _quote = OrderQuote(
@@ -135,12 +123,27 @@ final Cart _cart = Cart(const <CartLine>[
   ),
 ]);
 
-/// Bloc delivers stream events asynchronously — let them arrive.
+final Cart _cartStore8 = Cart(const <CartLine>[
+  CartLine(
+    id: 2,
+    itemId: 11,
+    name: 'Pizza',
+    unitPrice: 30,
+    quantity: 1,
+    storeId: 8,
+  ),
+]);
+
+/// Bloc delivers stream events asynchronously via microtasks — let them arrive.
 Future<void> _settle() => Future<void>.delayed(Duration.zero);
 
+// ---------------------------------------------------------------------------
+// Tests
+// ---------------------------------------------------------------------------
+
 void main() {
-  late _FakeAddressRepository addresses;
-  late _FakeStores stores;
+  late _FakeLocationRepository location;
+  late _FakeDeliveryPointRepository delivery;
   late _FakeCheckoutRepository checkout;
   late CheckoutCubit cubit;
   late int keys;
@@ -148,14 +151,14 @@ void main() {
   late StreamSubscription<CheckoutState> subscription;
 
   setUp(() {
-    addresses = _FakeAddressRepository();
-    stores = _FakeStores();
+    location = _FakeLocationRepository();
+    delivery = _FakeDeliveryPointRepository();
     checkout = _FakeCheckoutRepository();
     keys = 0;
     cubit = CheckoutCubit(
       checkoutRepository: checkout,
-      addressRepository: addresses,
-      catalogRepository: stores,
+      deliveryPointRepository: delivery,
+      locationRepository: location,
       newIdempotencyKey: () => 'key-${++keys}',
     );
     notices = <CheckoutNotice>[];
@@ -169,222 +172,410 @@ void main() {
     await cubit.close();
   });
 
-  /// Addresses loaded, cart handed over, quote ready.
-  Future<void> ready() async {
-    await cubit.loadAddresses();
-    await cubit.updateCart(_cart);
-  }
+  /// GPS fix → server check → quote complete; the standard happy path.
+  Future<void> ready() => cubit.updateCart(_cart);
 
-  group('addresses', () {
-    test('loads the saved addresses and preselects the first', () async {
-      await cubit.loadAddresses();
+  // -------------------------------------------------------------------------
+  // Location (GPS path)
+  // -------------------------------------------------------------------------
 
-      expect(
-        cubit.state.addresses,
-        const CheckoutAddressesLoaded(<Address>[_home, _office]),
-      );
-      expect(cubit.state.selectedAddress, _home);
-    });
-
-    test('a failed address load is an error the screen can retry', () async {
-      addresses.answer = const Left<Failure, List<Address>>(NetworkFailure());
-
-      await cubit.loadAddresses();
-
-      expect(
-        cubit.state.addresses,
-        const CheckoutAddressesError(NetworkFailure()),
-      );
-    });
-  });
-
-  group('quote', () {
-    test('waits for both the cart and the addresses', () async {
+  group('location', () {
+    test('first updateCart reads the GPS', () async {
       await cubit.updateCart(_cart);
 
-      expect(cubit.state.quote, const CheckoutQuotePending());
-      expect(checkout.quotes, isEmpty);
+      expect(location.calls, 1);
     });
 
-    test('shows the server quote for the cart and address', () async {
-      await ready();
+    test('a second identical updateCart is ignored — no extra GPS or quote', () async {
+      await cubit.updateCart(_cart);
 
-      expect(cubit.state.quote, isA<CheckoutQuoteReady>());
-      expect((cubit.state.quote as CheckoutQuoteReady).quote, _quote);
-    });
+      await cubit.updateCart(_cart);
 
-    test('asks for the store-to-address distance', () async {
-      await ready();
-
-      final QuoteRequest request = checkout.quotes.single;
-      expect(request.storeId, 7);
-      expect(
-        request.distanceKm,
-        closeTo(_store.location!.distanceKmTo(_home.location!), 1e-9),
-      );
-    });
-
-    test('a new address is re-quoted', () async {
-      await ready();
-
-      await cubit.selectAddress(_office.id);
-
-      expect(checkout.quotes, hasLength(2));
-      expect(
-        checkout.quotes.last.distanceKm,
-        closeTo(_store.location!.distanceKmTo(_office.location!), 1e-9),
-      );
-    });
-
-    test('re-selecting the same address is not re-quoted', () async {
-      await ready();
-
-      await cubit.selectAddress(_home.id);
-
+      expect(location.calls, 1);
       expect(checkout.quotes, hasLength(1));
     });
 
-    test('the same cart again is not re-quoted', () async {
-      await ready();
+    test('GPS fix is checked for the cart\'s store', () async {
+      await cubit.updateCart(_cart);
 
-      await cubit.updateCart(Cart(List<CartLine>.of(_cart.lines)));
-
-      expect(checkout.quotes, hasLength(1));
+      expect(delivery.calls.single.storeId, 7);
+      expect(delivery.calls.single.point, _gpsPoint);
     });
 
-    test('fetches the store pin once', () async {
-      await ready();
+    test(
+      'successful GPS → check → quote leaves delivery ready and quote ready',
+      () async {
+        await cubit.updateCart(_cart);
 
-      await cubit.selectAddress(_office.id);
-      await cubit.selectAddress(_home.id);
+        expect(cubit.state.delivery, isA<DeliveryPointReady>());
+        expect(cubit.state.quote, isA<CheckoutQuoteReady>());
+      },
+    );
 
-      expect(stores.calls, 1);
+    test('GPS LocationFailure emits DeliveryPointFailed', () async {
+      location.answer = const Left<Failure, GeoPoint>(
+        LocationFailure(reason: LocationFailureReason.serviceDisabled),
+      );
+
+      await cubit.updateCart(_cart);
+
+      expect(cubit.state.delivery, isA<DeliveryPointFailed>());
     });
 
-    test('an address without a pin cannot be quoted', () async {
-      addresses.answer = const Right<Failure, List<Address>>(<Address>[
-        _unpinned,
-      ]);
+    test('GPS LocationFailure sets quote to CheckoutQuoteUnavailable(noDeliveryLocation)', () async {
+      location.answer = const Left<Failure, GeoPoint>(
+        LocationFailure(reason: LocationFailureReason.permissionDenied),
+      );
 
-      await ready();
+      await cubit.updateCart(_cart);
 
       expect(
         cubit.state.quote,
-        const CheckoutQuoteUnavailable(CheckoutIssue.addressWithoutLocation),
+        const CheckoutQuoteUnavailable(CheckoutIssue.noDeliveryLocation),
       );
-      expect(checkout.quotes, isEmpty);
     });
 
-    test('a store without a pin cannot be quoted', () async {
-      stores.answer = const Right<Failure, Store>(Store(id: 7, name: 'x'));
+    test('a failed delivery check also sets quote to noDeliveryLocation', () async {
+      delivery.answer = const Left<Failure, DeliveryPoint>(NetworkFailure());
 
-      await ready();
+      await cubit.updateCart(_cart);
 
       expect(
         cubit.state.quote,
-        const CheckoutQuoteUnavailable(CheckoutIssue.storeWithoutLocation),
+        const CheckoutQuoteUnavailable(CheckoutIssue.noDeliveryLocation),
       );
     });
 
-    test('a cart without a store id cannot be quoted', () async {
-      await cubit.loadAddresses();
-
-      await cubit.updateCart(
-        Cart(const <CartLine>[
-          CartLine(id: 1, itemId: 10, name: 'x', unitPrice: 1, quantity: 1),
-        ]),
-      );
-
-      expect(
-        cubit.state.quote,
-        const CheckoutQuoteUnavailable(CheckoutIssue.unknownStore),
-      );
-    });
-
-    test('a failed quote is an error the screen can retry', () async {
-      checkout.quoteAnswer = const Left<Failure, OrderQuote>(NetworkFailure());
+    test('useCurrentLocation starts a fresh GPS read and check', () async {
       await ready();
-      expect(cubit.state.quote, const CheckoutQuoteError(NetworkFailure()));
+      location.calls = 0;
+      delivery.calls.clear();
 
-      checkout.quoteAnswer = const Right<Failure, OrderQuote>(_quote);
-      await cubit.retryQuote();
+      await cubit.useCurrentLocation();
 
-      expect(cubit.state.quote, isA<CheckoutQuoteReady>());
-    });
-
-    test('a failed store lookup is an error, retried with the quote', () async {
-      stores.answer = const Left<Failure, Store>(NetworkFailure());
-      await ready();
-      expect(cubit.state.quote, const CheckoutQuoteError(NetworkFailure()));
-
-      stores.answer = const Right<Failure, Store>(_store);
-      await cubit.retryQuote();
-
-      expect(cubit.state.quote, isA<CheckoutQuoteReady>());
-    });
-
-    test('an answer for a since-changed address is dropped', () async {
-      await cubit.loadAddresses();
-      checkout.quoteGate = Completer<void>();
-      final Future<void> first = cubit.updateCart(_cart);
-      await _settle();
-
-      // The customer switches to an address without a pin meanwhile.
-      addresses.answer = const Right<Failure, List<Address>>(<Address>[
-        _unpinned,
-      ]);
-      await cubit.loadAddresses();
-      checkout.quoteGate!.complete();
-      await first;
-
-      expect(
-        cubit.state.quote,
-        const CheckoutQuoteUnavailable(CheckoutIssue.addressWithoutLocation),
-      );
+      expect(location.calls, 1);
+      expect(delivery.calls, hasLength(1));
     });
   });
 
-  group('placing', () {
+  // -------------------------------------------------------------------------
+  // Out-of-zone
+  // -------------------------------------------------------------------------
+
+  group('out-of-zone', () {
     test(
-      'places at the quoted distance and total, in the address zone',
+      'check returning ServerFailure with coordinates code sets '
+      'DeliveryPointFailed.outOfZone true',
+      () async {
+        delivery.answer = const Left<Failure, DeliveryPoint>(
+          ServerFailure(code: 'coordinates'),
+        );
+
+        await cubit.updateCart(_cart);
+
+        final DeliveryPointStatus status = cubit.state.delivery;
+        expect(status, isA<DeliveryPointFailed>());
+        expect((status as DeliveryPointFailed).outOfZone, isTrue);
+      },
+    );
+
+    test(
+      'check returning ForbiddenFailure with coordinates code also sets outOfZone',
+      () async {
+        delivery.answer = const Left<Failure, DeliveryPoint>(
+          ForbiddenFailure(code: 'coordinates'),
+        );
+
+        await cubit.updateCart(_cart);
+
+        final DeliveryPointStatus status = cubit.state.delivery;
+        expect((status as DeliveryPointFailed).outOfZone, isTrue);
+      },
+    );
+
+    test('a failure without that code is not outOfZone', () async {
+      delivery.answer = const Left<Failure, DeliveryPoint>(NetworkFailure());
+
+      await cubit.updateCart(_cart);
+
+      final DeliveryPointStatus status = cubit.state.delivery;
+      expect((status as DeliveryPointFailed).outOfZone, isFalse);
+    });
+  });
+
+  // -------------------------------------------------------------------------
+  // Map pin
+  // -------------------------------------------------------------------------
+
+  group('pin', () {
+    test('usePin checks the pin for the store with source mapPin', () async {
+      await ready();
+      delivery.calls.clear();
+
+      await cubit.usePin(_pinPoint);
+
+      expect(delivery.calls.single.point, _pinPoint);
+      expect(delivery.calls.single.storeId, 7);
+      final DeliveryPointStatus status = cubit.state.delivery;
+      expect(status, isA<DeliveryPointReady>());
+      expect((status as DeliveryPointReady).source, DeliveryPointSource.mapPin);
+    });
+
+    test('usePin requotes with the server distanceKm, not straight-line', () async {
+      const double serverDistanceKm = 5.5;
+      const DeliveryPoint pinDp = DeliveryPoint(
+        storeId: 7,
+        address: 'Pin Street',
+        location: _pinPoint,
+        distanceKm: serverDistanceKm,
+        deliveryCharge: 10,
+      );
+      delivery.answer = const Right<Failure, DeliveryPoint>(pinDp);
+      await ready(); // initial GPS path uses pinDp too — that's fine
+
+      delivery.answer = const Right<Failure, DeliveryPoint>(pinDp);
+      await cubit.usePin(_pinPoint);
+
+      expect(checkout.quotes.last.distanceKm, serverDistanceKm);
+      final CheckoutQuote q = cubit.state.quote;
+      expect(q, isA<CheckoutQuoteReady>());
+      expect((q as CheckoutQuoteReady).distanceKm, serverDistanceKm);
+    });
+
+    test(
+      'a slow check for an older pin is dropped when a newer pin arrives',
       () async {
         await ready();
-        await cubit.selectAddress(_office.id);
-        final double distance =
-            (cubit.state.quote as CheckoutQuoteReady).distanceKm;
+        delivery.calls.clear();
 
-        final Future<void> place = cubit.placeOrder(_cart);
-        expect(cubit.state.placing, isTrue);
-        checkout.answerPlacement(
-          const Right<Failure, PlacedOrder>(
-            PlacedOrder(id: 9, totalAmount: 53),
+        // First pin starts a check that blocks.
+        final Completer<void> firstGate = Completer<void>();
+        delivery.gate = firstGate;
+        final Future<void> firstPin = cubit.usePin(_gpsPoint);
+        await _settle(); // let the check start (suspends on gate)
+
+        // Second pin arrives; first gate still closed.
+        delivery.gate = null;
+        const GeoPoint secondPoint = GeoPoint(latitude: 25.0, longitude: 47.0);
+        const DeliveryPoint secondDp = DeliveryPoint(
+          storeId: 7,
+          address: 'Second Pin',
+          location: secondPoint,
+          distanceKm: 3.0,
+          deliveryCharge: 8,
+        );
+        delivery.answer = const Right<Failure, DeliveryPoint>(secondDp);
+        await cubit.usePin(secondPoint);
+
+        // Release the stale first check.
+        firstGate.complete();
+        await firstPin;
+
+        // State reflects the second pin.
+        final DeliveryPointStatus status = cubit.state.delivery;
+        expect(status, isA<DeliveryPointReady>());
+        expect((status as DeliveryPointReady).point.address, 'Second Pin');
+      },
+    );
+  });
+
+  // -------------------------------------------------------------------------
+  // Quote
+  // -------------------------------------------------------------------------
+
+  group('quote', () {
+    test(
+      'quote request uses the storeId and distanceKm from the DeliveryPoint',
+      () async {
+        await ready();
+
+        expect(checkout.quotes.single.storeId, _dp.storeId);
+        expect(checkout.quotes.single.distanceKm, _dp.distanceKm);
+      },
+    );
+
+    test('a failed quote is retryable', () async {
+      checkout.quoteAnswer =
+          const Left<Failure, OrderQuote>(NetworkFailure());
+      await ready();
+      expect(cubit.state.quote, const CheckoutQuoteError(NetworkFailure()));
+
+      checkout.quoteAnswer =
+          const Right<Failure, OrderQuote>(_quote);
+      await cubit.retryQuote();
+
+      expect(cubit.state.quote, isA<CheckoutQuoteReady>());
+    });
+
+    test(
+      'a slow quote answer for a stale location is dropped',
+      () async {
+        // Block the first quote.
+        final Completer<void> firstQuoteGate = Completer<void>();
+        checkout.quoteGate = firstQuoteGate;
+
+        // GPS + check will complete; quote blocks on gate.
+        final Future<void> firstUpdate = cubit.updateCart(_cart);
+        await _settle();
+
+        // Change location while the first quote is still in-flight.
+        checkout.quoteGate = null;
+        const DeliveryPoint newDp = DeliveryPoint(
+          storeId: 7,
+          address: 'New Pin',
+          location: _pinPoint,
+          distanceKm: 9.0,
+          deliveryCharge: 12,
+        );
+        delivery.answer = const Right<Failure, DeliveryPoint>(newDp);
+        await cubit.usePin(_pinPoint); // completes with newDp + fresh quote
+
+        // Release the now-stale first quote.
+        firstQuoteGate.complete();
+        await firstUpdate;
+
+        // State reflects the pin-based quote, not the GPS one.
+        expect(checkout.quotes, hasLength(2));
+        final CheckoutQuote q = cubit.state.quote;
+        expect(q, isA<CheckoutQuoteReady>());
+        expect((q as CheckoutQuoteReady).distanceKm, 9.0);
+      },
+    );
+
+    test('cart from another store re-checks the last spot', () async {
+      await ready(); // GPS fix checked for store 7; _spot = (_gpsPoint, currentLocation)
+      delivery.calls.clear();
+      const DeliveryPoint dp8 = DeliveryPoint(
+        storeId: 8,
+        address: 'Store 8 Location',
+        location: _gpsPoint,
+        distanceKm: 3.0,
+        deliveryCharge: 8,
+      );
+      delivery.answer = const Right<Failure, DeliveryPoint>(dp8);
+
+      await cubit.updateCart(_cartStore8);
+
+      expect(delivery.calls.single.storeId, 8);
+      expect(delivery.calls.single.point, _gpsPoint);
+    });
+  });
+
+  // -------------------------------------------------------------------------
+  // Placing
+  // -------------------------------------------------------------------------
+
+  group('placing', () {
+    test('placeOrder builds OrderRequest from the DeliveryPoint', () async {
+      await ready();
+
+      final Future<void> place = cubit.placeOrder(_cart);
+      checkout.answerPlacement(
+        const Right<Failure, PlacedOrder>(PlacedOrder(id: 9, totalAmount: 53)),
+      );
+      await place;
+
+      expect(
+        checkout.placed.single.$1,
+        OrderRequest(
+          storeId: _dp.storeId,
+          orderAmount: _quote.total,
+          distanceKm: _dp.distanceKm,
+          deliveryAddress: _dp.address,
+          location: _dp.location,
+          contactPersonName: _dp.contactPersonName,
+          contactPersonNumber: _dp.contactPersonNumber,
+          zoneId: _dp.zoneId,
+        ),
+      );
+    });
+
+    test('no recipient set uses the DeliveryPoint contact', () async {
+      await ready();
+
+      final Future<void> place = cubit.placeOrder(_cart);
+      checkout.answerPlacement(
+        const Right<Failure, PlacedOrder>(PlacedOrder(id: 9)),
+      );
+      await place;
+
+      final OrderRequest placed = checkout.placed.single.$1;
+      expect(placed.contactPersonName, _dp.contactPersonName);
+      expect(placed.contactPersonNumber, _dp.contactPersonNumber);
+    });
+
+    test('a set recipient overrides the DeliveryPoint contact', () async {
+      await ready();
+      cubit.setRecipient(
+        const DeliveryRecipient(name: 'Other Person', phone: '+966599999999'),
+      );
+
+      final Future<void> place = cubit.placeOrder(_cart);
+      checkout.answerPlacement(
+        const Right<Failure, PlacedOrder>(PlacedOrder(id: 9)),
+      );
+      await place;
+
+      final OrderRequest placed = checkout.placed.single.$1;
+      expect(placed.contactPersonName, 'Other Person');
+      expect(placed.contactPersonNumber, '+966599999999');
+    });
+
+    test(
+      'belowMinimumOrder emits CheckoutIncomplete and skips the placement call',
+      () async {
+        checkout.quoteAnswer = const Right<Failure, OrderQuote>(
+          OrderQuote(
+            subtotal: 10,
+            deliveryCharge: 7,
+            total: 17,
+            currency: 'SAR',
+            belowMinimumOrder: true,
           ),
         );
-        await place;
+        await ready();
 
+        await cubit.placeOrder(_cart);
+        await _settle();
+
+        expect(checkout.placed, isEmpty);
+        expect(notices.last, isA<CheckoutIncomplete>());
         expect(
-          checkout.placed.single.$1,
-          OrderRequest(
-            storeId: 7,
-            orderAmount: 53.05,
-            distanceKm: distance,
-            deliveryAddress: 'King Fahd Rd 5, Riyadh',
-            location: const GeoPoint(latitude: 24.75, longitude: 46.70),
-            contactPersonName: 'Sara Customer',
-            contactPersonNumber: '+966512345678',
-            zoneId: 2,
+          (notices.last as CheckoutIncomplete).issue,
+          CheckoutIssue.belowMinimumOrder,
+        );
+      },
+    );
+
+    test(
+      'unavailableCartIds emits CheckoutIncomplete and skips the placement call',
+      () async {
+        checkout.quoteAnswer = const Right<Failure, OrderQuote>(
+          OrderQuote(
+            subtotal: 40,
+            deliveryCharge: 7,
+            total: 47,
+            currency: 'SAR',
+            unavailableCartIds: <int>[1],
           ),
         );
+        await ready();
+
+        await cubit.placeOrder(_cart);
+        await _settle();
+
+        expect(checkout.placed, isEmpty);
+        expect(notices.last, isA<CheckoutIncomplete>());
         expect(
-          cubit.state.placedOrder,
-          const PlacedOrder(id: 9, totalAmount: 53),
+          (notices.last as CheckoutIncomplete).issue,
+          CheckoutIssue.unavailableItems,
         );
-        expect(cubit.state.placing, isFalse);
       },
     );
 
     test('sends nothing without a ready quote', () async {
-      checkout.quoteAnswer = const Left<Failure, OrderQuote>(NetworkFailure());
+      checkout.quoteAnswer =
+          const Left<Failure, OrderQuote>(NetworkFailure());
       await ready();
 
       await cubit.placeOrder(_cart);
@@ -392,21 +583,37 @@ void main() {
       expect(checkout.placed, isEmpty);
     });
 
-    test('a second tap while placing sends nothing more', () async {
+    test('a second tap while placing is ignored; also ignored after placed', () async {
       await ready();
 
       final Future<void> first = cubit.placeOrder(_cart);
-      await cubit.placeOrder(_cart);
+      await cubit.placeOrder(_cart); // ignored — placing == true
       checkout.answerPlacement(
         const Right<Failure, PlacedOrder>(PlacedOrder(id: 9)),
       );
       await first;
-      await cubit.placeOrder(_cart);
+      await cubit.placeOrder(_cart); // ignored — placedOrder != null
 
       expect(checkout.placed, hasLength(1));
     });
 
-    test('a refusal keeps the form and reports the failure', () async {
+    test('a successful placement sets placedOrder', () async {
+      await ready();
+
+      final Future<void> place = cubit.placeOrder(_cart);
+      checkout.answerPlacement(
+        const Right<Failure, PlacedOrder>(PlacedOrder(id: 9, totalAmount: 53)),
+      );
+      await place;
+
+      expect(
+        cubit.state.placedOrder,
+        const PlacedOrder(id: 9, totalAmount: 53),
+      );
+      expect(cubit.state.placing, isFalse);
+    });
+
+    test('a refusal keeps the form and reports the failure as a notice', () async {
       await ready();
 
       final Future<void> place = cubit.placeOrder(_cart);
@@ -429,6 +636,10 @@ void main() {
     });
   });
 
+  // -------------------------------------------------------------------------
+  // Idempotency key
+  // -------------------------------------------------------------------------
+
   group('idempotency key', () {
     Future<void> attempt(Either<Failure, PlacedOrder> result) async {
       final Future<void> place = cubit.placeOrder(_cart);
@@ -444,17 +655,20 @@ void main() {
       expect(checkout.placed.single.$2, 'key-1');
     });
 
-    test('a retry after a lost answer reuses the key', () async {
+    test('a retry after a lost answer (NetworkFailure) reuses the key', () async {
       await ready();
 
       await attempt(const Left<Failure, PlacedOrder>(NetworkFailure()));
       await attempt(const Right<Failure, PlacedOrder>(PlacedOrder(id: 9)));
 
-      expect(checkout.placed.map((p) => p.$2), <String>['key-1', 'key-1']);
+      expect(
+        checkout.placed.map((p) => p.$2),
+        <String>['key-1', 'key-1'],
+      );
     });
 
     test(
-      'a retry while the first is still processing reuses the key',
+      'a retry while the first is still processing (inProgress) reuses the key',
       () async {
         await ready();
 
@@ -465,11 +679,14 @@ void main() {
         );
         await attempt(const Right<Failure, PlacedOrder>(PlacedOrder(id: 9)));
 
-        expect(checkout.placed.map((p) => p.$2), <String>['key-1', 'key-1']);
+        expect(
+          checkout.placed.map((p) => p.$2),
+          <String>['key-1', 'key-1'],
+        );
       },
     );
 
-    test('a refused order gets a new key next time', () async {
+    test('a refused order gets a new key on the next attempt', () async {
       await ready();
 
       await attempt(
@@ -479,39 +696,62 @@ void main() {
       );
       await attempt(const Right<Failure, PlacedOrder>(PlacedOrder(id: 9)));
 
-      expect(checkout.placed.map((p) => p.$2), <String>['key-1', 'key-2']);
+      expect(
+        checkout.placed.map((p) => p.$2),
+        <String>['key-1', 'key-2'],
+      );
     });
 
-    test('a different order gets a new key', () async {
+    test('a different location changes the OrderRequest and gets a new key', () async {
       await ready();
 
       await attempt(const Left<Failure, PlacedOrder>(NetworkFailure()));
-      await cubit.selectAddress(_office.id);
+
+      // Change to a pin with different address and distanceKm.
+      const DeliveryPoint newDp = DeliveryPoint(
+        storeId: 7,
+        address: 'New Address',
+        location: _pinPoint,
+        distanceKm: 9.0,
+        deliveryCharge: 12,
+      );
+      delivery.answer = const Right<Failure, DeliveryPoint>(newDp);
+      await cubit.usePin(_pinPoint);
+
       await attempt(const Right<Failure, PlacedOrder>(PlacedOrder(id: 9)));
 
-      expect(checkout.placed.map((p) => p.$2), <String>['key-1', 'key-2']);
+      expect(
+        checkout.placed.map((p) => p.$2),
+        <String>['key-1', 'key-2'],
+      );
     });
   });
+
+  // -------------------------------------------------------------------------
+  // Notice messages (localised text)
+  // -------------------------------------------------------------------------
 
   group('CheckoutNotice.message', () {
     setUpAll(installEnglishStrings);
     tearDownAll(removeTestStrings);
 
-    test('explains the known refusals in our own words', () {
+    test('explains the out-of-coverage refusal in our own words', () {
       expect(
         const CheckoutFailed(
           1,
           ForbiddenFailure(message: 'Out of coverage!', code: 'coordinates'),
         ).message,
-        'This address is outside the delivery area. Choose another address.',
+        'This location is outside the delivery area. Pick another spot on the map.',
       );
+    });
+
+    test('explains the cod-limit refusal in our own words', () {
       expect(
         const CheckoutFailed(
           1,
-          ForbiddenFailure(message: 'x', code: 'order_amount'),
+          ForbiddenFailure(message: 'Too much cash', code: 'order_amount'),
         ).message,
-        'This order is above the cash-on-delivery limit. '
-        'Remove some items and try again.',
+        'This order is above the cash-on-delivery limit. Remove some items and try again.',
       );
     });
 
@@ -521,8 +761,7 @@ void main() {
           1,
           ConflictFailure(code: IdempotencyCode.inProgress),
         ).message,
-        'Your order is still being processed. '
-        'Check My Orders before trying again.',
+        'Your order is still being processed. Check My Orders before trying again.',
       );
     });
 

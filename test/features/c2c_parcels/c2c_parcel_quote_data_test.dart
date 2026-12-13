@@ -242,4 +242,45 @@ void main() {
       );
     });
   });
+
+  group('C2cParcelsRepositoryImpl.getCategories', () {
+    test('maps a successful response to a category list', () async {
+      final FakeDioConsumer consumer = FakeDioConsumer(
+        response: <String, dynamic>{
+          'data': <dynamic>[
+            <String, dynamic>{'key': 'large', 'name': 'Large Parcel'},
+          ],
+        },
+      );
+
+      final Either<Failure, List<ParcelCategoryOption>> result =
+          await C2cParcelsRepositoryImpl(
+            remote: C2cParcelsRemoteDataSourceImpl(consumer: consumer),
+            photoPicker: _NoPhotos(),
+          ).getCategories();
+
+      late List<ParcelCategoryOption> options;
+      result.fold((_) => fail('expected Right'), (v) => options = v);
+      expect(options.single.category, ParcelCategory.large);
+      expect(options.single.name, 'Large Parcel');
+    });
+
+    test('maps a server exception to a failure', () async {
+      final FakeDioConsumer consumer = FakeDioConsumer()
+        ..error = const ServerException(message: 'Maintenance');
+
+      final Either<Failure, List<ParcelCategoryOption>> result =
+          await C2cParcelsRepositoryImpl(
+            remote: C2cParcelsRemoteDataSourceImpl(consumer: consumer),
+            photoPicker: _NoPhotos(),
+          ).getCategories();
+
+      expect(
+        result,
+        const Left<Failure, List<ParcelCategoryOption>>(
+          ServerFailure(message: 'Maintenance'),
+        ),
+      );
+    });
+  });
 }

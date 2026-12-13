@@ -8,7 +8,8 @@ extension PharmacyNoticeMessage on PharmacyNotice {
   String get message => switch (this) {
     PharmacyIncomplete(:final issue) => switch (issue) {
       PharmacyRequestIssue.noPharmacy => Strings.pharmacyIssueNoPharmacy,
-      PharmacyRequestIssue.noAddress => Strings.pharmacyIssueNoAddress,
+      PharmacyRequestIssue.noDeliveryLocation =>
+        Strings.pharmacyIssueNoLocation,
       PharmacyRequestIssue.noContent => Strings.pharmacyIssueNoContent,
     },
     PrescriptionRejected(:final issue) => switch (issue) {

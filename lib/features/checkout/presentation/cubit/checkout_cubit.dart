@@ -1,92 +1,150 @@
 import 'package:dartz/dartz.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/delivery/delivery_point.dart';
+import '../../../../core/delivery/delivery_point_repository.dart';
+import '../../../../core/delivery/delivery_point_status.dart';
 import '../../../../core/error/failures.dart';
+import '../../../../core/location/geo_point.dart';
+import '../../../../core/location/location_repository.dart';
 import '../../../../core/utils/uuid.dart';
-import '../../../addresses/domain/entities/address.dart';
-import '../../../addresses/domain/repos/address_repository.dart';
 import '../../../cart/domain/entities/cart.dart';
-import '../../../catalog/domain/entities/store.dart';
-import '../../../catalog/domain/repos/catalog_repository.dart';
 import '../../domain/entities/order_quote.dart';
 import '../../domain/entities/order_request.dart';
 import '../../domain/repos/checkout_repository.dart';
 import 'checkout_state.dart';
 
 /// Screen-scoped (one per checkout route). The screen hands over the cart
-/// from its `CartCubit` ([updateCart]); every change of cart or address is
-/// re-quoted by the server, and the order can only be placed on a ready
+/// from its `CartCubit` ([updateCart]). The order goes to a one-time
+/// location — the GPS fix by default, or a pin the customer drops — which
+/// the server checks for the cart's store; every change of cart or
+/// location is re-quoted, and the order can only be placed on a ready
 /// quote — the customer always confirms the server's total.
 class CheckoutCubit extends Cubit<CheckoutState> {
   final CheckoutRepository checkoutRepository;
-  final AddressRepository addressRepository;
-  final CatalogRepository catalogRepository;
+  final DeliveryPointRepository deliveryPointRepository;
+  final LocationRepository locationRepository;
 
   /// One per checkout attempt; swapped in tests for predictable keys.
   final String Function() newIdempotencyKey;
 
   CheckoutCubit({
     required this.checkoutRepository,
-    required this.addressRepository,
-    required this.catalogRepository,
+    required this.deliveryPointRepository,
+    required this.locationRepository,
     this.newIdempotencyKey = uuidV4,
   }) : super(const CheckoutState());
 
   int _noticeSeq = 0;
 
-  /// Bumped per quote request, so a slow answer for an address the
+  /// Bumped per quote request, so a slow answer for a location the
   /// customer has since changed is dropped.
   int _quoteSeq = 0;
 
+  /// Bumped per location attempt, for the same reason.
+  int _locationSeq = 0;
+
   Cart? _cart;
 
-  /// Store pins don't move during a checkout — fetched once per store.
-  final Map<int, Store> _stores = <int, Store>{};
+  /// The last spot asked for — checked again when the cart's store changes.
+  (GeoPoint, DeliveryPointSource)? _spot;
+
+  /// Whether the first GPS read has been started.
+  bool _located = false;
 
   /// The last placing attempt whose outcome is unknown (lost answer). The
   /// same request is retried with the same key so the server can't create
   /// a second order; any other request gets a new key.
   (OrderRequest, String)? _attempt;
 
-  /// Keeps the chosen address when it still exists; otherwise picks the
-  /// first one.
-  Future<void> loadAddresses() async {
-    emit(state.copyWith(addresses: const CheckoutAddressesLoading()));
-    final Either<Failure, List<Address>> result = await addressRepository
-        .getAddresses();
-    if (isClosed) return;
-    result.fold(
-      (Failure failure) =>
-          emit(state.copyWith(addresses: CheckoutAddressesError(failure))),
-      (List<Address> addresses) => emit(
-        CheckoutState(
-          addresses: CheckoutAddressesLoaded(addresses),
-          addressId: addresses.any((Address a) => a.id == state.addressId)
-              ? state.addressId
-              : addresses.firstOrNull?.id,
-          quote: state.quote,
-          placing: state.placing,
-          placedOrder: state.placedOrder,
-        ),
-      ),
-    );
-    await _requote();
-  }
+  int? get _storeId => _cart?.lines.firstOrNull?.storeId;
 
-  Future<void> selectAddress(int addressId) async {
-    if (addressId == state.addressId) return;
-    emit(state.copyWith(addressId: addressId));
-    await _requote();
-  }
-
-  /// The cart as it now is. Only a changed cart is re-quoted.
+  /// The cart as it now is. Only a changed cart is re-quoted; a cart from
+  /// another store has the location checked again first.
   Future<void> updateCart(Cart cart) async {
     if (cart == _cart) return;
+    final int? storeBefore = _storeId;
     _cart = cart;
+    if (!_located) {
+      _located = true;
+      return useCurrentLocation();
+    }
+    if (_storeId != storeBefore && _spot != null) {
+      final (GeoPoint point, DeliveryPointSource source) = _spot!;
+      return _check(point, source);
+    }
     await _requote();
   }
 
+  /// Deliver to where the device is now.
+  Future<void> useCurrentLocation() async {
+    if (state.placedOrder != null) return;
+    final int seq = ++_locationSeq;
+    _setDelivery(const DeliveryPointLocating());
+    final Either<Failure, GeoPoint> fix = await locationRepository
+        .getCurrentLocation();
+    if (isClosed || seq != _locationSeq) return;
+    await fix.fold(
+      (Failure failure) async => _setDelivery(DeliveryPointFailed(failure)),
+      (GeoPoint point) =>
+          _check(point, DeliveryPointSource.currentLocation, seq: seq),
+    );
+  }
+
+  /// Deliver to a spot the customer dropped on the map.
+  Future<void> usePin(GeoPoint point) =>
+      _check(point, DeliveryPointSource.mapPin);
+
+  /// Someone else receives the order; null for the customer themselves.
+  void setRecipient(DeliveryRecipient? recipient) =>
+      emit(state.copyWith(recipient: () => recipient));
+
   Future<void> retryQuote() => _requote();
+
+  Future<void> _check(
+    GeoPoint point,
+    DeliveryPointSource source, {
+    int? seq,
+  }) async {
+    if (state.placedOrder != null) return;
+    final int current = seq ?? ++_locationSeq;
+    _spot = (point, source);
+    final int? storeId = _storeId;
+    if (storeId == null) {
+      // The cart isn't here yet: checked when it arrives.
+      if (_cart == null) return _setDelivery(const DeliveryPointLocating());
+      // A cart without a store can't be checked — say so, don't spin.
+      _setDelivery(const DeliveryPointNone());
+      return _requote();
+    }
+    _setDelivery(const DeliveryPointLocating());
+    final Either<Failure, DeliveryPoint> result = await deliveryPointRepository
+        .check(storeId: storeId, point: point);
+    if (isClosed || current != _locationSeq) return;
+    await result.fold(
+      (Failure failure) async => _setDelivery(DeliveryPointFailed(failure)),
+      (DeliveryPoint checked) async {
+        _setDelivery(DeliveryPointReady(checked, source));
+        await _requote();
+      },
+    );
+  }
+
+  /// A new location makes any quote stale at once.
+  void _setDelivery(DeliveryPointStatus delivery) {
+    _quoteSeq++;
+    emit(
+      state.copyWith(
+        delivery: delivery,
+        quote: switch (delivery) {
+          DeliveryPointFailed() => const CheckoutQuoteUnavailable(
+            CheckoutIssue.noDeliveryLocation,
+          ),
+          _ => const CheckoutQuotePending(),
+        },
+      ),
+    );
+  }
 
   /// Places [cart] at the quoted price. Ignored while an order is on its
   /// way, once one is placed, or without a ready quote for this very cart.
@@ -133,19 +191,25 @@ class CheckoutCubit extends Cubit<CheckoutState> {
   Future<void> _requote() async {
     if (state.placedOrder != null) return;
     final Cart? cart = _cart;
-    if (cart == null || state.addresses is! CheckoutAddressesLoaded) {
+    if (cart == null || state.delivery is DeliveryPointLocating) {
       return _setQuote(const CheckoutQuotePending());
     }
-    final Address? address = state.selectedAddress;
-    final int? storeId = cart.lines.firstOrNull?.storeId;
-    final CheckoutIssue? issue = _issueFor(cart, storeId, address);
+    final DeliveryPoint? point = state.deliveryPoint;
+    final CheckoutIssue? issue = _issueFor(cart, point);
     if (issue != null) return _setQuote(CheckoutQuoteUnavailable(issue));
 
     final int seq = ++_quoteSeq;
     _setQuote(const CheckoutQuoteLoading());
-    final CheckoutQuote quote = await _fetchQuote(storeId!, address!.location!);
+    final Either<Failure, OrderQuote> quote = await checkoutRepository.getQuote(
+      QuoteRequest(storeId: point!.storeId, distanceKm: point.distanceKm),
+    );
     if (isClosed || seq != _quoteSeq) return;
-    _setQuote(quote);
+    _setQuote(
+      quote.fold(
+        CheckoutQuoteError.new,
+        (OrderQuote q) => CheckoutQuoteReady(q, distanceKm: point.distanceKm),
+      ),
+    );
   }
 
   void _setQuote(CheckoutQuote quote) {
@@ -153,64 +217,44 @@ class CheckoutCubit extends Cubit<CheckoutState> {
     emit(state.copyWith(quote: quote));
   }
 
-  Future<CheckoutQuote> _fetchQuote(int storeId, GeoPoint destination) async {
-    final Either<Failure, Store> store = await _store(storeId);
-    if (store case Left<Failure, Store>(:final Failure value)) {
-      return CheckoutQuoteError(value);
-    }
-    final GeoPoint? origin = store
-        .getOrElse(() => throw StateError('unreachable: Left handled above'))
-        .location;
-    if (origin == null) {
-      return const CheckoutQuoteUnavailable(CheckoutIssue.storeWithoutLocation);
-    }
-    final double distanceKm = origin.distanceKmTo(destination);
-    final Either<Failure, OrderQuote> quote = await checkoutRepository.getQuote(
-      QuoteRequest(storeId: storeId, distanceKm: distanceKm),
-    );
-    return quote.fold(
-      CheckoutQuoteError.new,
-      (OrderQuote q) => CheckoutQuoteReady(q, distanceKm: distanceKm),
-    );
-  }
-
-  Future<Either<Failure, Store>> _store(int storeId) async {
-    final Store? cached = _stores[storeId];
-    if (cached != null) return Right<Failure, Store>(cached);
-    final Either<Failure, Store> result = await catalogRepository
-        .getStoreDetails(storeId);
-    result.fold((_) {}, (Store store) => _stores[storeId] = store);
-    return result;
-  }
-
-  /// What stops [cart] from being quoted or ordered for [address]; null
-  /// when nothing does.
-  static CheckoutIssue? _issueFor(Cart cart, int? storeId, Address? address) {
+  /// What stops [cart] from being quoted or ordered to [point]; null when
+  /// nothing does.
+  CheckoutIssue? _issueFor(Cart cart, DeliveryPoint? point) {
     if (cart.isEmpty) return CheckoutIssue.emptyCart;
+    final int? storeId = _storeId;
     if (storeId == null) return CheckoutIssue.unknownStore;
-    if (address == null) return CheckoutIssue.noAddress;
-    if (address.location == null) return CheckoutIssue.addressWithoutLocation;
+    // A location checked for another store doesn't price this one.
+    if (point == null || point.storeId != storeId) {
+      return CheckoutIssue.noDeliveryLocation;
+    }
     return null;
   }
 
   /// Null (with a notice) when something is missing.
   OrderRequest? _requestFor(Cart cart, CheckoutQuoteReady quote) {
-    final int? storeId = cart.lines.firstOrNull?.storeId;
-    final Address? address = state.selectedAddress;
-    final CheckoutIssue? issue = _issueFor(cart, storeId, address);
+    final DeliveryPoint? point = state.deliveryPoint;
+    final CheckoutIssue? issue =
+        _issueFor(cart, point) ??
+        (quote.quote.belowMinimumOrder
+            ? CheckoutIssue.belowMinimumOrder
+            : null) ??
+        (quote.quote.unavailableCartIds.isNotEmpty
+            ? CheckoutIssue.unavailableItems
+            : null);
     if (issue != null) {
       emit(state.copyWith(notice: CheckoutIncomplete(++_noticeSeq, issue)));
       return null;
     }
+    final DeliveryRecipient? recipient = state.recipient;
     return OrderRequest(
-      storeId: storeId!,
+      storeId: point!.storeId,
       orderAmount: quote.quote.total,
       distanceKm: quote.distanceKm,
-      deliveryAddress: address!.address,
-      location: address.location!,
-      contactPersonName: address.contactPersonName,
-      contactPersonNumber: address.contactPersonNumber,
-      zoneId: address.zoneId,
+      deliveryAddress: point.address,
+      location: point.location,
+      contactPersonName: recipient?.name ?? point.contactPersonName,
+      contactPersonNumber: recipient?.phone ?? point.contactPersonNumber,
+      zoneId: point.zoneId,
     );
   }
 }

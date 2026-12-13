@@ -54,6 +54,25 @@ class SendParcelCubit extends Cubit<SendParcelState> {
     );
   }
 
+  /// Loads the server's names for the parcel types. A failure is not shown:
+  /// the selector keeps the app's own labels, and the server still prices
+  /// by the key.
+  Future<void> loadCategories() async {
+    final Either<Failure, List<ParcelCategoryOption>> result = await repository
+        .getCategories();
+    if (isClosed) return;
+    result.fold((_) {}, (List<ParcelCategoryOption> options) {
+      emit(
+        state.copyWith(
+          categoryNames: <ParcelCategory, String>{
+            for (final ParcelCategoryOption option in options)
+              option.category: option.name,
+          },
+        ),
+      );
+    });
+  }
+
   void setCategory(ParcelCategory category) {
     if (category == state.category) return;
     _invalidate();

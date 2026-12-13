@@ -8,15 +8,18 @@ import '../../domain/entities/c2c_parcel_quote.dart';
 import '../utils/c2c_parcel_labels.dart';
 
 /// The six parcel categories the server prices, as a wrapping row of chips
-/// with an icon each.
+/// with an icon each. Each shows the server's name from [names] when it has
+/// one, else the app's own label.
 class ParcelCategorySelector extends StatelessWidget {
   final ParcelCategory selected;
+  final Map<ParcelCategory, String> names;
   final ValueChanged<ParcelCategory> onChanged;
 
   const ParcelCategorySelector({
     super.key,
     required this.selected,
     required this.onChanged,
+    this.names = const <ParcelCategory, String>{},
   });
 
   static IconData _icon(ParcelCategory category) => switch (category) {
@@ -43,7 +46,7 @@ class ParcelCategorySelector extends StatelessWidget {
               color: category == selected ? Colors.white : c.secondary,
             ),
             label: Text(
-              category.label,
+              names[category] ?? category.label,
               style: AppTextStyles.body(
                 color: category == selected ? Colors.white : c.textPrimary,
               ),

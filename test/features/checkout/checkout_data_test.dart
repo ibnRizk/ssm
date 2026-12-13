@@ -68,7 +68,7 @@ Map<String, dynamic> _refusal(String code, String message) => <String, dynamic>{
 
 void main() {
   group('PlaceOrderBody', () {
-    test('is a cash-on-delivery delivery order for the address', () {
+    test('is a cash-on-delivery current-location delivery order', () {
       expect(const PlaceOrderBody(_request).toJson(), <String, dynamic>{
         'order_type': 'delivery',
         'payment_method': 'cash_on_delivery',
@@ -78,9 +78,26 @@ void main() {
         'address': 'Olaya St 12, Riyadh',
         'latitude': '24.71',
         'longitude': '46.68',
+        'address_type': 'current_location',
         'contact_person_name': 'Sara Customer',
         'contact_person_number': '+966512345678',
       });
+    });
+
+    test('omits contact keys when both are null', () {
+      const OrderRequest noContact = OrderRequest(
+        storeId: 7,
+        orderAmount: 42.5,
+        distanceKm: 3.14159,
+        deliveryAddress: 'Olaya St 12, Riyadh',
+        location: GeoPoint(latitude: 24.71, longitude: 46.68),
+      );
+
+      final Map<String, dynamic> body = const PlaceOrderBody(noContact).toJson();
+
+      expect(body, isNot(contains('contact_person_name')));
+      expect(body, isNot(contains('contact_person_number')));
+      expect(body, containsPair('address_type', 'current_location'));
     });
   });
 
@@ -140,6 +157,57 @@ void main() {
         () => OrderQuoteModel.fromJson(_quoteBody()..remove('total')),
         throwsA(isA<ServerException>()),
       );
+    });
+
+    test('reads productDiscount and firstOrderDiscount from discounts map', () {
+      final Map<String, dynamic> body = <String, dynamic>{
+        ..._quoteBody(),
+        'discounts': <String, dynamic>{
+          'coupon': 2.5,
+          'delivery': 0,
+          'product': 5.0,
+          'first_order': 3.0,
+        },
+      };
+
+      final OrderQuoteModel quote = OrderQuoteModel.fromJson(body);
+
+      expect(quote.productDiscount, 5.0);
+      expect(quote.firstOrderDiscount, 3.0);
+    });
+
+    test('reads minimumOrder and belowMinimumOrder; canBePlaced is false', () {
+      final Map<String, dynamic> body = <String, dynamic>{
+        ..._quoteBody(),
+        'minimum_order': 50.0,
+        'below_minimum_order': true,
+      };
+
+      final OrderQuoteModel quote = OrderQuoteModel.fromJson(body);
+
+      expect(quote.minimumOrder, 50.0);
+      expect(quote.belowMinimumOrder, isTrue);
+      expect(quote.canBePlaced, isFalse);
+    });
+
+    test('reads unavailableCartIds; canBePlaced is false when non-empty', () {
+      final Map<String, dynamic> body = <String, dynamic>{
+        ..._quoteBody(),
+        'unavailable_cart_ids': <int>[101, 102],
+      };
+
+      final OrderQuoteModel quote = OrderQuoteModel.fromJson(body);
+
+      expect(quote.unavailableCartIds, <int>[101, 102]);
+      expect(quote.canBePlaced, isFalse);
+    });
+
+    test('defaults to placeable when neither constraint is violated', () {
+      final OrderQuoteModel quote = OrderQuoteModel.fromJson(_quoteBody());
+
+      expect(quote.belowMinimumOrder, isFalse);
+      expect(quote.unavailableCartIds, isEmpty);
+      expect(quote.canBePlaced, isTrue);
     });
   });
 

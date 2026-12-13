@@ -14,17 +14,22 @@ class PlaceSuggestion extends Equatable {
   /// one line.
   final String? subtitle;
 
+  /// Where it is, when the search already said (`/config/map-search`) —
+  /// then picking it needs no details lookup.
+  final GeoPoint? point;
+
   const PlaceSuggestion({
     required this.placeId,
     required this.title,
     this.subtitle,
+    this.point,
   });
 
   /// Both lines, for when only one string fits.
   String get description => subtitle == null ? title : '$title, $subtitle';
 
   @override
-  List<Object?> get props => [placeId, title, subtitle];
+  List<Object?> get props => [placeId, title, subtitle, point];
 }
 
 /// A point with its address in words, when one is known — a picked search

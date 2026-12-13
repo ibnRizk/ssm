@@ -9,6 +9,8 @@ import '../models/c2c_parcel_quote_model.dart';
 import '../models/requests/c2c_parcel_form.dart';
 
 abstract class C2cParcelsRemoteDataSource {
+  Future<List<ParcelCategoryOption>> getCategories();
+
   Future<C2cParcelQuoteModel> getQuote(C2cQuoteRequest request);
 
   Future<C2cParcelDetails> createParcel(
@@ -66,6 +68,12 @@ class C2cParcelsRemoteDataSourceImpl implements C2cParcelsRemoteDataSource {
   /// Up to five 5 MB photos on a slow mobile link; past this the upload
   /// fails as a timeout (outcome unknown, so the retry reuses the key).
   static const Duration uploadTimeout = Duration(seconds: 90);
+
+  @override
+  Future<List<ParcelCategoryOption>> getCategories() async =>
+      C2cParcelModels.categoriesFromJson(
+        await consumer.get(ApiEndpoints.c2cParcelCategories),
+      );
 
   /// Body as in the API guide's example: coordinates and weight as numbers.
   /// A blank title is left out rather than sent empty.

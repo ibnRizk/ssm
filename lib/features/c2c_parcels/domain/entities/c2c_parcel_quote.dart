@@ -6,6 +6,30 @@ import '../../../../core/location/geo_point.dart';
 /// category differently.
 enum ParcelCategory { documents, small, medium, large, fragile, other }
 
+/// A parcel type as the server names and prices it
+/// (`GET /customer/c2c-parcels/categories`): show [name], send
+/// [category]'s key.
+class ParcelCategoryOption extends Equatable {
+  final ParcelCategory category;
+
+  /// Already in the app's language.
+  final String name;
+
+  /// Added to the price for this type.
+  final double extraFee;
+  final bool isFragile;
+
+  const ParcelCategoryOption({
+    required this.category,
+    required this.name,
+    this.extraFee = 0,
+    this.isFragile = false,
+  });
+
+  @override
+  List<Object?> get props => [category, name, extraFee, isFragile];
+}
+
 /// What the customer wants priced: both ends and the parcel itself.
 class C2cQuoteRequest extends Equatable {
   final GeoPoint sender;

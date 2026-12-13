@@ -261,4 +261,63 @@ void main() {
       expect(cubit.state.dropoff, isNull);
     });
   });
+
+  group('loadCategories', () {
+    test('on success emits state with categoryNames filled', () async {
+      repository.onCategories = () async => const Right(
+        <ParcelCategoryOption>[
+          ParcelCategoryOption(
+            category: ParcelCategory.small,
+            name: 'Small Parcel',
+          ),
+          ParcelCategoryOption(
+            category: ParcelCategory.large,
+            name: 'Large Parcel',
+          ),
+        ],
+      );
+
+      await cubit.loadCategories();
+
+      expect(cubit.state.categoryNames, <ParcelCategory, String>{
+        ParcelCategory.small: 'Small Parcel',
+        ParcelCategory.large: 'Large Parcel',
+      });
+    });
+
+    test('on failure emits nothing — keeps the empty map', () async {
+      repository.onCategories = () async => const Left(NetworkFailure());
+
+      await cubit.loadCategories();
+
+      expect(cubit.state.categoryNames, isEmpty);
+    });
+
+    test('a later success overwrites an earlier one', () async {
+      repository.onCategories = () async => const Right(
+        <ParcelCategoryOption>[
+          ParcelCategoryOption(
+            category: ParcelCategory.medium,
+            name: 'Medium First',
+          ),
+        ],
+      );
+      await cubit.loadCategories();
+
+      repository.onCategories = () async => const Right(
+        <ParcelCategoryOption>[
+          ParcelCategoryOption(
+            category: ParcelCategory.medium,
+            name: 'Medium Updated',
+          ),
+        ],
+      );
+      await cubit.loadCategories();
+
+      expect(
+        cubit.state.categoryNames[ParcelCategory.medium],
+        'Medium Updated',
+      );
+    });
+  });
 }

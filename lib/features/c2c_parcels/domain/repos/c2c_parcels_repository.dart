@@ -14,6 +14,11 @@ import '../entities/c2c_parcel_status.dart';
 /// `idempotencyKey` replay their first successful answer when sent again
 /// with the same key and body, so a retry after a lost answer is safe.
 abstract class C2cParcelsRepository {
+  /// The parcel types with the server's names (in the app's language) and
+  /// extra fees. Public; the screens fall back to their own labels when it
+  /// fails.
+  Future<Either<Failure, List<ParcelCategoryOption>>> getCategories();
+
   /// The server applies the best eligible parcel plan by itself. A parcel
   /// beyond the allowed distance or weight answers 422 with its message.
   Future<Either<Failure, C2cParcelQuote>> getQuote(C2cQuoteRequest request);

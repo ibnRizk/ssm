@@ -10,6 +10,7 @@ import 'package:ssm/features/c2c_parcels/domain/repos/c2c_parcels_repository.dar
 /// `Completer`'s future when it wants to control timing). An unset handler
 /// fails the test loudly.
 class FakeC2cParcelsRepository implements C2cParcelsRepository {
+  Future<Either<Failure, List<ParcelCategoryOption>>> Function()? onCategories;
   Future<Either<Failure, C2cParcelQuote>> Function(C2cQuoteRequest)? onQuote;
   Future<Either<Failure, C2cParcelDetails>> Function(C2cParcelDraft, String)?
   onCreate;
@@ -33,6 +34,10 @@ class FakeC2cParcelsRepository implements C2cParcelsRepository {
   final List<(String, int?, String)> commands = <(String, int?, String)>[];
 
   Never _unset(String name) => throw StateError('No handler for $name');
+
+  @override
+  Future<Either<Failure, List<ParcelCategoryOption>>> getCategories() =>
+      (onCategories ?? _unset('getCategories'))();
 
   @override
   Future<Either<Failure, C2cParcelQuote>> getQuote(C2cQuoteRequest request) {

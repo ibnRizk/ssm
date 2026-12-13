@@ -1,15 +1,19 @@
 import 'package:equatable/equatable.dart';
 
+import '../../../../core/delivery/delivery_point.dart';
+import '../../../../core/delivery/delivery_point_status.dart';
 import '../../../../core/error/failures.dart';
-import '../../../addresses/domain/entities/address.dart';
 import '../../domain/entities/order_quote.dart';
 import '../../domain/entities/order_request.dart';
 
 class CheckoutState extends Equatable {
-  final CheckoutAddresses addresses;
-  final int? addressId;
+  /// Where the order goes — a fresh GPS fix or map pin, every checkout.
+  final DeliveryPointStatus delivery;
 
-  /// The server's price breakdown for the current cart and address. The
+  /// Someone other than the customer receives it; null for the customer.
+  final DeliveryRecipient? recipient;
+
+  /// The server's price breakdown for the current cart and location. The
   /// order can only be placed once it's [CheckoutQuoteReady].
   final CheckoutQuote quote;
   final bool placing;
@@ -21,31 +25,29 @@ class CheckoutState extends Equatable {
   final CheckoutNotice? notice;
 
   const CheckoutState({
-    this.addresses = const CheckoutAddressesLoading(),
-    this.addressId,
+    this.delivery = const DeliveryPointLocating(),
+    this.recipient,
     this.quote = const CheckoutQuotePending(),
     this.placing = false,
     this.placedOrder,
     this.notice,
   });
 
-  Address? get selectedAddress => switch (addresses) {
-    CheckoutAddressesLoaded(:final List<Address> items) =>
-      items.where((Address a) => a.id == addressId).firstOrNull,
-    _ => null,
-  };
+  /// The checked location; null while locating or after a failure.
+  DeliveryPoint? get deliveryPoint => delivery.point;
 
   /// Every change clears [notice] unless a new one is passed.
+  /// [recipient] is a function so it can be cleared back to null.
   CheckoutState copyWith({
-    CheckoutAddresses? addresses,
-    int? addressId,
+    DeliveryPointStatus? delivery,
+    DeliveryRecipient? Function()? recipient,
     CheckoutQuote? quote,
     bool? placing,
     PlacedOrder? placedOrder,
     CheckoutNotice? notice,
   }) => CheckoutState(
-    addresses: addresses ?? this.addresses,
-    addressId: addressId ?? this.addressId,
+    delivery: delivery ?? this.delivery,
+    recipient: recipient == null ? this.recipient : recipient(),
     quote: quote ?? this.quote,
     placing: placing ?? this.placing,
     placedOrder: placedOrder ?? this.placedOrder,
@@ -54,8 +56,8 @@ class CheckoutState extends Equatable {
 
   @override
   List<Object?> get props => [
-    addresses,
-    addressId,
+    delivery,
+    recipient,
     quote,
     placing,
     placedOrder,
@@ -70,7 +72,7 @@ sealed class CheckoutQuote extends Equatable {
   List<Object?> get props => [];
 }
 
-/// Waiting for the cart or the addresses — nothing to quote yet.
+/// Waiting for the cart or the location — nothing to quote yet.
 final class CheckoutQuotePending extends CheckoutQuote {
   const CheckoutQuotePending();
 }
@@ -79,8 +81,8 @@ final class CheckoutQuoteLoading extends CheckoutQuote {
   const CheckoutQuoteLoading();
 }
 
-/// Can't be quoted until the customer fixes [issue] (e.g. picks an
-/// address with a map pin).
+/// Can't be quoted until the customer fixes [issue] (e.g. sets a
+/// location).
 final class CheckoutQuoteUnavailable extends CheckoutQuote {
   final CheckoutIssue issue;
 
@@ -107,35 +109,6 @@ final class CheckoutQuoteError extends CheckoutQuote {
   final Failure failure;
 
   const CheckoutQuoteError(this.failure);
-
-  @override
-  List<Object?> get props => [failure];
-}
-
-sealed class CheckoutAddresses extends Equatable {
-  const CheckoutAddresses();
-
-  @override
-  List<Object?> get props => [];
-}
-
-final class CheckoutAddressesLoading extends CheckoutAddresses {
-  const CheckoutAddressesLoading();
-}
-
-final class CheckoutAddressesLoaded extends CheckoutAddresses {
-  final List<Address> items;
-
-  const CheckoutAddressesLoaded(this.items);
-
-  @override
-  List<Object?> get props => [items];
-}
-
-final class CheckoutAddressesError extends CheckoutAddresses {
-  final Failure failure;
-
-  const CheckoutAddressesError(this.failure);
 
   @override
   List<Object?> get props => [failure];

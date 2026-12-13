@@ -13,8 +13,8 @@ Future<void> initCheckoutFeatureInjection() async {
   ServiceLocator.instance.registerFactory<CheckoutCubit>(
     () => CheckoutCubit(
       checkoutRepository: ServiceLocator.instance(),
-      addressRepository: ServiceLocator.instance(),
-      catalogRepository: ServiceLocator.instance(),
+      deliveryPointRepository: ServiceLocator.instance(),
+      locationRepository: ServiceLocator.instance(),
     ),
   );
 

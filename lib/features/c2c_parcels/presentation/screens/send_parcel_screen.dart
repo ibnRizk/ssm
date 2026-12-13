@@ -158,11 +158,20 @@ class _CategorySelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return BlocSelector<SendParcelCubit, SendParcelState, ParcelCategory>(
-      selector: (SendParcelState state) => state.category,
-      builder: (BuildContext context, ParcelCategory category) =>
-          ParcelCategorySelector(
-            selected: category,
+    return BlocSelector<
+      SendParcelCubit,
+      SendParcelState,
+      (ParcelCategory, Map<ParcelCategory, String>)
+    >(
+      selector: (SendParcelState state) =>
+          (state.category, state.categoryNames),
+      builder:
+          (
+            BuildContext context,
+            (ParcelCategory, Map<ParcelCategory, String>) selection,
+          ) => ParcelCategorySelector(
+            selected: selection.$1,
+            names: selection.$2,
             onChanged: context.read<SendParcelCubit>().setCategory,
           ),
     );

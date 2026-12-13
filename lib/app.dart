@@ -11,7 +11,7 @@ import 'config/routes/app_routes.dart';
 import 'core/session/session_cubit.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/theme_cubit.dart';
-import 'features/addresses/presentation/cubit/delivery_location_cubit.dart';
+import 'core/location/delivery_location_cubit.dart';
 import 'injection_container.dart';
 
 /// Set this to your Figma frame size. Every `.w/.h/.sp/.r` is relative to it.

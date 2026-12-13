@@ -13,9 +13,9 @@ const int defaultModuleId = 1;
 abstract class ZoneRepository {
   /// The zone to scope requests to. The first call of each launch resolves
   /// it again, so a zone the customer has since moved out of can't stick:
-  /// the address the customer picked, else the zone at the device's live
-  /// location, else (location unavailable) the most recent saved address's.
-  /// A [LocationFailure] when there's no location and no saved address, a
+  /// the map pin the customer picked, else the zone at the device's live
+  /// location. A [LocationFailure] when there's neither (the customer can
+  /// then pick on the map), a
   /// [ZoneUnavailableFailure] when the location is outside every zone.
   /// Offline, a saved zone is kept.
   Future<Either<Failure, List<int>>> ensureZoneIds();

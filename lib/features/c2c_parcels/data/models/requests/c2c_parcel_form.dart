@@ -21,7 +21,7 @@ class C2cParcelForm {
       'category': d.request.category.name,
       'weight_kg': '${d.request.weightKg}',
       'is_fragile': d.request.isFragile ? '1' : '0',
-      'title': d.title.trim(),
+      ..._optional('title', d.title),
       ..._optional('description', d.description),
       if (d.declaredValue case final double value)
         'declared_value': formatAmount(value),
@@ -61,7 +61,7 @@ class C2cParcelForm {
       <String, String>{
         '${prefix}_name': contact.name.trim(),
         '${prefix}_phone': contact.phone.trim(),
-        '${prefix}_address': contact.address.trim(),
+        ..._optional('${prefix}_address', contact.address),
         '${prefix}_latitude': '${contact.location.latitude}',
         '${prefix}_longitude': '${contact.location.longitude}',
         ..._optional('${prefix}_building', contact.building),

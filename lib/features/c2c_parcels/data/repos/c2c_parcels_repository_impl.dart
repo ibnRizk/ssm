@@ -23,6 +23,10 @@ class C2cParcelsRepositoryImpl implements C2cParcelsRepository {
   static const int defaultPageSize = 15;
 
   @override
+  Future<Either<Failure, List<ParcelCategoryOption>>> getCategories() =>
+      safeApiCall(remote.getCategories);
+
+  @override
   Future<Either<Failure, C2cParcelQuote>> getQuote(C2cQuoteRequest request) =>
       safeApiCall(() => remote.getQuote(request));
 

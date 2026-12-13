@@ -10,6 +10,26 @@ import '../../domain/entities/c2c_parcel_status.dart';
 /// Numbers may arrive as strings, so every read is lenient, and a field the
 /// screens can do without is left null rather than failing the response.
 abstract final class C2cParcelModels {
+  /// `GET /categories` → `{ data: [{ key, name, extra_fee, is_fragile }] }`.
+  /// Rows with a key the app doesn't know, or without a name, are skipped.
+  /// Throws [ServerException] without a `data` list.
+  static List<ParcelCategoryOption> categoriesFromJson(dynamic json) {
+    final dynamic list = json is Map ? json['data'] : null;
+    if (list is! List) throw const ServerException();
+    return <ParcelCategoryOption>[
+      for (final dynamic row in list)
+        if (row is Map)
+          if ((_category(jsonString(row['key'])), jsonString(row['name']))
+              case (final ParcelCategory category, final String name))
+            ParcelCategoryOption(
+              category: category,
+              name: name,
+              extraFee: jsonDouble(row['extra_fee']) ?? 0,
+              isFragile: jsonBool(row['is_fragile']) ?? false,
+            ),
+    ];
+  }
+
   /// `GET /`, `GET /recipient` → `{ data: [...], total_size, limit,
   /// offset }`. Throws [ServerException] without a `data` list. The viewer's
   /// role on every row is the one [box] implies.
@@ -86,6 +106,9 @@ abstract final class C2cParcelModels {
         title: jsonString(parcel['title']),
         description: jsonString(parcel['description']),
         category: _category(jsonString(parcel['category'])),
+        categoryLabel: jsonString(
+          parcel['category_label'] ?? data['category_label'],
+        ),
         weightKg: jsonDouble(parcel['weight_kg']),
         isFragile: jsonBool(parcel['is_fragile']) ?? false,
         declaredValue: jsonDouble(parcel['declared_value']),

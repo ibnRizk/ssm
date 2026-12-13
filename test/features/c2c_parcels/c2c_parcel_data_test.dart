@@ -239,6 +239,37 @@ void main() {
         throwsA(isA<ServerException>()),
       );
     });
+
+    test('reads category_label from the parcel object', () {
+      final C2cParcelDetails parcel = C2cParcelModels.detailsFromJson(
+        <String, dynamic>{
+          'data': <String, dynamic>{
+            'id': 5,
+            'parcel': <String, dynamic>{
+              'category': 'small',
+              'category_label': 'Small Parcel',
+            },
+          },
+        },
+      );
+
+      expect(parcel.item.categoryLabel, 'Small Parcel');
+    });
+
+    test('falls back to top-level data category_label when missing from parcel',
+        () {
+      final C2cParcelDetails parcel = C2cParcelModels.detailsFromJson(
+        <String, dynamic>{
+          'data': <String, dynamic>{
+            'id': 5,
+            'parcel': <String, dynamic>{'category': 'large'},
+            'category_label': 'Large Parcel (top)',
+          },
+        },
+      );
+
+      expect(parcel.item.categoryLabel, 'Large Parcel (top)');
+    });
   });
 
   group('C2cParcelModels.pageFromJson', () {
@@ -430,6 +461,80 @@ void main() {
       });
     });
 
+    test('omits title when null', () {
+      final C2cParcelDraft d = C2cParcelDraft(
+        request: _request,
+        sender: const C2cContact(
+          name: 'Sara',
+          phone: '+966500000001',
+          address: '12 St',
+          location: GeoPoint(latitude: 30.0444, longitude: 31.2357),
+        ),
+        recipient: const C2cContact(
+          name: 'Rami',
+          phone: '+966500000002',
+          address: '5 St',
+          location: GeoPoint(latitude: 30.0626, longitude: 31.2497),
+        ),
+        photos: const <C2cParcelPhoto>[],
+        prohibitedItemsAcknowledged: true,
+        // title intentionally omitted → null
+      );
+
+      expect(C2cParcelForm(d).fields.containsKey('title'), isFalse);
+    });
+
+    test('omits sender_address when blank', () {
+      final C2cParcelDraft d = C2cParcelDraft(
+        request: _request,
+        sender: const C2cContact(
+          name: 'Sara',
+          phone: '+966500000001',
+          address: '',
+          location: GeoPoint(latitude: 30.0444, longitude: 31.2357),
+        ),
+        recipient: const C2cContact(
+          name: 'Rami',
+          phone: '+966500000002',
+          address: '5 St',
+          location: GeoPoint(latitude: 30.0626, longitude: 31.2497),
+        ),
+        photos: const <C2cParcelPhoto>[],
+        prohibitedItemsAcknowledged: true,
+      );
+
+      expect(C2cParcelForm(d).fields.containsKey('sender_address'), isFalse);
+    });
+
+    test('omits recipient_address when blank', () {
+      final C2cParcelDraft d = C2cParcelDraft(
+        request: _request,
+        sender: const C2cContact(
+          name: 'Sara',
+          phone: '+966500000001',
+          address: '12 St',
+          location: GeoPoint(latitude: 30.0444, longitude: 31.2357),
+        ),
+        recipient: const C2cContact(
+          name: 'Rami',
+          phone: '+966500000002',
+          address: '  ',
+          location: GeoPoint(latitude: 30.0626, longitude: 31.2497),
+        ),
+        photos: const <C2cParcelPhoto>[],
+        prohibitedItemsAcknowledged: true,
+      );
+
+      expect(C2cParcelForm(d).fields.containsKey('recipient_address'), isFalse);
+    });
+
+    test('includes sender_address and recipient_address when non-blank', () {
+      final Map<String, String> fields = C2cParcelForm(_draft()).fields;
+
+      expect(fields['sender_address'], '12 Tahrir St');
+      expect(fields['recipient_address'], '5 Zamalek St');
+    });
+
     test('`jpg` goes as image/jpeg', () {
       expect(
         C2cParcelForm.mimeSubtype(
@@ -556,6 +661,119 @@ void main() {
 
       expect(consumer.lastPath, ApiEndpoints.c2cParcelsReceived);
       expect(consumer.lastQuery, <String, dynamic>{'limit': 15, 'offset': 2});
+    });
+
+    test('getCategories GETs the categories endpoint and returns options',
+        () async {
+      consumer.response = <String, dynamic>{
+        'data': <dynamic>[
+          <String, dynamic>{'key': 'small', 'name': 'Small Parcel'},
+        ],
+      };
+
+      final List<ParcelCategoryOption> options = await remote.getCategories();
+
+      expect(consumer.lastVerb, 'GET');
+      expect(consumer.lastPath, ApiEndpoints.c2cParcelCategories);
+      expect(options.single.category, ParcelCategory.small);
+      expect(options.single.name, 'Small Parcel');
+    });
+  });
+
+  group('C2cParcelModels.categoriesFromJson', () {
+    test('happy path: returns all known rows with their fields', () {
+      final List<ParcelCategoryOption> options =
+          C2cParcelModels.categoriesFromJson(<String, dynamic>{
+        'data': <dynamic>[
+          <String, dynamic>{
+            'key': 'documents',
+            'name': 'Documents',
+            'extra_fee': 2,
+            'is_fragile': false,
+          },
+          <String, dynamic>{
+            'key': 'fragile',
+            'name': 'Fragile Items',
+            'extra_fee': '5.5',
+            'is_fragile': 1,
+          },
+        ],
+      });
+
+      expect(options.length, 2);
+      expect(
+        options[0],
+        const ParcelCategoryOption(
+          category: ParcelCategory.documents,
+          name: 'Documents',
+          extraFee: 2,
+        ),
+      );
+      expect(
+        options[1],
+        const ParcelCategoryOption(
+          category: ParcelCategory.fragile,
+          name: 'Fragile Items',
+          extraFee: 5.5,
+          isFragile: true,
+        ),
+      );
+    });
+
+    test('skips rows with an unknown category key', () {
+      final List<ParcelCategoryOption> options =
+          C2cParcelModels.categoriesFromJson(<String, dynamic>{
+        'data': <dynamic>[
+          <String, dynamic>{'key': 'giant', 'name': 'Giant'},
+          <String, dynamic>{'key': 'small', 'name': 'Small Parcel'},
+        ],
+      });
+
+      expect(options.length, 1);
+      expect(options.single.category, ParcelCategory.small);
+    });
+
+    test('skips rows with a blank or missing name', () {
+      final List<ParcelCategoryOption> options =
+          C2cParcelModels.categoriesFromJson(<String, dynamic>{
+        'data': <dynamic>[
+          <String, dynamic>{'key': 'medium', 'name': ''},
+          <String, dynamic>{'key': 'large'},
+          <String, dynamic>{'key': 'small', 'name': 'Small'},
+        ],
+      });
+
+      expect(options.length, 1);
+      expect(options.single.category, ParcelCategory.small);
+    });
+
+    test('accepts extra_fee as a numeric string', () {
+      final List<ParcelCategoryOption> options =
+          C2cParcelModels.categoriesFromJson(<String, dynamic>{
+        'data': <dynamic>[
+          <String, dynamic>{
+            'key': 'other',
+            'name': 'Other',
+            'extra_fee': '3.50',
+          },
+        ],
+      });
+
+      expect(options.single.extraFee, 3.5);
+    });
+
+    test('throws ServerException when there is no data list', () {
+      for (final dynamic json in <dynamic>[
+        <String, dynamic>{'message': 'ok'},
+        <String, dynamic>{'data': 'not a list'},
+        null,
+      ]) {
+        expect(
+          () => C2cParcelModels.categoriesFromJson(json),
+          throwsA(isA<ServerException>()),
+          reason: 'expected ServerException for input: $json',
+        );
+      }
     });
   });
 }

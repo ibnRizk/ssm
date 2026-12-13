@@ -27,7 +27,7 @@ class _UnusedPicker implements PrescriptionPickerDataSource {
 PharmacyRequestDraft _draft({
   String? text = 'Vitamin D 50000',
   PrescriptionImage? prescription,
-  GeoPoint? location = const GeoPoint(latitude: 24.71, longitude: 46.68),
+  GeoPoint location = const GeoPoint(latitude: 24.71, longitude: 46.68),
 }) => PharmacyRequestDraft(
   pharmacyStoreId: 4,
   requestText: text,
@@ -102,14 +102,41 @@ void main() {
       });
     });
 
-    test('leaves out a blank text and a missing pin', () {
+    test('omits request_text when the text is blank', () {
       final Map<String, String> fields = PharmacyRequestForm(
-        _draft(text: '  ', location: null),
+        _draft(text: '  '),
+      ).fields;
+
+      expect(fields.keys, isNot(contains('request_text')));
+    });
+
+    test('delivery fields are always present (never omitted)', () {
+      final Map<String, String> fields = PharmacyRequestForm(_draft()).fields;
+
+      expect(fields, containsPair('delivery_address', 'Olaya St 12, Riyadh'));
+      expect(fields, containsPair('latitude', '24.71'));
+      expect(fields, containsPair('longitude', '46.68'));
+    });
+
+    test('recipient fields are omitted when null', () {
+      final Map<String, String> fields = PharmacyRequestForm(
+        const PharmacyRequestDraft(
+          pharmacyStoreId: 4,
+          deliveryAddress: 'Olaya St 12, Riyadh',
+          location: GeoPoint(latitude: 24.71, longitude: 46.68),
+        ),
       ).fields;
 
       expect(
         fields.keys,
-        isNot(containsAll(<String>['request_text', 'latitude', 'longitude'])),
+        isNot(containsAll(<String>['recipient_name', 'recipient_phone'])),
+      );
+    });
+
+    test('never includes customer_address_id', () {
+      expect(
+        PharmacyRequestForm(_draft()).fields.keys,
+        isNot(contains('customer_address_id')),
       );
     });
 

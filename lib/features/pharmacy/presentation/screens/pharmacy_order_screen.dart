@@ -3,7 +3,12 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../../config/routes/app_routes.dart';
+import '../../../../core/delivery/delivery_point_status.dart';
+import '../../../../core/delivery/widgets/delivery_point_card.dart';
+import '../../../../core/delivery/widgets/recipient_sheet.dart';
+import '../../../../core/location/geo_point.dart';
+import '../../../../core/maps/map_place.dart';
+import '../../../../core/maps/widgets/map_pin_picker_sheet.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_dimens.dart';
 import '../../../../core/theme/app_text_styles.dart';
@@ -13,7 +18,6 @@ import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_snack_bar.dart';
 import '../../../../core/widgets/error_text.dart';
 import '../../../../core/widgets/option_picker_sheet.dart';
-import '../../../addresses/domain/entities/address.dart';
 import '../../../catalog/domain/entities/store.dart';
 import '../../domain/entities/prescription_image.dart';
 import '../../domain/repos/pharmacy_repository.dart';
@@ -21,7 +25,6 @@ import '../cubit/pharmacy_order_cubit.dart';
 import '../cubit/pharmacy_order_state.dart';
 import '../utils/pharmacy_messages.dart';
 import '../widgets/pharmacy_attachment_box.dart';
-import '../widgets/pharmacy_dropdown_field.dart';
 import '../widgets/pharmacy_header.dart';
 import '../widgets/pharmacy_request_field.dart';
 import '../widgets/pharmacy_selection_banner.dart';
@@ -104,57 +107,51 @@ class _PharmacyOrderScreenState extends State<PharmacyOrderScreen> {
   }
 }
 
-/// The pharmacy and delivery-address pickers, once there's something to
-/// pick from.
+/// The pharmacy picker, then — once one is chosen — where it delivers to:
+/// the GPS fix or a map pin, checked for that pharmacy, and who receives it.
 class _PharmacyChoices extends StatelessWidget {
   const _PharmacyChoices();
 
   @override
   Widget build(BuildContext context) {
-    final AppColors c = context.colors;
     return BlocBuilder<PharmacyOrderCubit, PharmacyOrderState>(
       buildWhen: (PharmacyOrderState previous, PharmacyOrderState current) =>
           previous.options != current.options ||
-          previous.pharmacyId != current.pharmacyId ||
-          previous.addressId != current.addressId,
-      builder: (BuildContext context, PharmacyOrderState state) =>
-          switch (state.options) {
-            PharmacyOptionsLoading() => Padding(
-              padding: EdgeInsets.symmetric(vertical: AppSpacing.lg.h),
-              child: const Center(child: CircularProgressIndicator()),
+          previous.pharmacyId != current.pharmacyId,
+      builder: (BuildContext context, PharmacyOrderState state) => switch (state
+          .options) {
+        PharmacyOptionsLoading() => Padding(
+          padding: EdgeInsets.symmetric(vertical: AppSpacing.lg.h),
+          child: const Center(child: CircularProgressIndicator()),
+        ),
+        PharmacyOptionsError(:final failure) => ErrorText(
+          message: failure.userMessage,
+          margin: EdgeInsets.zero,
+          onRetry: () => context.read<PharmacyOrderCubit>().loadOptions(),
+        ),
+        PharmacyOptionsLoaded(:final pharmacies) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            PharmacySelectionBanner(
+              selectedName: state.selectedPharmacy?.name,
+              onTap: () => _pickPharmacy(context, pharmacies, state),
             ),
-            PharmacyOptionsError(:final failure) => ErrorText(
-              message: failure.userMessage,
-              margin: EdgeInsets.zero,
-              onRetry: () => context.read<PharmacyOrderCubit>().loadOptions(),
+            SizedBox(height: AppSpacing.lg.h),
+            Text(
+              Strings.pharmacyAddressLabel,
+              style: AppTextStyles.body(color: context.colors.textSecondary),
             ),
-            PharmacyOptionsLoaded(:final pharmacies, :final addresses) =>
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: <Widget>[
-                  PharmacySelectionBanner(
-                    selectedName: state.selectedPharmacy?.name,
-                    onTap: () => _pickPharmacy(context, pharmacies, state),
-                  ),
-                  SizedBox(height: AppSpacing.lg.h),
-                  Text(
-                    Strings.pharmacyAddressLabel,
-                    style: AppTextStyles.body(color: c.textSecondary),
-                  ),
-                  SizedBox(height: AppSpacing.xs.h),
-                  PharmacyDropdownField(
-                    label: switch (state.selectedAddress) {
-                      final Address address => address.address,
-                      null when addresses.isEmpty => Strings.pharmacyAddAddress,
-                      null => Strings.pharmacyAddressPlaceholder,
-                    },
-                    onTap: addresses.isEmpty
-                        ? () => _addAddress(context)
-                        : () => _pickAddress(context, addresses, state),
-                  ),
-                ],
-              ),
-          },
+            SizedBox(height: AppSpacing.xs.h),
+            if (state.pharmacyId == null)
+              Text(
+                Strings.pharmacyChoosePharmacyFirst,
+                style: AppTextStyles.caption(color: context.colors.textHint),
+              )
+            else
+              const _DeliveryLocation(),
+          ],
+        ),
+      },
     );
   }
 
@@ -178,37 +175,53 @@ class _PharmacyChoices extends StatelessWidget {
           ),
       ],
     );
-    if (picked != null) cubit.selectPharmacy(picked);
+    if (picked != null) await cubit.selectPharmacy(picked);
+  }
+}
+
+class _DeliveryLocation extends StatelessWidget {
+  const _DeliveryLocation();
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocBuilder<PharmacyOrderCubit, PharmacyOrderState>(
+      buildWhen: (PharmacyOrderState previous, PharmacyOrderState current) =>
+          previous.delivery != current.delivery ||
+          previous.recipient != current.recipient,
+      builder: (BuildContext context, PharmacyOrderState state) {
+        final PharmacyOrderCubit cubit = context.read<PharmacyOrderCubit>();
+        return DeliveryPointCard(
+          status: state.delivery,
+          recipient: state.recipient,
+          onUseCurrentLocation: cubit.useCurrentLocation,
+          onPickOnMap: () =>
+              _pickOnMap(context, state.delivery.point?.location),
+          onChangeRecipient: () => _changeRecipient(context, state.recipient),
+        );
+      },
+    );
   }
 
-  Future<void> _pickAddress(
+  /// Opens on the current spot, so a small correction is a small drag.
+  Future<void> _pickOnMap(BuildContext context, GeoPoint? initial) async {
+    final PharmacyOrderCubit cubit = context.read<PharmacyOrderCubit>();
+    final ResolvedPlace? place = await MapPinPickerSheet.show(
+      context,
+      initial: initial,
+    );
+    if (place != null) await cubit.usePin(place.point);
+  }
+
+  Future<void> _changeRecipient(
     BuildContext context,
-    List<Address> addresses,
-    PharmacyOrderState state,
+    DeliveryRecipient? current,
   ) async {
     final PharmacyOrderCubit cubit = context.read<PharmacyOrderCubit>();
-    final int? picked = await OptionPickerSheet.show(
+    final RecipientChoice? choice = await RecipientSheet.show(
       context,
-      title: Strings.pharmacyAddressLabel,
-      emptyText: Strings.pharmacyAddAddress,
-      selectedId: state.addressId,
-      options: <PickerOption>[
-        for (final Address address in addresses)
-          PickerOption(
-            id: address.id,
-            title: address.address,
-            subtitle: address.contactPersonName,
-          ),
-      ],
+      initial: current,
     );
-    if (picked != null) cubit.selectAddress(picked);
-  }
-
-  /// Add Address pops `true` on save — then the new address is offered.
-  Future<void> _addAddress(BuildContext context) async {
-    final PharmacyOrderCubit cubit = context.read<PharmacyOrderCubit>();
-    final bool? added = await context.push<bool>(AppRoutes.addAddress);
-    if (added ?? false) await cubit.loadOptions();
+    if (choice != null) cubit.setRecipient(choice.recipient);
   }
 }
 

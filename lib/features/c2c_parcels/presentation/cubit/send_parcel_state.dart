@@ -17,6 +17,10 @@ class SendParcelState extends Equatable {
   final String? pickupAddress;
   final String? dropoffAddress;
   final ParcelCategory category;
+
+  /// The server's name for each parcel type; a type missing here (or
+  /// before the list loads, or when it failed) shows the app's own label.
+  final Map<ParcelCategory, String> categoryNames;
   final bool isFragile;
 
   /// The end whose GPS position is being read; null when idle.
@@ -34,6 +38,7 @@ class SendParcelState extends Equatable {
     this.pickupAddress,
     this.dropoffAddress,
     this.category = ParcelCategory.medium,
+    this.categoryNames = const <ParcelCategory, String>{},
     this.isFragile = false,
     this.locating,
     this.quote = const QuoteIdle(),
@@ -56,6 +61,7 @@ class SendParcelState extends Equatable {
     String? Function()? pickupAddress,
     String? Function()? dropoffAddress,
     ParcelCategory? category,
+    Map<ParcelCategory, String>? categoryNames,
     bool? isFragile,
     ParcelEnd? Function()? locating,
     QuoteStatus? quote,
@@ -68,6 +74,7 @@ class SendParcelState extends Equatable {
         ? this.dropoffAddress
         : dropoffAddress(),
     category: category ?? this.category,
+    categoryNames: categoryNames ?? this.categoryNames,
     isFragile: isFragile ?? this.isFragile,
     locating: locating == null ? this.locating : locating(),
     quote: quote ?? this.quote,
@@ -81,6 +88,7 @@ class SendParcelState extends Equatable {
     pickupAddress,
     dropoffAddress,
     category,
+    categoryNames,
     isFragile,
     locating,
     quote,

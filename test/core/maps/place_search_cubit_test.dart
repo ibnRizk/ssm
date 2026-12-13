@@ -191,6 +191,28 @@ void main() {
 
       expect(cubit.state.selection, isNull);
     });
+
+    test(
+      'a suggestion with a point emits a selection immediately without a '
+      'details lookup',
+      () async {
+        const PlaceSuggestion locatedRow = PlaceSuggestion(
+          placeId: 'p2',
+          title: 'Al Salam',
+          subtitle: 'Turbah',
+          point: _mall,
+        );
+
+        unawaited(cubit.select(locatedRow));
+        await pumpEventQueue();
+
+        expect(repository.detailsRequests, isEmpty,
+            reason: 'placeDetails must not be called when point is known');
+        expect(cubit.state.address, 'Al Salam, Turbah');
+        expect(cubit.state.selection?.place.point, _mall);
+        expect(cubit.state.selection?.place.address, 'Al Salam, Turbah');
+      },
+    );
   });
 
   group('pinMoved', () {

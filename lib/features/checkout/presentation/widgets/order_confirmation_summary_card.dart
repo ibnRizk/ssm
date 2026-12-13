@@ -102,6 +102,22 @@ class _Breakdown extends StatelessWidget {
               : null,
           valueColor: quote.freeDelivery ? c.success : null,
         ),
+        if (quote.productDiscount > 0) ...<Widget>[
+          SizedBox(height: AppSpacing.sm.h),
+          _SummaryRow(
+            label: Strings.checkoutProductDiscountLabel,
+            value: '-${_money(quote.productDiscount)}',
+            valueColor: c.success,
+          ),
+        ],
+        if (quote.firstOrderDiscount > 0) ...<Widget>[
+          SizedBox(height: AppSpacing.sm.h),
+          _SummaryRow(
+            label: Strings.checkoutFirstOrderDiscountLabel,
+            value: '-${_money(quote.firstOrderDiscount)}',
+            valueColor: c.success,
+          ),
+        ],
         if (quote.couponDiscount > 0) ...<Widget>[
           SizedBox(height: AppSpacing.sm.h),
           _SummaryRow(
@@ -134,6 +150,17 @@ class _Breakdown extends StatelessWidget {
             ),
           ],
         ),
+        // order/place would refuse it as it is — say why before it's tried.
+        if (quote.belowMinimumOrder || quote.unavailableCartIds.isNotEmpty)
+          Padding(
+            padding: EdgeInsets.only(top: AppSpacing.sm.h),
+            child: Text(
+              quote.belowMinimumOrder
+                  ? Strings.checkoutBelowMinimum(_money(quote.minimumOrder))
+                  : Strings.checkoutUnavailableItems,
+              style: AppTextStyles.body(color: c.error),
+            ),
+          ),
       ],
     );
   }

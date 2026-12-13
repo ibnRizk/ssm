@@ -232,6 +232,104 @@ void main() {
     });
   });
 
+  group('mapSearch', () {
+    test('sends search_text to mapSearch endpoint and parses data rows', () async {
+      consumer.response = <String, dynamic>{
+        'data': <dynamic>[
+          <String, dynamic>{
+            'place_id': 'p1',
+            'title': 'Turbah Mall',
+            'address': 'King Abdulaziz Rd, Turbah',
+            'full_text': 'Turbah Mall, King Abdulaziz Rd',
+            'latitude': 21.22,
+            'longitude': 41.64,
+          },
+        ],
+      };
+
+      expect(await source.mapSearch('turbah'), const <PlaceSuggestion>[
+        PlaceSuggestion(
+          placeId: 'p1',
+          title: 'Turbah Mall',
+          subtitle: 'King Abdulaziz Rd, Turbah',
+          point: _mall,
+        ),
+      ]);
+      expect(consumer.lastPath, ApiEndpoints.mapSearch);
+      expect(consumer.lastQuery, <String, dynamic>{'search_text': 'turbah'});
+    });
+
+    test('title falls back to full_text when title is absent', () async {
+      consumer.response = <String, dynamic>{
+        'data': <dynamic>[
+          <String, dynamic>{
+            'place_id': 'p1',
+            'full_text': 'Turbah Mall',
+            'address': 'Turbah',
+            'latitude': 21.22,
+            'longitude': 41.64,
+          },
+        ],
+      };
+
+      expect(await source.mapSearch('turbah'), const <PlaceSuggestion>[
+        PlaceSuggestion(
+          placeId: 'p1',
+          title: 'Turbah Mall',
+          subtitle: 'Turbah',
+          point: _mall,
+        ),
+      ]);
+    });
+
+    test('rows missing place_id are skipped', () async {
+      consumer.response = <String, dynamic>{
+        'data': <dynamic>[
+          <String, dynamic>{
+            'title': 'No ID Place',
+            'latitude': 21.22,
+            'longitude': 41.64,
+          },
+        ],
+      };
+
+      expect(await source.mapSearch('turbah'), isEmpty);
+    });
+
+    test('rows missing both title and full_text are skipped', () async {
+      consumer.response = <String, dynamic>{
+        'data': <dynamic>[
+          <String, dynamic>{
+            'place_id': 'p1',
+            'latitude': 21.22,
+            'longitude': 41.64,
+          },
+        ],
+      };
+
+      expect(await source.mapSearch('turbah'), isEmpty);
+    });
+
+    test('rows with invalid coordinates are skipped', () async {
+      consumer.response = <String, dynamic>{
+        'data': <dynamic>[
+          <String, dynamic>{
+            'place_id': 'p1',
+            'title': 'No Coords',
+          },
+        ],
+      };
+
+      expect(await source.mapSearch('turbah'), isEmpty);
+    });
+
+    test('no data list in body throws ServerException', () async {
+      consumer.response = <String, dynamic>{'other': 'stuff'};
+
+      expect(source.mapSearch('turbah'), throwsA(isA<ServerException>()));
+    });
+  });
+
   group('route', () {
     test(
       'sends origin_* / destination_* and decodes a Routes polyline',

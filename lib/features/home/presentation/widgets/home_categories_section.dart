@@ -72,8 +72,8 @@ class HomeCategoriesSection extends StatelessWidget {
               _CategoryCard(
                 label: Strings.homePharmacyCategory,
                 featured: true,
-                // A prescription request goes to a saved address — account
-                // based, unlike browsing the pharmacies' stores.
+                // A prescription request needs the customer's token —
+                // account based, unlike browsing the pharmacies' stores.
                 onTap: () async {
                   if (await ensureSignedIn(context) && context.mounted) {
                     context.push(AppRoutes.pharmacyOrder);

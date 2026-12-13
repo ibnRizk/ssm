@@ -31,7 +31,19 @@ class MapsRepositoryImpl implements MapsRepository {
     if (trimmed.isEmpty) {
       return Future.value(const Right(<PlaceSuggestion>[]));
     }
-    return safeApiCall(() => remote.autocomplete(trimmed));
+    return _searchPlaces(trimmed);
+  }
+
+  /// The free server search first; Google's autocomplete only when it
+  /// fails — it needs the server key, so it may well fail too.
+  Future<Either<Failure, List<PlaceSuggestion>>> _searchPlaces(
+    String query,
+  ) async {
+    final Either<Failure, List<PlaceSuggestion>> own = await safeApiCall(
+      () => remote.mapSearch(query),
+    );
+    if (own.isRight()) return own;
+    return safeApiCall(() => remote.autocomplete(query));
   }
 
   @override

@@ -26,6 +26,12 @@ abstract class ApiEndpoints {
   /// `predictions`).
   static const String placeAutocomplete = '$_v1/config/place-api-autocomplete';
 
+  /// `search_text`, `language`; the server's own (free) search — answers
+  /// `{ data: [ { place_id, title, address, full_text, latitude,
+  /// longitude } ] }`, each result already located. Preferred over
+  /// [placeAutocomplete], which needs the Google server key.
+  static const String mapSearch = '$_v1/config/map-search';
+
   /// `placeid`; answers the place with its `location`.
   static const String placeDetails = '$_v1/config/place-api-details';
 
@@ -99,12 +105,9 @@ abstract class ApiEndpoints {
   static const String loyalty = '$_v1/customer/loyalty';
   static const String loyaltyHistory = '$_v1/customer/loyalty/history';
 
-  // --- Addresses ---
-  static const String addressList = '$_v1/customer/address/list';
-  static const String addressAdd = '$_v1/customer/address/add';
-
-  /// Takes the id as the `address_id` query parameter, not a path segment.
-  static const String addressDelete = '$_v1/customer/address/delete';
+  // Saved addresses (`/customer/address/*`) were removed: the server
+  // answers 410 `saved_addresses_removed`. Every delivery carries its own
+  // one-time location instead — see [checkoutCurrentLocation].
 
   // --- Parcels ---
   static const String parcels = '$_v1/customer/parcels';
@@ -119,6 +122,9 @@ abstract class ApiEndpoints {
 
   // --- Customer-to-customer (door-to-door) parcels ---
   static const String c2cParcels = '$_v1/customer/c2c-parcels';
+
+  /// Parcel types with their localized names and extra fees; no login.
+  static const String c2cParcelCategories = '$c2cParcels/categories';
 
   /// Prices a parcel and applies the best eligible parcel plan; answers a
   /// `quote_token` that holds the price for 15 minutes.
@@ -177,6 +183,12 @@ abstract class ApiEndpoints {
 
   /// A DELETE whose `cart_id` goes in the JSON body.
   static const String cartRemoveItem = '$_v1/customer/cart/remove-item';
+
+  // --- Checkout ---
+  /// Checks a one-time delivery pin for a store: zone coverage, the
+  /// address in words, road distance and delivery fee. Saves nothing.
+  static const String checkoutCurrentLocation =
+      '$_v1/customer/checkout/current-location';
 
   // --- Orders (need the zone headers) ---
   /// The authoritative price breakdown, before placing.

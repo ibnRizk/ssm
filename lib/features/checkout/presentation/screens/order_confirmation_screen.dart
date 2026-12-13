@@ -4,18 +4,20 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../config/routes/app_routes.dart';
+import '../../../../core/delivery/delivery_point_status.dart';
+import '../../../../core/delivery/widgets/delivery_point_card.dart';
+import '../../../../core/delivery/widgets/recipient_sheet.dart';
+import '../../../../core/location/geo_point.dart';
+import '../../../../core/maps/map_place.dart';
+import '../../../../core/maps/widgets/map_pin_picker_sheet.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_dimens.dart';
 import '../../../../core/theme/app_text_styles.dart';
-import '../../../../core/utils/failure_message.dart';
 import '../../../../core/utils/money_format.dart';
 import '../../../../core/utils/values/strings.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_snack_bar.dart';
-import '../../../../core/widgets/error_text.dart';
-import '../../../../core/widgets/option_picker_sheet.dart';
 import '../../../../core/widgets/simple_app_bar.dart';
-import '../../../addresses/domain/entities/address.dart';
 import '../../../cart/domain/entities/cart.dart';
 import '../../../cart/presentation/cubit/cart_cubit.dart';
 import '../../../cart/presentation/cubit/cart_state.dart';
@@ -25,7 +27,6 @@ import '../../domain/repos/checkout_repository.dart';
 import '../cubit/checkout_cubit.dart';
 import '../cubit/checkout_state.dart';
 import '../utils/checkout_messages.dart';
-import '../widgets/order_confirmation_address_card.dart';
 import '../widgets/order_confirmation_payment_card.dart';
 import '../widgets/order_confirmation_summary_card.dart';
 
@@ -61,7 +62,7 @@ class OrderConfirmationScreen extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
                 _SectionTitle(Strings.orderConfirmationAddressSectionTitle),
-                const _AddressSection(),
+                const _DeliverySection(),
                 SizedBox(height: AppSpacing.lg.h),
                 _SectionTitle(Strings.orderConfirmationPaymentSectionTitle),
                 const OrderConfirmationPaymentCard(),
@@ -119,73 +120,48 @@ class _SectionTitle extends StatelessWidget {
   }
 }
 
-class _AddressSection extends StatelessWidget {
-  const _AddressSection();
+class _DeliverySection extends StatelessWidget {
+  const _DeliverySection();
 
   @override
   Widget build(BuildContext context) {
     return BlocBuilder<CheckoutCubit, CheckoutState>(
       buildWhen: (CheckoutState previous, CheckoutState current) =>
-          previous.addresses != current.addresses ||
-          previous.addressId != current.addressId,
-      builder: (BuildContext context, CheckoutState state) =>
-          switch (state.addresses) {
-            CheckoutAddressesLoading() => Padding(
-              padding: EdgeInsets.symmetric(vertical: AppSpacing.md.h),
-              child: const Center(child: CircularProgressIndicator()),
-            ),
-            CheckoutAddressesError(:final failure) => ErrorText(
-              message: failure.userMessage,
-              onRetry: () => context.read<CheckoutCubit>().loadAddresses(),
-            ),
-            CheckoutAddressesLoaded(:final List<Address> items) =>
-              switch (state.selectedAddress) {
-                null => OrderConfirmationAddressCard(
-                  title: Strings.checkoutNoAddresses,
-                  actionLabel: Strings.checkoutAddAddress,
-                  onAction: () => _addAddress(context),
-                ),
-                final Address address => OrderConfirmationAddressCard(
-                  title: address.address,
-                  subtitle:
-                      '${address.contactPersonName} · '
-                      '${address.contactPersonNumber}',
-                  actionLabel: Strings.orderConfirmationChangeButton,
-                  onAction: () => _pickAddress(context, items, address.id),
-                ),
-              },
-          },
+          previous.delivery != current.delivery ||
+          previous.recipient != current.recipient,
+      builder: (BuildContext context, CheckoutState state) {
+        final CheckoutCubit cubit = context.read<CheckoutCubit>();
+        return DeliveryPointCard(
+          status: state.delivery,
+          recipient: state.recipient,
+          onUseCurrentLocation: cubit.useCurrentLocation,
+          onPickOnMap: () => _pickOnMap(context, state.deliveryPoint?.location),
+          onChangeRecipient: () => _changeRecipient(context, state.recipient),
+        );
+      },
     );
   }
 
-  Future<void> _pickAddress(
+  /// Opens on the current spot, so a small correction is a small drag.
+  Future<void> _pickOnMap(BuildContext context, GeoPoint? initial) async {
+    final CheckoutCubit cubit = context.read<CheckoutCubit>();
+    final ResolvedPlace? place = await MapPinPickerSheet.show(
+      context,
+      initial: initial,
+    );
+    if (place != null) await cubit.usePin(place.point);
+  }
+
+  Future<void> _changeRecipient(
     BuildContext context,
-    List<Address> addresses,
-    int selectedId,
+    DeliveryRecipient? current,
   ) async {
     final CheckoutCubit cubit = context.read<CheckoutCubit>();
-    final int? picked = await OptionPickerSheet.show(
+    final RecipientChoice? choice = await RecipientSheet.show(
       context,
-      title: Strings.orderConfirmationAddressSectionTitle,
-      selectedId: selectedId,
-      emptyText: Strings.checkoutNoAddresses,
-      options: <PickerOption>[
-        for (final Address address in addresses)
-          PickerOption(
-            id: address.id,
-            title: address.address,
-            subtitle: address.contactPersonName,
-          ),
-      ],
+      initial: current,
     );
-    if (picked != null) cubit.selectAddress(picked);
-  }
-
-  /// Add Address pops `true` on save — then the new address is offered.
-  Future<void> _addAddress(BuildContext context) async {
-    final CheckoutCubit cubit = context.read<CheckoutCubit>();
-    final bool? added = await context.push<bool>(AppRoutes.addAddress);
-    if (added ?? false) await cubit.loadAddresses();
+    if (choice != null) cubit.setRecipient(choice.recipient);
   }
 }
 
@@ -277,9 +253,9 @@ class _CheckoutFeedbackListenerState extends State<_CheckoutFeedbackListener> {
             final VoidCallback? backToStore = _backToStoreAction(context);
             // The store stopped taking orders between the quote and now:
             // the server's message, and the way back to the store.
-            if (notice case CheckoutFailed(:final failure)
-                when backToStore != null &&
-                    isStoreUnavailableRefusal(failure)) {
+            if (notice case CheckoutFailed(
+              :final failure,
+            ) when backToStore != null && isStoreUnavailableRefusal(failure)) {
               _showStoreUnavailable(context, notice.message, backToStore);
               return;
             }

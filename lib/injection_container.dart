@@ -20,6 +20,10 @@ import 'core/api/dio_consumer.dart';
 import 'core/guest/guest_session_local_data_source.dart';
 import 'core/guest/guest_session_manager.dart';
 import 'core/guest/guest_session_remote_data_source.dart';
+import 'core/delivery/delivery_point_remote_data_source.dart';
+import 'core/delivery/delivery_point_repository.dart';
+import 'core/delivery/delivery_point_repository_impl.dart';
+import 'core/location/delivery_location_cubit.dart';
 import 'core/location/device_location_data_source.dart';
 import 'core/location/location_repository.dart';
 import 'core/location/location_repository_impl.dart';
@@ -48,7 +52,6 @@ import 'core/zone/delivery_location_repository.dart';
 import 'core/zone/zone_repository.dart';
 import 'core/zone/zone_repository_impl.dart';
 import 'features/account/account_injection.dart';
-import 'features/addresses/addresses_injection.dart';
 import 'features/auth/auth_injection.dart';
 import 'features/c2c_parcels/c2c_parcels_injection.dart';
 import 'features/cart/cart_injection.dart';
@@ -89,6 +92,7 @@ abstract class ServiceLocator {
     _injectDioConsumer();
     _injectLocation();
     _injectMaps();
+    _injectDeliveryPoint();
     _injectZone();
     _injectPush();
     _injectGuestSession();
@@ -104,7 +108,6 @@ abstract class ServiceLocator {
     await initSplashFeatureInjection();
     await initAuthFeatureInjection();
     await initAccountFeatureInjection();
-    await initAddressesFeatureInjection();
     await initLoyaltyFeatureInjection();
     await initCatalogFeatureInjection();
     await initCartFeatureInjection();
@@ -154,7 +157,7 @@ abstract class ServiceLocator {
   static void _injectDioConsumer() => instance
       .registerLazySingleton<DioConsumer>(() => DioConsumerImpl(client: Dio()));
 
-  /// Device GPS — shared by Add Address and the parcels drop-off.
+  /// Device GPS — shared by checkout, pharmacy, browsing and parcels.
   static void _injectLocation() {
     instance.registerLazySingleton<DeviceLocationDataSource>(
       () => DeviceLocationDataSourceImpl(),
@@ -182,6 +185,17 @@ abstract class ServiceLocator {
     );
   }
 
+  /// One-time delivery pins, checked per store — shared by checkout and
+  /// the pharmacy request.
+  static void _injectDeliveryPoint() {
+    instance.registerLazySingleton<DeliveryPointRemoteDataSource>(
+      () => DeliveryPointRemoteDataSourceImpl(consumer: instance()),
+    );
+    instance.registerLazySingleton<DeliveryPointRepository>(
+      () => DeliveryPointRepositoryImpl(remote: instance()),
+    );
+  }
+
   /// The delivery zone behind the `zoneId` header — shared by every
   /// shopping feature (catalog now; cart and orders next).
   static void _injectZone() {
@@ -201,6 +215,10 @@ abstract class ServiceLocator {
     );
     instance.registerLazySingleton<DeliveryLocationRepository>(
       () => instance<ZoneRepositoryImpl>(),
+    );
+    // App-wide: Home's location selector and the app's resume hook share it.
+    instance.registerLazySingleton<DeliveryLocationCubit>(
+      () => DeliveryLocationCubit(repository: instance()),
     );
   }
 

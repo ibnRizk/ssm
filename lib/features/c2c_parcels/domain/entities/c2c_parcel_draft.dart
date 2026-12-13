@@ -9,6 +9,8 @@ import 'c2c_parcel_status.dart';
 class C2cContact extends Equatable {
   final String name;
   final String phone;
+
+  /// Optional detail: blank lets the server fill it from the pin.
   final String address;
   final GeoPoint location;
   final String? building;
@@ -96,8 +98,9 @@ class C2cParcelDraft extends Equatable {
   final C2cContact sender;
   final C2cContact recipient;
 
-  /// Required by the server, ≤120 characters.
-  final String title;
+  /// Optional, ≤120 characters: the server names an untitled parcel after
+  /// its type (e.g. "طرد - مستندات").
+  final String? title;
   final String? description;
   final double? declaredValue;
   final String? pickupInstructions;
@@ -115,9 +118,9 @@ class C2cParcelDraft extends Equatable {
     required this.request,
     required this.sender,
     required this.recipient,
-    required this.title,
     required this.photos,
     required this.prohibitedItemsAcknowledged,
+    this.title,
     this.description,
     this.declaredValue,
     this.pickupInstructions,

@@ -11,7 +11,6 @@ import '../../domain/entities/c2c_parcel_draft.dart';
 import '../../domain/entities/c2c_parcel_quote.dart';
 import '../../domain/entities/c2c_parcel_status.dart';
 import '../../domain/repos/c2c_parcels_repository.dart';
-import '../utils/c2c_parcel_labels.dart';
 import 'create_parcel_state.dart';
 
 /// What the quote step hands the create step: the priced request and its
@@ -35,10 +34,11 @@ class CreateParcelArgs {
 
 /// The contact and parcel details the form collects — everything in a
 /// [C2cParcelDraft] except what the cubit holds (photos, payment, quote),
-/// the sender's name and phone, which are the signed-in customer's, and
-/// the title, which is the parcel's type.
+/// and the sender's name and phone, which are the signed-in customer's.
+/// The title is left to the server, which names the parcel after its type.
 class CreateParcelForm {
-  /// Building and apartment are written into the address itself.
+  /// Optional detail (building, apartment); blank lets the server use the
+  /// pin's address. The same goes for [recipientAddress].
   final String senderAddress;
   final String recipientName;
   final String recipientPhone;
@@ -69,9 +69,6 @@ class CreateParcelCubit extends Cubit<CreateParcelState> {
   final String Function() newIdempotencyKey;
   final DateTime Function() now;
 
-  /// The parcel's title, from its type — the localized label by default.
-  final String Function(ParcelCategory) titleFor;
-
   /// See [CreateParcelArgs.senderAddress] — the form's starting text; the
   /// customer still checks and completes it.
   final String? suggestedSenderAddress;
@@ -86,7 +83,6 @@ class CreateParcelCubit extends Cubit<CreateParcelState> {
     this.suggestedRecipientAddress,
     this.newIdempotencyKey = uuidV4,
     this.now = DateTime.now,
-    this.titleFor = _categoryLabel,
   }) : super(CreateParcelState(request: request, quote: quote));
 
   /// The key of a create attempt whose outcome is unknown. Kept for the
@@ -224,10 +220,10 @@ class CreateParcelCubit extends Cubit<CreateParcelState> {
     }, (CustomerProfile profile) => profile);
   }
 
-  /// The required title is the chosen type's name (e.g. "مستندات").
-  /// Building, floor and apartment live in each address, and the driver's
-  /// note goes out as `pickup_instructions`; the fields the form no longer
-  /// asks for stay null, which the request leaves out.
+  /// Building, floor and apartment live in each (optional) address, and the
+  /// driver's note goes out as `pickup_instructions`; the title and the
+  /// fields the form no longer asks for stay null, which the request leaves
+  /// out.
   C2cParcelDraft _draftFrom(CreateParcelForm form, CustomerProfile sender) =>
       C2cParcelDraft(
         request: state.request,
@@ -243,7 +239,6 @@ class CreateParcelCubit extends Cubit<CreateParcelState> {
           address: form.recipientAddress.trim(),
           location: state.request.recipient,
         ),
-        title: titleFor(state.request.category),
         declaredValue: form.declaredValue,
         pickupInstructions: form.driverNotes,
         paymentMethod: state.paymentMethod,
@@ -251,8 +246,6 @@ class CreateParcelCubit extends Cubit<CreateParcelState> {
         prohibitedItemsAcknowledged: form.prohibitedItemsAcknowledged,
         quoteToken: state.quote.quoteToken,
       );
-
-  static String _categoryLabel(ParcelCategory category) => category.label;
 
   static bool _isStalePrice(Failure failure) => switch (failure) {
     ConflictFailure(:final String? code) =>

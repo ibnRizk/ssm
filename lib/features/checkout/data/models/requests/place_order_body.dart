@@ -10,6 +10,9 @@ class PlaceOrderBody {
   static const String orderType = 'delivery';
   static const String paymentMethod = 'cash_on_delivery';
 
+  /// Every delivery goes to a one-time location — saved addresses are gone.
+  static const String addressType = 'current_location';
+
   Map<String, dynamic> toJson() => <String, dynamic>{
     'order_type': orderType,
     'payment_method': paymentMethod,
@@ -21,7 +24,11 @@ class PlaceOrderBody {
     'address': request.deliveryAddress,
     'latitude': request.location.latitude.toString(),
     'longitude': request.location.longitude.toString(),
-    'contact_person_name': request.contactPersonName,
-    'contact_person_number': request.contactPersonNumber,
+    'address_type': addressType,
+    // Left out, the server uses the signed-in customer's own.
+    if (request.contactPersonName case final String name)
+      'contact_person_name': name,
+    if (request.contactPersonNumber case final String number)
+      'contact_person_number': number,
   };
 }
