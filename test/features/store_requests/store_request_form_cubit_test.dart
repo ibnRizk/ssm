@@ -86,8 +86,9 @@ class _FakeDeliveryPointRepository
     checkCalls++;
     lastStoreId = storeId;
     await gate?.future;
-    if (failure != null)
+    if (failure != null) {
       return Left<Failure, DeliveryPoint>(failure!);
+    }
     return Right<Failure, DeliveryPoint>(
       DeliveryPoint(
         storeId: storeId,

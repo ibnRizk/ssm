@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+import '../services/local_storage/secure_storage_recovery.dart';
+
 import 'guest_session.dart';
 import 'guest_session_model.dart';
 
@@ -26,7 +28,7 @@ class GuestSessionLocalDataSourceImpl implements GuestSessionLocalDataSource {
 
   @override
   Future<GuestSession?> read() async {
-    final String? raw = await storage.read(key: _key);
+    final String? raw = await storage.readOrRecover(key: _key);
     if (raw == null || raw.isEmpty) return null;
     try {
       return GuestSessionModel.fromJson(jsonDecode(raw));

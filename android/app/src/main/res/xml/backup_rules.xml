@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 6–11 auto-backup (android:fullBackupContent). flutter_secure_storage
+     values are encrypted with a Keystore key that never leaves the device, so
+     a restored copy can't be decrypted (BadPaddingException / BAD_DECRYPT).
+     Everything else is still backed up. -->
+<full-backup-content>
+    <exclude domain="sharedpref" path="FlutterSecureStorage.xml" />
+    <exclude domain="sharedpref" path="FlutterSecureKeyStorage.xml" />
+</full-backup-content>

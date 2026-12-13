@@ -264,8 +264,10 @@ class DioConsumerImpl implements DioConsumer {
       throw InternetConnectionException(message: Strings.noInternetConnection);
     } on DioException catch (error) {
       throw mapDioException(error);
-    } catch (error) {
-      throw ServerException(message: error.toString());
+    } catch (_) {
+      // Anything else (a platform or parsing error) has a technical, often
+      // sensitive message: never let it reach the UI.
+      throw const ServerException();
     }
   }
 }

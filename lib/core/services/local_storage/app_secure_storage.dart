@@ -1,5 +1,7 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+import 'secure_storage_recovery.dart';
+
 abstract class _AppSecureStorageKeys {
   static const String accessToken = 'accessToken';
   static const String deviceToken = 'deviceToken';
@@ -35,9 +37,11 @@ class AppSecureStorageImpl extends AppSecureStorage {
   AppSecureStorageImpl({required super.instance});
 
   //region:: AccessToken
+  /// Null when the stored token can't be decrypted — the session is treated
+  /// as signed out and the corrupt entry is discarded.
   @override
   Future<String?> getAccessToken() =>
-      instance.read(key: _AppSecureStorageKeys.accessToken);
+      instance.readOrRecover(key: _AppSecureStorageKeys.accessToken);
 
   @override
   Future<void> saveAccessToken(String? token) =>
@@ -52,7 +56,7 @@ class AppSecureStorageImpl extends AppSecureStorage {
   //region:: DeviceToken
   @override
   Future<String?> getDeviceToken() =>
-      instance.read(key: _AppSecureStorageKeys.deviceToken);
+      instance.readOrRecover(key: _AppSecureStorageKeys.deviceToken);
 
   @override
   Future<void> saveDeviceToken(String token) =>
