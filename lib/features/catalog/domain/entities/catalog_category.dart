@@ -37,11 +37,11 @@ class CatalogCategory extends Equatable {
     this.orderingMode = CategoryOrderingMode.catalog,
   });
 
-  /// The backend's store type for pharmacies — its requests carry a
-  /// prescription and have their own flow.
+  /// The backend's store type for pharmacies — only for listing them in
+  /// the pharmacy request's picker (`GET /categories/stores/3` stays live
+  /// even when the category is hidden from the app). Never route by it:
+  /// a store's `ordering_mode` / `is_pharmacy` decide what opens.
   static const int pharmacyId = 3;
-
-  bool get isPharmacy => id == pharmacyId;
 
   bool get takesRequests => orderingMode == CategoryOrderingMode.request;
 

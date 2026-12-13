@@ -146,6 +146,39 @@ void main() {
   });
 
   group('StoreModel', () {
+    test('reads ordering_mode and is_pharmacy', () {
+      final Store store = StoreModel.fromJson(<String, dynamic>{
+        'id': 26,
+        'name': 'Al Shifa',
+        'ordering_mode': 'request',
+        'is_pharmacy': true,
+      });
+
+      expect(store.orderingMode, CategoryOrderingMode.request);
+      expect(store.isPharmacy, isTrue);
+    });
+
+    test('an unknown ordering_mode reads as catalog', () {
+      final Store store = StoreModel.fromJson(<String, dynamic>{
+        'id': 26,
+        'name': 'x',
+        'ordering_mode': 'something-new',
+      });
+
+      expect(store.orderingMode, CategoryOrderingMode.catalog);
+    });
+
+    test('without ordering_mode or is_pharmacy: unknown mode, not a pharmacy',
+        () {
+      final Store store = StoreModel.fromJson(<String, dynamic>{
+        'id': 26,
+        'name': 'x',
+      });
+
+      expect(store.orderingMode, isNull);
+      expect(store.isPharmacy, isFalse);
+    });
+
     test('reads the store pin, sent as strings or numbers', () {
       final Store store = StoreModel.fromJson(<String, dynamic>{
         'id': 8,

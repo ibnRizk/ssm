@@ -102,7 +102,7 @@ class RestaurantsScreen extends StatelessWidget {
                 ),
                 sliver: _StoresList(
                   scoped: scoped,
-                  takesRequests: category?.takesRequests ?? false,
+                  categoryTakesRequests: category?.takesRequests ?? false,
                 ),
               ),
             ],
@@ -117,11 +117,14 @@ class _StoresList extends StatelessWidget {
   /// Whether it lists one category's stores, for the empty-list wording.
   final bool scoped;
 
-  /// The category's stores take requests: a store opens the request form
-  /// instead of its catalog.
-  final bool takesRequests;
+  /// The listed category takes requests — used only for a store whose
+  /// payload has no `ordering_mode` of its own.
+  final bool categoryTakesRequests;
 
-  const _StoresList({required this.scoped, required this.takesRequests});
+  const _StoresList({
+    required this.scoped,
+    required this.categoryTakesRequests,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -153,7 +156,7 @@ class _StoresList extends StatelessWidget {
                   onTap: () => openStore(
                     context,
                     stores[i],
-                    takesRequests: takesRequests,
+                    categoryTakesRequests: categoryTakesRequests,
                   ),
                 )
               : LoadMoreFooter(

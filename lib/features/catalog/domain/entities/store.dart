@@ -1,6 +1,7 @@
 import 'package:equatable/equatable.dart';
 
 import '../../../../core/location/geo_point.dart';
+import 'catalog_category.dart';
 
 /// A store (restaurant, pharmacy, …) in the customer's zone.
 class Store extends Equatable {
@@ -42,6 +43,14 @@ class Store extends Equatable {
   /// distance to it. Null when the backend has no pin.
   final GeoPoint? location;
 
+  /// `ordering_mode`, set by the admin; null when the payload doesn't say
+  /// — see [takesRequests].
+  final CategoryOrderingMode? orderingMode;
+
+  /// `is_pharmacy`: its requests carry a prescription and go through the
+  /// pharmacy request flow instead of the general store request.
+  final bool isPharmacy;
+
   const Store({
     required this.id,
     required this.name,
@@ -60,9 +69,21 @@ class Store extends Equatable {
     this.isOpen,
     this.tags = const <String>[],
     this.location,
+    this.orderingMode,
+    this.isPharmacy = false,
   });
 
   bool get hasRating => ratingCount > 0 && rating > 0;
+
+  /// Whether the store is ordered from by request (text / photos priced by
+  /// the merchant) rather than its catalog. The store's own
+  /// [orderingMode] decides; [categoryTakesRequests] — the listing
+  /// category's mode — only stands in when the payload didn't send one.
+  bool takesRequests({bool categoryTakesRequests = false}) =>
+      switch (orderingMode) {
+        null => categoryTakesRequests,
+        final CategoryOrderingMode mode => mode == CategoryOrderingMode.request,
+      };
 
   @override
   List<Object?> get props => [
@@ -83,5 +104,7 @@ class Store extends Equatable {
     isOpen,
     tags,
     location,
+    orderingMode,
+    isPharmacy,
   ];
 }

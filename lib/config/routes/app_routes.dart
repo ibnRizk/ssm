@@ -333,16 +333,25 @@ abstract class AppRoutes {
                   GoRoute(
                     path: 'pharmacy',
                     name: pharmacyOrderName,
-                    builder: (_, __) =>
-                        BlocProvider<PharmacyOrderCubit>(
-                          create: (_) =>
+                    // `extra`: the pharmacy tapped (a [Store]), chosen
+                    // up front; absent, the customer picks one.
+                    builder: (_, GoRouterState state) {
+                      final Object? store = state.extra;
+                      return BlocProvider<PharmacyOrderCubit>(
+                        create: (_) {
+                          final PharmacyOrderCubit cubit =
                               ServiceLocator.instance<
                                   PharmacyOrderCubit
                                 >()
-                                ..loadOptions(),
-                          child:
-                              const PharmacyOrderScreen(),
-                        ),
+                                ..loadOptions();
+                          if (store is Store) {
+                            cubit.selectPharmacy(store.id);
+                          }
+                          return cubit;
+                        },
+                        child: const PharmacyOrderScreen(),
+                      );
+                    },
                   ),
                 ],
               ),

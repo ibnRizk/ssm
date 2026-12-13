@@ -4,7 +4,6 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../config/routes/app_routes.dart';
-import '../../../../core/session/ensure_signed_in.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_decorations.dart';
 import '../../../../core/theme/app_dimens.dart';
@@ -14,15 +13,16 @@ import '../../../../core/widgets/app_network_image.dart';
 import '../../../catalog/domain/entities/catalog_category.dart';
 import '../cubit/home_cubit.dart';
 import '../cubit/home_state.dart';
+import '../utils/category_icon.dart';
 
-/// The zone's categories plus the pharmacy request, in a 3-column grid.
-/// Pharmacy isn't a catalog category — it's its own request flow — so it
-/// keeps the design's distinct light-green "+" card at the end.
+/// The zone's categories, in a 3-column grid. Pharmacy is one of them
+/// (from `GET /categories`) — no fixed card of its own any more; the admin
+/// can hide it from the list without breaking its stores.
 class HomeCategoriesSection extends StatelessWidget {
   const HomeCategoriesSection({super.key});
 
-  /// Two rows of three, the last slot being pharmacy.
-  static const int _maxCategories = 5;
+  /// Three rows of three.
+  static const int _maxCategories = 9;
   static const int _columns = 3;
 
   @override
@@ -57,21 +57,6 @@ class HomeCategoriesSection extends StatelessWidget {
             final String languageCode = Localizations.localeOf(
               context,
             ).languageCode;
-            final List<Widget> cards = <Widget>[
-              for (final CatalogCategory category in categories.take(
-                _maxCategories,
-              ))
-                _CategoryCard(
-                  label: category.nameFor(languageCode),
-                  imageUrl: category.imageUrl,
-                  onTap: () => _openCategory(context, category),
-                ),
-              _CategoryCard(
-                label: Strings.homePharmacyCategory,
-                featured: true,
-                onTap: () => _openPharmacy(context),
-              ),
-            ];
             // `Wrap` with an explicit item width, so a short last row is
             // centered as a group instead of stretched or pushed to a side
             // (which looks unbalanced under RTL).
@@ -85,8 +70,24 @@ class HomeCategoriesSection extends StatelessWidget {
                   spacing: gap,
                   runSpacing: AppSpacing.sm.h,
                   children: <Widget>[
-                    for (final Widget card in cards)
-                      SizedBox(width: itemWidth, child: card),
+                    for (final CatalogCategory category in categories.take(
+                      _maxCategories,
+                    ))
+                      SizedBox(
+                        width: itemWidth,
+                        child: _CategoryCard(
+                          label: category.nameFor(languageCode),
+                          imageUrl: category.imageUrl,
+                          icon: categoryIcon(category),
+                          // Every category lists its stores; each store
+                          // then opens a request or its catalog by its
+                          // own `ordering_mode` (see `openStore`).
+                          onTap: () => context.push(
+                            AppRoutes.categoryStoresPath(category.id),
+                            extra: category,
+                          ),
+                        ),
+                      ),
                   ],
                 );
               },
@@ -98,39 +99,19 @@ class HomeCategoriesSection extends StatelessWidget {
   }
 }
 
-/// A pharmacy taking requests has no catalog to browse: its category opens
-/// the prescription request, like the featured card. Every other category
-/// lists its stores — which open a request form or a catalog, by the
-/// category's ordering mode.
-void _openCategory(BuildContext context, CatalogCategory category) {
-  if (category.isPharmacy && category.takesRequests) {
-    _openPharmacy(context);
-    return;
-  }
-  context.push(AppRoutes.categoryStoresPath(category.id), extra: category);
-}
-
-/// A prescription request needs the customer's token — account based,
-/// unlike browsing the stores.
-Future<void> _openPharmacy(BuildContext context) async {
-  if (await ensureSignedIn(context) && context.mounted) {
-    context.push(AppRoutes.pharmacyOrder);
-  }
-}
-
 class _CategoryCard extends StatelessWidget {
   final String label;
   final String? imageUrl;
 
-  /// Pharmacy gets the distinct light-green / "+" treatment in the design.
-  final bool featured;
+  /// Shown when there's no [imageUrl] or it fails to load.
+  final IconData icon;
   final VoidCallback onTap;
 
   const _CategoryCard({
     required this.label,
+    required this.icon,
     required this.onTap,
     this.imageUrl,
-    this.featured = false,
   });
 
   @override
@@ -140,12 +121,7 @@ class _CategoryCard extends StatelessWidget {
       onTap: onTap,
       child: Container(
         padding: EdgeInsets.symmetric(vertical: AppSpacing.md.h),
-        decoration: featured
-            ? BoxDecoration(
-                color: c.successLight,
-                borderRadius: BorderRadius.circular(AppRadius.lg.r),
-              )
-            : AppDecorations.card(c),
+        decoration: AppDecorations.card(c),
         child: Column(
           children: <Widget>[
             AppNetworkImage(
@@ -154,12 +130,8 @@ class _CategoryCard extends StatelessWidget {
               height: 40.r,
               borderRadius: BorderRadius.circular(20.r),
               fallback: ColoredBox(
-                color: featured ? c.success : c.primaryLight,
-                child: Icon(
-                  featured ? Icons.add : Icons.category_outlined,
-                  color: featured ? Colors.white : c.primary,
-                  size: 20.r,
-                ),
+                color: c.primaryLight,
+                child: Icon(icon, color: c.primary, size: 20.r),
               ),
             ),
             SizedBox(height: AppSpacing.xs.h),

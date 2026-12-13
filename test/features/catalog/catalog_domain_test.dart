@@ -47,6 +47,36 @@ void main() {
     });
   });
 
+  group('Store.takesRequests', () {
+    test('a request store takes requests, even under a catalog category', () {
+      const Store store = Store(
+        id: 1,
+        name: 'A',
+        orderingMode: CategoryOrderingMode.request,
+      );
+
+      expect(store.takesRequests(), isTrue);
+    });
+
+    test('a catalog store opens its catalog, even under a request category',
+        () {
+      const Store store = Store(
+        id: 1,
+        name: 'A',
+        orderingMode: CategoryOrderingMode.catalog,
+      );
+
+      expect(store.takesRequests(categoryTakesRequests: true), isFalse);
+    });
+
+    test('without its own mode, the category decides', () {
+      const Store store = Store(id: 1, name: 'A');
+
+      expect(store.takesRequests(), isFalse);
+      expect(store.takesRequests(categoryTakesRequests: true), isTrue);
+    });
+  });
+
   group('CatalogCategory.nameFor', () {
     const CatalogCategory category = CatalogCategory(
       id: 1,

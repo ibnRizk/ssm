@@ -1,5 +1,6 @@
 import '../../../../core/api/json_readers.dart';
 import '../../../../core/error/exceptions.dart';
+import '../../../catalog/data/models/store_model.dart';
 import '../../domain/entities/store_promotion.dart';
 
 /// A promotion as returned by `GET /stores/featured-promotions`.
@@ -13,6 +14,8 @@ class PromotionModel extends StorePromotion {
     super.storeName,
     super.bannerUrl,
     super.videoUrl,
+    super.orderingMode,
+    super.isPharmacy,
   });
 
   /// Null for an entry that can't be opened (no id, no store) or has nothing
@@ -34,6 +37,15 @@ class PromotionModel extends StorePromotion {
       storeName: storeName,
       bannerUrl: bannerUrl,
       videoUrl: jsonHttpUrl(json['video_url']),
+      // On the nested store; the promotion itself as a fallback.
+      orderingMode: StoreModel.orderingModeFromJson(
+        (store is Map ? store['ordering_mode'] : null) ??
+            json['ordering_mode'],
+      ),
+      isPharmacy:
+          jsonBool(store is Map ? store['is_pharmacy'] : null) ??
+          jsonBool(json['is_pharmacy']) ??
+          false,
     );
   }
 

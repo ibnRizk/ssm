@@ -4,6 +4,7 @@ import 'package:ssm/core/api/api_endpoints.dart';
 import 'package:ssm/core/error/exceptions.dart';
 import 'package:ssm/core/error/failures.dart';
 import 'package:ssm/core/zone/zone_repository.dart';
+import 'package:ssm/features/catalog/domain/entities/catalog_category.dart';
 import 'package:ssm/features/promotions/data/datasources/promotions_remote_data_source.dart';
 import 'package:ssm/features/promotions/data/models/promotion_model.dart';
 import 'package:ssm/features/promotions/data/repos/promotions_repository_impl.dart';
@@ -126,6 +127,34 @@ void main() {
         ),
         isNull,
       );
+    });
+
+    test("reads the nested store's ordering_mode and is_pharmacy", () {
+      final PromotionModel promotion = PromotionModel.tryFromJson(
+        _promotionJson()
+          ..['store'] = <String, dynamic>{
+            'id': 20,
+            'name': 'Mansoura Al Shifa Pharmacy',
+            'ordering_mode': 'request',
+            'is_pharmacy': true,
+          },
+      )!;
+
+      expect(promotion.orderingMode, CategoryOrderingMode.request);
+      expect(promotion.isPharmacy, isTrue);
+    });
+
+    test('falls back to ordering_mode on the promotion itself', () {
+      final PromotionModel promotion = PromotionModel.tryFromJson(
+        _promotionJson()..['ordering_mode'] = 'request',
+      )!;
+
+      expect(promotion.orderingMode, CategoryOrderingMode.request);
+      expect(promotion.isPharmacy, isFalse);
+    });
+
+    test('without ordering_mode the mode is unknown', () {
+      expect(PromotionModel.tryFromJson(_promotionJson())!.orderingMode, isNull);
     });
 
     test('skips a promotion without an id', () {

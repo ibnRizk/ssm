@@ -5,14 +5,14 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:go_router/go_router.dart';
 
-import '../../../../config/routes/app_routes.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_dimens.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/utils/values/strings.dart';
 import '../../../../core/widgets/app_shimmer.dart';
+import '../../../catalog/domain/entities/store.dart';
+import '../../../store_requests/presentation/utils/open_store.dart';
 import '../../domain/entities/store_promotion.dart';
 import '../cubit/promotions_cubit.dart';
 import '../cubit/promotions_state.dart';
@@ -272,8 +272,17 @@ class _PromotionCard extends StatelessWidget {
       excludeSemantics: true,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: () =>
-            context.push(AppRoutes.storeDetailsPath(promotion.storeId)),
+        // Through the shared router, so a request-based store (or a
+        // pharmacy) opens its request screen, not a catalog.
+        onTap: () => openStore(
+          context,
+          Store(
+            id: promotion.storeId,
+            name: promotion.storeName ?? Strings.featuredStore,
+            orderingMode: promotion.orderingMode,
+            isPharmacy: promotion.isPharmacy,
+          ),
+        ),
         child: ClipRRect(
           borderRadius: _SliderLayout.cardRadius,
           child: ColoredBox(

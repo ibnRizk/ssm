@@ -1,8 +1,10 @@
 import '../../../../core/api/json_readers.dart';
 import '../../../../core/error/exceptions.dart';
 import '../../../../core/location/geo_point.dart';
+import '../../domain/entities/catalog_category.dart';
 import '../../domain/entities/catalog_page.dart';
 import '../../domain/entities/store.dart';
+import 'catalog_category_model.dart';
 
 /// A store as returned by the store list, search and details endpoints.
 class StoreModel extends Store {
@@ -24,6 +26,8 @@ class StoreModel extends Store {
     super.isOpen,
     super.tags,
     super.location,
+    super.orderingMode,
+    super.isPharmacy,
   });
 
   /// Null for an entry without an id or name — it can't be opened.
@@ -51,7 +55,18 @@ class StoreModel extends Store {
       isOpen: _isOpen(json),
       tags: _tags(json['cuisine']),
       location: _location(json),
+      orderingMode: orderingModeFromJson(json['ordering_mode']),
+      isPharmacy: jsonBool(json['is_pharmacy']) ?? false,
     );
+  }
+
+  /// Null when absent, so the caller can fall back to the category's mode;
+  /// any other value reads like the category's (`request` or catalog).
+  static CategoryOrderingMode? orderingModeFromJson(dynamic value) {
+    final String? wire = jsonString(value);
+    return wire == null
+        ? null
+        : CatalogCategoryModel.orderingModeFromWire(wire);
   }
 
   /// Both coordinates, in range — `0,0` is an unset pin, not the Gulf of

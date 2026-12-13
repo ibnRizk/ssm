@@ -66,7 +66,7 @@ class HomeStoresSection extends StatelessWidget {
                     onTap: () => openStore(
                       context,
                       stores[i],
-                      takesRequests: requestCategories.contains(
+                      categoryTakesRequests: requestCategories.contains(
                         stores[i].storeCategoryId,
                       ),
                     ),
@@ -80,7 +80,8 @@ class HomeStoresSection extends StatelessWidget {
     );
   }
 
-  /// The store types whose stores take requests instead of a cart.
+  /// The store types whose stores take requests instead of a cart — a
+  /// fallback for a store payload without its own `ordering_mode`.
   static Set<int> _requestCategoryIds(List<CatalogCategory> categories) =>
       <int>{
         for (final CatalogCategory category in categories)

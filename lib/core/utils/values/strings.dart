@@ -326,8 +326,6 @@ abstract class Strings {
   static const String _homeActiveParcelsEmpty = 'home_active_parcels_empty';
   static String get homeActiveParcelsEmpty => _homeActiveParcelsEmpty.tr;
 
-  static const String _homePharmacyCategory = 'home_pharmacy_category';
-  static String get homePharmacyCategory => _homePharmacyCategory.tr;
 
   static const String _homeStoresTitle = 'home_stores_title';
   static String get homeStoresTitle => _homeStoresTitle.tr;
