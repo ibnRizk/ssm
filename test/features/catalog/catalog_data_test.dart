@@ -105,6 +105,44 @@ void main() {
         throwsA(isA<ServerException>()),
       );
     });
+
+    test('ordering_mode request → CategoryOrderingMode.request (takesRequests)', () {
+      final CatalogCategory category = CatalogCategoryModel.listFromJson(
+        <dynamic>[
+          <String, dynamic>{
+            'id': 5,
+            'name': 'Supermarkets',
+            'ordering_mode': 'request',
+          },
+        ],
+      ).single;
+
+      expect(category.orderingMode, CategoryOrderingMode.request);
+      expect(category.takesRequests, isTrue);
+    });
+
+    test('missing ordering_mode defaults to catalog', () {
+      final CatalogCategory category = CatalogCategoryModel.listFromJson(
+        <dynamic>[<String, dynamic>{'id': 5, 'name': 'Supermarkets'}],
+      ).single;
+
+      expect(category.orderingMode, CategoryOrderingMode.catalog);
+      expect(category.takesRequests, isFalse);
+    });
+
+    test('unknown ordering_mode defaults to catalog', () {
+      final CatalogCategory category = CatalogCategoryModel.listFromJson(
+        <dynamic>[
+          <String, dynamic>{
+            'id': 5,
+            'name': 'Supermarkets',
+            'ordering_mode': 'cart',
+          },
+        ],
+      ).single;
+
+      expect(category.orderingMode, CategoryOrderingMode.catalog);
+    });
   });
 
   group('StoreModel', () {

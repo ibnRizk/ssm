@@ -145,4 +145,48 @@ void main() {
       );
     });
   });
+
+  group('NotificationTarget.resolve — store requests', () {
+    test('every entity spelling opens the request', () {
+      for (final String spelling in <String>[
+        'store_request',
+        'StoreRequest',
+        r'App\Models\StoreRequest',
+      ]) {
+        expect(
+          NotificationTarget.resolve(entityType: spelling, entityId: '51'),
+          const StoreRequestTarget(51),
+          reason: spelling,
+        );
+      }
+    });
+
+    test('ssm.store_request.* type with id opens the request', () {
+      for (final String type in <String>[
+        'ssm.store_request.quoted',
+        'ssm.store_request.rejected',
+        'ssm.store_request.expired',
+      ]) {
+        expect(
+          NotificationTarget.resolve(type: type, entityId: '51'),
+          const StoreRequestTarget(51),
+          reason: type,
+        );
+      }
+    });
+
+    test('ssm.store_request.* type without id falls back to InboxTarget', () {
+      expect(
+        NotificationTarget.resolve(type: 'ssm.store_request.quoted'),
+        const InboxTarget(),
+      );
+    });
+
+    test('entity store_request without id falls back to InboxTarget', () {
+      expect(
+        NotificationTarget.resolve(entityType: 'store_request'),
+        const InboxTarget(),
+      );
+    });
+  });
 }
