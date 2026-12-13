@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:go_router/go_router.dart';
-
 import '../../../../config/routes/app_routes.dart';
 import '../../../../core/delivery/delivery_point_status.dart';
 import '../../../../core/delivery/widgets/delivery_point_card.dart';
@@ -59,23 +58,44 @@ class OrderConfirmationScreen extends StatelessWidget {
               AppSpacing.xxl.h,
             ),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+              crossAxisAlignment:
+                  CrossAxisAlignment.stretch,
               children: <Widget>[
-                _SectionTitle(Strings.orderConfirmationAddressSectionTitle),
+                _SectionTitle(
+                  Strings
+                      .orderConfirmationAddressSectionTitle,
+                ),
                 const _DeliverySection(),
                 SizedBox(height: AppSpacing.lg.h),
-                _SectionTitle(Strings.orderConfirmationPaymentSectionTitle),
+                _SectionTitle(
+                  Strings
+                      .orderConfirmationPaymentSectionTitle,
+                ),
                 const OrderConfirmationPaymentCard(),
                 SizedBox(height: AppSpacing.lg.h),
-                _SectionTitle(Strings.orderConfirmationSummarySectionTitle),
-                BlocSelector<CheckoutCubit, CheckoutState, CheckoutQuote>(
-                  selector: (CheckoutState state) => state.quote,
-                  builder: (BuildContext context, CheckoutQuote quote) =>
-                      OrderConfirmationSummaryCard(
+                _SectionTitle(
+                  Strings
+                      .orderConfirmationSummarySectionTitle,
+                ),
+                BlocSelector<
+                  CheckoutCubit,
+                  CheckoutState,
+                  CheckoutQuote
+                >(
+                  selector: (CheckoutState state) =>
+                      state.quote,
+                  builder:
+                      (
+                        BuildContext context,
+                        CheckoutQuote quote,
+                      ) => OrderConfirmationSummaryCard(
                         quote: quote,
-                        onRetry: () =>
-                            context.read<CheckoutCubit>().retryQuote(),
-                        onBackToStore: _backToStoreAction(context),
+                        onRetry: () => context
+                            .read<CheckoutCubit>()
+                            .retryQuote(),
+                        onBackToStore: _backToStoreAction(
+                          context,
+                        ),
                       ),
                 ),
                 SizedBox(height: AppSpacing.lg.h),
@@ -95,7 +115,10 @@ class OrderConfirmationScreen extends StatelessWidget {
 VoidCallback? _backToStoreAction(BuildContext context) {
   final CartState cart = context.read<CartCubit>().state;
   final int? storeId = cart is CartLoaded
-      ? cart.cart.lines.map((CartLine l) => l.storeId).nonNulls.firstOrNull
+      ? cart.cart.lines
+            .map((CartLine l) => l.storeId)
+            .nonNulls
+            .firstOrNull
       : null;
   if (storeId == null) return null;
   return () => GoRouter.of(context)
@@ -114,7 +137,9 @@ class _SectionTitle extends StatelessWidget {
       padding: EdgeInsets.only(bottom: AppSpacing.sm.h),
       child: Text(
         text,
-        style: AppTextStyles.body(color: context.colors.textSecondary),
+        style: AppTextStyles.body(
+          color: context.colors.textSecondary,
+        ),
       ),
     );
   }
@@ -126,29 +151,40 @@ class _DeliverySection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return BlocBuilder<CheckoutCubit, CheckoutState>(
-      buildWhen: (CheckoutState previous, CheckoutState current) =>
-          previous.delivery != current.delivery ||
-          previous.recipient != current.recipient,
+      buildWhen:
+          (CheckoutState previous, CheckoutState current) =>
+              previous.delivery != current.delivery ||
+              previous.recipient != current.recipient,
       builder: (BuildContext context, CheckoutState state) {
-        final CheckoutCubit cubit = context.read<CheckoutCubit>();
+        final CheckoutCubit cubit = context
+            .read<CheckoutCubit>();
         return DeliveryPointCard(
           status: state.delivery,
           recipient: state.recipient,
           onUseCurrentLocation: cubit.useCurrentLocation,
-          onPickOnMap: () => _pickOnMap(context, state.deliveryPoint?.location),
-          onChangeRecipient: () => _changeRecipient(context, state.recipient),
+          onPickOnMap: () => _pickOnMap(
+            context,
+            state.deliveryPoint?.location,
+          ),
+          onChangeRecipient: () =>
+              _changeRecipient(context, state.recipient),
         );
       },
     );
   }
 
   /// Opens on the current spot, so a small correction is a small drag.
-  Future<void> _pickOnMap(BuildContext context, GeoPoint? initial) async {
-    final CheckoutCubit cubit = context.read<CheckoutCubit>();
-    final ResolvedPlace? place = await MapPinPickerSheet.show(
-      context,
-      initial: initial,
-    );
+  Future<void> _pickOnMap(
+    BuildContext context,
+    GeoPoint? initial,
+  ) async {
+    final CheckoutCubit cubit = context
+        .read<CheckoutCubit>();
+    final ResolvedPlace? place =
+        await MapPinPickerSheet.show(
+          context,
+          initial: initial,
+        );
     if (place != null) await cubit.usePin(place.point);
   }
 
@@ -156,12 +192,16 @@ class _DeliverySection extends StatelessWidget {
     BuildContext context,
     DeliveryRecipient? current,
   ) async {
-    final CheckoutCubit cubit = context.read<CheckoutCubit>();
-    final RecipientChoice? choice = await RecipientSheet.show(
-      context,
-      initial: current,
-    );
-    if (choice != null) cubit.setRecipient(choice.recipient);
+    final CheckoutCubit cubit = context
+        .read<CheckoutCubit>();
+    final RecipientChoice? choice =
+        await RecipientSheet.show(
+          context,
+          initial: current,
+        );
+    if (choice != null) {
+      cubit.setRecipient(choice.recipient);
+    }
   }
 }
 
@@ -170,18 +210,23 @@ class _PlaceOrderButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bool placing = context.select<CheckoutCubit, bool>(
-      (CheckoutCubit cubit) => cubit.state.placing,
-    );
+    final bool placing = context
+        .select<CheckoutCubit, bool>(
+          (CheckoutCubit cubit) => cubit.state.placing,
+        );
     // Never without the server's total on screen.
     final bool quoted = context.select<CheckoutCubit, bool>(
-      (CheckoutCubit cubit) => cubit.state.quote is CheckoutQuoteReady,
+      (CheckoutCubit cubit) =>
+          cubit.state.quote is CheckoutQuoteReady,
     );
     // Only a settled cart can be ordered: none still loading, no line
     // mid-change.
     final bool cartReady = context.select<CartCubit, bool>(
       (CartCubit cubit) => switch (cubit.state) {
-        CartLoaded(:final busyLineIds, :final addingItemIds) =>
+        CartLoaded(
+          :final busyLineIds,
+          :final addingItemIds,
+        ) =>
           busyLineIds.isEmpty && addingItemIds.isEmpty,
         _ => false,
       },
@@ -191,9 +236,13 @@ class _PlaceOrderButton extends StatelessWidget {
       isLoading: placing,
       onPressed: cartReady && quoted
           ? () {
-              final CartState cart = context.read<CartCubit>().state;
+              final CartState cart = context
+                  .read<CartCubit>()
+                  .state;
               if (cart is CartLoaded) {
-                context.read<CheckoutCubit>().placeOrder(cart.cart);
+                context.read<CheckoutCubit>().placeOrder(
+                  cart.cart,
+                );
               }
             }
           : null,
@@ -214,7 +263,8 @@ class _CheckoutFeedbackListener extends StatefulWidget {
       _CheckoutFeedbackListenerState();
 }
 
-class _CheckoutFeedbackListenerState extends State<_CheckoutFeedbackListener> {
+class _CheckoutFeedbackListenerState
+    extends State<_CheckoutFeedbackListener> {
   @override
   void initState() {
     super.initState();
@@ -223,7 +273,11 @@ class _CheckoutFeedbackListenerState extends State<_CheckoutFeedbackListener> {
 
   /// Only a settled cart — none loading, no line mid-change.
   static Cart? _settled(CartState state) => switch (state) {
-    CartLoaded(:final cart, :final busyLineIds, :final addingItemIds)
+    CartLoaded(
+      :final cart,
+      :final busyLineIds,
+      :final addingItemIds,
+    )
         when busyLineIds.isEmpty && addingItemIds.isEmpty =>
       cart,
     _ => null,
@@ -240,23 +294,35 @@ class _CheckoutFeedbackListenerState extends State<_CheckoutFeedbackListener> {
     return MultiBlocListener(
       listeners: [
         BlocListener<CartCubit, CartState>(
-          listenWhen: (CartState previous, CartState current) =>
-              _settled(current) != null &&
-              _settled(current) != _settled(previous),
-          listener: (_, CartState state) => _syncCart(state),
+          listenWhen:
+              (CartState previous, CartState current) =>
+                  _settled(current) != null &&
+                  _settled(current) != _settled(previous),
+          listener: (_, CartState state) =>
+              _syncCart(state),
         ),
         BlocListener<CheckoutCubit, CheckoutState>(
-          listenWhen: (CheckoutState previous, CheckoutState current) =>
-              current.notice != null && previous.notice != current.notice,
+          listenWhen:
+              (
+                CheckoutState previous,
+                CheckoutState current,
+              ) =>
+                  current.notice != null &&
+                  previous.notice != current.notice,
           listener: (BuildContext context, CheckoutState state) {
             final CheckoutNotice notice = state.notice!;
-            final VoidCallback? backToStore = _backToStoreAction(context);
+            final VoidCallback? backToStore =
+                _backToStoreAction(context);
             // The store stopped taking orders between the quote and now:
             // the server's message, and the way back to the store.
-            if (notice case CheckoutFailed(
-              :final failure,
-            ) when backToStore != null && isStoreUnavailableRefusal(failure)) {
-              _showStoreUnavailable(context, notice.message, backToStore);
+            if (notice case CheckoutFailed(:final failure)
+                when backToStore != null &&
+                    isStoreUnavailableRefusal(failure)) {
+              _showStoreUnavailable(
+                context,
+                notice.message,
+                backToStore,
+              );
               return;
             }
             showAppSnackBar(
@@ -267,22 +333,35 @@ class _CheckoutFeedbackListenerState extends State<_CheckoutFeedbackListener> {
           },
         ),
         BlocListener<CheckoutCubit, CheckoutState>(
-          listenWhen: (CheckoutState previous, CheckoutState current) =>
-              previous.placedOrder == null && current.placedOrder != null,
-          listener: (BuildContext context, CheckoutState state) {
-            final PlacedOrder order = state.placedOrder!;
-            final String? total = _confirmedTotal(state);
-            showAppSnackBar(
-              context: context,
-              message: total == null
-                  ? Strings.checkoutOrderPlaced
-                  : Strings.checkoutOrderPlacedTotal(total),
-              type: ToastType.success,
-            );
-            GoRouter.of(context)
-              ..go(AppRoutes.home)
-              ..push(AppRoutes.orderTrackingPath(order.id));
-          },
+          listenWhen:
+              (
+                CheckoutState previous,
+                CheckoutState current,
+              ) =>
+                  previous.placedOrder == null &&
+                  current.placedOrder != null,
+          listener:
+              (BuildContext context, CheckoutState state) {
+                final PlacedOrder order =
+                    state.placedOrder!;
+                final String? total = _confirmedTotal(
+                  state,
+                );
+                showAppSnackBar(
+                  context: context,
+                  message: total == null
+                      ? Strings.checkoutOrderPlaced
+                      : Strings.checkoutOrderPlacedTotal(
+                          total,
+                        ),
+                  type: ToastType.success,
+                );
+                GoRouter.of(context)
+                  ..go(AppRoutes.home)
+                  ..push(
+                    AppRoutes.orderTrackingPath(order.id),
+                  );
+              },
         ),
       ],
       child: widget.child,
@@ -315,8 +394,11 @@ class _CheckoutFeedbackListenerState extends State<_CheckoutFeedbackListener> {
 
   /// The placed order's own total; the quote's if the answer left it out.
   static String? _confirmedTotal(CheckoutState state) {
-    if (state.quote case CheckoutQuoteReady(:final OrderQuote quote)) {
-      final double total = state.placedOrder?.totalAmount ?? quote.total;
+    if (state.quote case CheckoutQuoteReady(
+      :final OrderQuote quote,
+    )) {
+      final double total =
+          state.placedOrder?.totalAmount ?? quote.total;
       return '${formatAmount(total)} ${currencySymbol(quote.currency)}';
     }
     return null;
