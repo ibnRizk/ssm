@@ -29,6 +29,8 @@ void openNotificationTarget(
       router.go(AppRoutes.parcels);
     case PharmacyRequestTarget(:final int requestId):
       router.push(AppRoutes.pharmacyRequestPath(requestId));
+    case StoreRequestTarget(:final int requestId):
+      router.push(AppRoutes.storeRequestPath(requestId));
     case SubscriptionsTarget():
       router.go(AppRoutes.subscriptions);
     case InboxTarget():
@@ -43,6 +45,7 @@ IconData notificationTargetIcon(NotificationTarget target) => switch (target) {
   ParcelsTarget() ||
   C2cParcelTarget() => Icons.inventory_2_rounded,
   PharmacyRequestTarget() => Icons.medication_rounded,
+  StoreRequestTarget() => Icons.shopping_basket_rounded,
   SubscriptionsTarget() => Icons.star_rounded,
   InboxTarget() => Icons.notifications_rounded,
 };

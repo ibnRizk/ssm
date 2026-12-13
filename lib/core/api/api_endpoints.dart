@@ -232,6 +232,28 @@ abstract class ApiEndpoints {
   static String pharmacyRequestRejectQuote(int requestId) =>
       '${pharmacyRequest(requestId)}/reject-quote';
 
+  // --- Store requests (categories with `ordering_mode = request`) ---
+  /// POST multipart (photos as `images[]`, `Idempotency-Key` header);
+  /// GET lists the customer's requests.
+  static const String storeRequests = '$_v1/customer/store-requests';
+  static String storeRequest(int requestId) => '$storeRequests/$requestId';
+
+  /// One attached photo (a byte stream, bearer only); [index] is 0-based.
+  static String storeRequestImage(int requestId, int index) =>
+      '${storeRequest(requestId)}/images/$index';
+
+  /// Only while quoted; anything else is a 422
+  /// `store_request_quote_not_actionable`. Accepting answers the new
+  /// order's `order_id` and `total`.
+  static String storeRequestAcceptQuote(int requestId) =>
+      '${storeRequest(requestId)}/accept-quote';
+  static String storeRequestRejectQuote(int requestId) =>
+      '${storeRequest(requestId)}/reject-quote';
+
+  /// Only while pending; else 422 `store_request_not_cancellable`.
+  static String storeRequestCancel(int requestId) =>
+      '${storeRequest(requestId)}/cancel';
+
   // --- Support (public) ---
   /// `business_name`, `phone`, `whatsapp`, `email`, `address`,
   /// `working_hours`, `faqs` — no token needed.

@@ -1,5 +1,9 @@
 import 'package:equatable/equatable.dart';
 
+/// The notification `type`s about a store request (`ssm.store_request.quoted`,
+/// `.rejected`, `.expired`).
+const String storeRequestTypePrefix = 'ssm.store_request.';
+
 /// Where tapping a notification leads — from a push (any app state) or an
 /// inbox row. Resolved from the backend's `entity_type` / `entity_id`, and
 /// the notification `type` when the entity doesn't settle it.
@@ -51,9 +55,14 @@ sealed class NotificationTarget extends Equatable {
       'pharmacyrequest' ||
       'pharmacyrequests' ||
       'ssmpharmacyrequest' => pharmacyRequest(),
+      'storerequest' ||
+      'storerequests' ||
+      'ssmstorerequest' when id != null => StoreRequestTarget(id),
       'subscription' || 'subscriptions' => const SubscriptionsTarget(),
       _ when kind.startsWith('ssm.parcel.') => warehouseParcel(),
       _ when kind.startsWith('ssm.pharmacy.') => pharmacyRequest(),
+      _ when kind.startsWith(storeRequestTypePrefix) && id != null =>
+        StoreRequestTarget(id),
       _ => const InboxTarget(),
     };
   }
@@ -111,6 +120,16 @@ final class PharmacyRequestTarget extends NotificationTarget {
   final int requestId;
 
   const PharmacyRequestTarget(this.requestId);
+
+  @override
+  List<Object?> get props => [requestId];
+}
+
+/// One store request's details — its quote, or why it was declined.
+final class StoreRequestTarget extends NotificationTarget {
+  final int requestId;
+
+  const StoreRequestTarget(this.requestId);
 
   @override
   List<Object?> get props => [requestId];

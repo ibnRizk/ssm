@@ -16,6 +16,7 @@ extension ActivityKindLabels on ActivityKind {
   String get label => switch (this) {
     ActivityKind.order => Strings.ordersKindStore,
     ActivityKind.pharmacyRequest => Strings.ordersKindPharmacy,
+    ActivityKind.storeRequest => Strings.ordersKindStoreRequest,
     ActivityKind.parcel => Strings.ordersKindParcel,
     ActivityKind.c2cParcel => Strings.ordersKindC2cParcel,
   };
@@ -56,6 +57,7 @@ extension ActivityItemLabels on ActivityItem {
   IconData get icon => switch (kind) {
     ActivityKind.order => order?.icon ?? Icons.storefront_rounded,
     ActivityKind.pharmacyRequest => Icons.medication_rounded,
+    ActivityKind.storeRequest => Icons.shopping_basket_rounded,
     ActivityKind.parcel => Icons.inventory_2_rounded,
     ActivityKind.c2cParcel => Icons.local_shipping_rounded,
   };
@@ -64,6 +66,7 @@ extension ActivityItemLabels on ActivityItem {
   (Color, Color) iconColors(AppColors c) => switch (kind) {
     ActivityKind.order => order?.iconColors(c) ?? (c.primaryLight, c.primary),
     ActivityKind.pharmacyRequest => (c.successLight, c.success),
+    ActivityKind.storeRequest => (c.warningLight, c.warning),
     ActivityKind.parcel => (c.secondaryLight, c.secondary),
     ActivityKind.c2cParcel => (c.info.withValues(alpha: 0.12), c.info),
   };

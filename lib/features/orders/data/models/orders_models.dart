@@ -77,6 +77,7 @@ abstract final class OrdersModels {
       switch (value?.toLowerCase().replaceAll('-', '_')) {
         'order' || 'store_order' => ActivityKind.order,
         'pharmacy_request' || 'pharmacy' => ActivityKind.pharmacyRequest,
+        'store_request' => ActivityKind.storeRequest,
         'parcel' || 'warehouse_parcel' || 'admin_parcel' => ActivityKind.parcel,
         'c2c_parcel' || 'c2c' => ActivityKind.c2cParcel,
         _ => null,

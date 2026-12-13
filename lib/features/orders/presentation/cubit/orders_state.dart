@@ -21,7 +21,8 @@ enum ActivityTypeFilter {
 
   bool includes(ActivityKind kind) => switch (this) {
     ActivityTypeFilter.all => true,
-    ActivityTypeFilter.stores => kind == ActivityKind.order,
+    ActivityTypeFilter.stores =>
+      kind == ActivityKind.order || kind == ActivityKind.storeRequest,
     ActivityTypeFilter.pharmacy => kind == ActivityKind.pharmacyRequest,
     ActivityTypeFilter.parcels =>
       kind == ActivityKind.parcel || kind == ActivityKind.c2cParcel,

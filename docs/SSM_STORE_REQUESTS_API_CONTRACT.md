@@ -1,6 +1,6 @@
 # API request: store requests (Supermarket, Sweets, Vegetables, Fruits)
 
-**From:** customer app (`ssm_user`) · **Date:** 13/12/2026 · **Status:** requested, not built yet
+**From:** customer app (`ssm_user`) · **Date:** 13/12/2026 · **Status:** built by the backend (Postman `SSM_STORE_REQUESTS_API_2026-12-13`); implemented in the customer app — see section 8
 
 ## What the customer app needs
 
@@ -162,3 +162,19 @@ The body is always `{"errors":[{"code","message"}]}`, with a localized `message`
 ## 7. Postman
 
 Please add a folder to the Postman collection like folder 6 (pharmacy): submit → merchant price → customer accept → start preparing → ready for pickup. Also cover: an outside-zone pin (422), a catalogue store (422 `store_not_request_based`), and a double accept (422).
+
+## 8. Customer app status (13/12/2026) and open points
+
+The customer app now implements this flow: request form (text, up to 3 photos, one-time delivery pin, optional recipient and note), request details (status, quote, accept / reject while `quoted`, cancel while `pending`), "My Orders" entries with `type: "store_request"`, and notifications `ssm.store_request.*`.
+
+Checked on production (read-only): every endpoint exists, and `GET /categories` sends `ordering_mode`. Please confirm or fix these points before release:
+
+| # | Point | What the app does now | Needed from the backend |
+|---|---|---|---|
+| 1 | Supermarket (2), Fruits & Vegetables (5), Sweets (6) are still `"ordering_mode": "catalog"` | Shows their catalogue, as today | Switch them to `request` in the admin panel when ready |
+| 2 | The photo field is `images` in Postman, `images[]` in this contract | Sends each photo as `images[]` | Confirm that `images[]` (1–3 files) is accepted |
+| 3 | Postman has no example responses | Reads the shapes in sections 2.1–2.4, leniently | Send one real response each for submit (201), `GET /customer/store-requests/{id}` and accept-quote |
+| 4 | `GET /customer/store-requests/{id}` is not in Postman | Uses it for the details screen | Confirm it exists and matches section 2.2 |
+| 5 | Postman's accept-quote has no `Idempotency-Key` | Sends one anyway | Confirm it is honoured (a double tap must never create two orders) |
+| 6 | Stores carry `ssm_store_category_id` but no `ordering_mode` | Stores opened from a category list or the home stores list go to the right flow; a store opened from search or a banner still opens its catalogue | Add `ordering_mode` to store payloads (section 1) |
+| 7 | Orders feed | Opens `type: "store_request"` entries in the new screen | Confirm the feed returns them with `id` or `details_path` |

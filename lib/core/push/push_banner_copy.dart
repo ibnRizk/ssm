@@ -44,6 +44,16 @@ class PushBannerCopy {
                 'تحديث على طلب الصيدلية',
                 'يوجد تحديث جديد على طلب الصيدلية.',
               ),
+      StoreRequestTarget() =>
+        en
+            ? const _Copy(
+                'Store request update',
+                'There is an update on your request to the store.',
+              )
+            : const _Copy(
+                'تحديث على طلبك من المتجر',
+                'يوجد تحديث جديد على طلبك من المتجر.',
+              ),
       SubscriptionsTarget() =>
         en
             ? const _Copy(

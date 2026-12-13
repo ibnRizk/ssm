@@ -9,6 +9,9 @@ enum ActivityKind {
   order,
   pharmacyRequest,
 
+  /// A request to a store whose category takes requests (priced by it).
+  storeRequest,
+
   /// An admin-created warehouse parcel.
   parcel,
 

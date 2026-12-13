@@ -3,7 +3,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../../config/routes/app_routes.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_dimens.dart';
 import '../../../../core/theme/app_text_styles.dart';
@@ -12,6 +11,7 @@ import '../../../../core/widgets/load_more_footer.dart';
 import '../../../../core/location/widgets/location_error_view.dart';
 import '../../../catalog/domain/entities/catalog_category.dart';
 import '../../../catalog/presentation/widgets/store_card.dart';
+import '../../../store_requests/presentation/utils/open_store.dart';
 import '../cubit/stores_cubit.dart';
 import '../cubit/stores_state.dart';
 import '../widgets/restaurant_filter_chips.dart';
@@ -100,7 +100,10 @@ class RestaurantsScreen extends StatelessWidget {
                   AppSpacing.screen.w,
                   AppSpacing.xxl.h,
                 ),
-                sliver: _StoresList(scoped: scoped),
+                sliver: _StoresList(
+                  scoped: scoped,
+                  takesRequests: category?.takesRequests ?? false,
+                ),
               ),
             ],
           ),
@@ -114,7 +117,11 @@ class _StoresList extends StatelessWidget {
   /// Whether it lists one category's stores, for the empty-list wording.
   final bool scoped;
 
-  const _StoresList({required this.scoped});
+  /// The category's stores take requests: a store opens the request form
+  /// instead of its catalog.
+  final bool takesRequests;
+
+  const _StoresList({required this.scoped, required this.takesRequests});
 
   @override
   Widget build(BuildContext context) {
@@ -143,9 +150,10 @@ class _StoresList extends StatelessWidget {
           itemBuilder: (BuildContext context, int i) => i < stores.length
               ? StoreCard(
                   store: stores[i],
-                  onTap: () => context.push(
-                    AppRoutes.storeDetailsPath(stores[i].id),
-                    extra: stores[i],
+                  onTap: () => openStore(
+                    context,
+                    stores[i],
+                    takesRequests: takesRequests,
                   ),
                 )
               : LoadMoreFooter(

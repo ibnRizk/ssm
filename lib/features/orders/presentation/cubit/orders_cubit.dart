@@ -4,6 +4,7 @@ import 'package:dartz/dartz.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/error/failures.dart';
+import '../../../../core/push/notification_target.dart';
 import '../../../../core/realtime/realtime_event.dart';
 import '../../../../core/realtime/realtime_repository.dart';
 import '../../domain/entities/activity_item.dart';
@@ -35,8 +36,11 @@ class OrdersCubit extends Cubit<OrdersState> {
     ParcelStatusChanged() ||
     WarehouseParcelStatusChanged() ||
     RealtimeReconnected() => true,
-    NotificationCreated(:final String? type) =>
-      type?.toLowerCase().startsWith('ssm.pharmacy.') ?? false,
+    NotificationCreated(:final String? type) => switch (type?.toLowerCase()) {
+      final String t =>
+        t.startsWith('ssm.pharmacy.') || t.startsWith(storeRequestTypePrefix),
+      null => false,
+    },
     _ => false,
   };
 

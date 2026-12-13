@@ -7,6 +7,7 @@ import '../../../../core/delivery/delivery_point_status.dart';
 import '../../../../core/error/failures.dart';
 import '../../../../core/location/geo_point.dart';
 import '../../../../core/location/location_repository.dart';
+import '../../../catalog/domain/entities/catalog_category.dart';
 import '../../../catalog/domain/entities/catalog_page.dart';
 import '../../../catalog/domain/entities/store.dart';
 import '../../../catalog/domain/repos/catalog_repository.dart';
@@ -36,7 +37,7 @@ class PharmacyOrderCubit extends Cubit<PharmacyOrderState> {
 
   /// The backend's store category for pharmacies; only its stores are
   /// offered, so a restaurant or bakery can't be picked.
-  static const int pharmacyCategoryId = 3;
+  static const int pharmacyCategoryId = CatalogCategory.pharmacyId;
 
   /// One generous page covers a zone; there's no paging in a picker sheet.
   static const int pharmaciesPageSize = 50;

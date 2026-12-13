@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/maps/route_cubit.dart';
 import '../../core/session/session_cubit.dart';
 import '../../core/session/session_state.dart';
+import '../../core/utils/values/strings.dart';
 import '../../core/widgets/slider_photo.dart';
 import '../../features/account/presentation/cubit/delete_account_cubit.dart';
 import '../../features/account/presentation/cubit/edit_profile_cubit.dart';
@@ -61,6 +62,10 @@ import '../../features/splash/presentation/cubit/splash_cubit.dart';
 import '../../features/splash/presentation/screens/splash_screen.dart';
 import '../../features/subscriptions/presentation/cubit/subscriptions_cubit.dart';
 import '../../features/subscriptions/presentation/screens/subscriptions_screen.dart';
+import '../../features/store_requests/presentation/cubit/store_request_cubit.dart';
+import '../../features/store_requests/presentation/cubit/store_request_form_cubit.dart';
+import '../../features/store_requests/presentation/screens/store_request_form_screen.dart';
+import '../../features/store_requests/presentation/screens/store_request_screen.dart';
 import '../../features/support/presentation/cubit/support_cubit.dart';
 import '../../features/support/presentation/screens/support_screen.dart';
 import '../../injection_container.dart';
@@ -108,6 +113,13 @@ abstract class AppRoutes {
   static const String pharmacyRequest = '/pharmacy-request/:requestId';
   static String pharmacyRequestPath(int requestId) =>
       '/pharmacy-request/$requestId';
+
+  /// The request form for a store whose category takes requests; the
+  /// [Store] travels as `extra`.
+  static const String newStoreRequest = '/store-request-new';
+  static const String storeRequest = '/store-request/:requestId';
+  static String storeRequestPath(int requestId) =>
+      '/store-request/$requestId';
   static const String editProfile = '/edit-profile';
   static const String helpSupport = '/help-support';
   static const String notifications = '/notifications';
@@ -139,6 +151,8 @@ abstract class AppRoutes {
   static const String categoryStoresName = 'categoryStores';
   static const String pharmacyOrderName = 'pharmacyOrder';
   static const String pharmacyRequestName = 'pharmacyRequest';
+  static const String newStoreRequestName = 'newStoreRequest';
+  static const String storeRequestName = 'storeRequest';
   static const String editProfileName = 'editProfile';
   static const String helpSupportName = 'helpSupport';
   static const String notificationsName = 'notifications';
@@ -722,6 +736,59 @@ abstract class AppRoutes {
                   param1: requestId,
                 )..load(),
             child: const PharmacyRequestScreen(),
+          );
+        },
+      ),
+
+      // A request to a store whose category takes requests. Top level, like
+      // `storeDetails`; reached from a store list with the store as `extra`.
+      GoRoute(
+        path: newStoreRequest,
+        name: newStoreRequestName,
+        builder: (_, GoRouterState state) {
+          final Object? store = state.extra;
+          if (store is! Store) {
+            return Scaffold(
+              appBar: AppBar(),
+              body: Center(
+                child: Text(Strings.storeRequestMissingStore),
+              ),
+            );
+          }
+          return BlocProvider<StoreRequestFormCubit>(
+            create: (_) =>
+                ServiceLocator.instance<StoreRequestFormCubit>(
+                  param1: store,
+                )..useCurrentLocation(),
+            child: const StoreRequestFormScreen(),
+          );
+        },
+      ),
+
+      // One sent store request — from "My Orders", a notification or the
+      // sent dialog. Top level, so it opens over any tab.
+      GoRoute(
+        path: storeRequest,
+        name: storeRequestName,
+        builder: (_, GoRouterState state) {
+          final int? requestId = int.tryParse(
+            state.pathParameters['requestId'] ?? '',
+          );
+          if (requestId == null) {
+            return Scaffold(
+              body: Center(
+                child: Text(
+                  'No route found for ${state.uri}',
+                ),
+              ),
+            );
+          }
+          return BlocProvider<StoreRequestCubit>(
+            create: (_) =>
+                ServiceLocator.instance<StoreRequestCubit>(
+                  param1: requestId,
+                )..load(),
+            child: const StoreRequestScreen(),
           );
         },
       ),

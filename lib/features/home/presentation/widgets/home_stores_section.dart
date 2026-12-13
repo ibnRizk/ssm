@@ -8,8 +8,10 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_dimens.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/utils/values/strings.dart';
+import '../../../catalog/domain/entities/catalog_category.dart';
 import '../../../catalog/domain/entities/store.dart';
 import '../../../catalog/presentation/widgets/store_card.dart';
+import '../../../store_requests/presentation/utils/open_store.dart';
 import '../cubit/home_cubit.dart';
 import '../cubit/home_state.dart';
 
@@ -41,10 +43,12 @@ class HomeStoresSection extends StatelessWidget {
           ],
         ),
         SizedBox(height: AppSpacing.lg.h),
-        BlocSelector<HomeCubit, HomeState, List<Store>>(
-          selector: (HomeState state) =>
-              state is HomeLoaded ? state.stores : const <Store>[],
-          builder: (BuildContext context, List<Store> stores) {
+        BlocSelector<HomeCubit, HomeState, (List<Store>, Set<int>)>(
+          selector: (HomeState state) => state is HomeLoaded
+              ? (state.stores, _requestCategoryIds(state.categories))
+              : (const <Store>[], const <int>{}),
+          builder: (BuildContext context, (List<Store>, Set<int>) slice) {
+            final (List<Store> stores, Set<int> requestCategories) = slice;
             if (stores.isEmpty) {
               return Text(
                 Strings.homeStoresEmpty,
@@ -59,9 +63,12 @@ class HomeStoresSection extends StatelessWidget {
                   if (i > 0) SizedBox(height: AppSpacing.lg.h),
                   StoreCard(
                     store: stores[i],
-                    onTap: () => context.push(
-                      AppRoutes.storeDetailsPath(stores[i].id),
-                      extra: stores[i],
+                    onTap: () => openStore(
+                      context,
+                      stores[i],
+                      takesRequests: requestCategories.contains(
+                        stores[i].storeCategoryId,
+                      ),
                     ),
                   ),
                 ],
@@ -72,4 +79,11 @@ class HomeStoresSection extends StatelessWidget {
       ],
     );
   }
+
+  /// The store types whose stores take requests instead of a cart.
+  static Set<int> _requestCategoryIds(List<CatalogCategory> categories) =>
+      <int>{
+        for (final CatalogCategory category in categories)
+          if (category.takesRequests) category.id,
+      };
 }

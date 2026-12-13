@@ -2371,4 +2371,157 @@ abstract class Strings {
 
   static const String _pharmacyChoosePharmacyFirst = 'pharmacy_choose_pharmacy_first';
   static String get pharmacyChoosePharmacyFirst => _pharmacyChoosePharmacyFirst.tr;
+
+  // --- Store requests ---
+  static const String _storeRequestTitle = 'store_request_title';
+  static String get storeRequestTitle => _storeRequestTitle.tr;
+
+  static const String _storeRequestSubtitle = 'store_request_subtitle';
+  static String get storeRequestSubtitle => _storeRequestSubtitle.tr;
+
+  static const String _storeRequestTextLabel = 'store_request_text_label';
+  static String get storeRequestTextLabel => _storeRequestTextLabel.tr;
+
+  static const String _storeRequestTextHint = 'store_request_text_hint';
+  static String get storeRequestTextHint => _storeRequestTextHint.tr;
+
+  static const String _storeRequestPhotosLabel = 'store_request_photos_label';
+  static String get storeRequestPhotosLabel => _storeRequestPhotosLabel.tr;
+
+  static const String _storeRequestAddPhoto = 'store_request_add_photo';
+  static String get storeRequestAddPhoto => _storeRequestAddPhoto.tr;
+
+  static const String _storeRequestTakePhoto = 'store_request_take_photo';
+  static String get storeRequestTakePhoto => _storeRequestTakePhoto.tr;
+
+  static const String _storeRequestChoosePhoto = 'store_request_choose_photo';
+  static String get storeRequestChoosePhoto => _storeRequestChoosePhoto.tr;
+
+  static const String _storeRequestDeliveryLabel = 'store_request_delivery_label';
+  static String get storeRequestDeliveryLabel => _storeRequestDeliveryLabel.tr;
+
+  static const String _storeRequestNoteLabel = 'store_request_note_label';
+  static String get storeRequestNoteLabel => _storeRequestNoteLabel.tr;
+
+  static const String _storeRequestNoteHint = 'store_request_note_hint';
+  static String get storeRequestNoteHint => _storeRequestNoteHint.tr;
+
+  static const String _storeRequestWarning = 'store_request_warning';
+  static String get storeRequestWarning => _storeRequestWarning.tr;
+
+  static const String _storeRequestSubmit = 'store_request_submit';
+  static String get storeRequestSubmit => _storeRequestSubmit.tr;
+
+  static const String _storeRequestIssueNoLocation = 'store_request_issue_no_location';
+  static String get storeRequestIssueNoLocation => _storeRequestIssueNoLocation.tr;
+
+  static const String _storeRequestIssueNoContent = 'store_request_issue_no_content';
+  static String get storeRequestIssueNoContent => _storeRequestIssueNoContent.tr;
+
+  static const String _storeRequestPhotoTooLarge = 'store_request_photo_too_large';
+  static String get storeRequestPhotoTooLarge => _storeRequestPhotoTooLarge.tr;
+
+  static const String _storeRequestPhotoUnsupported = 'store_request_photo_unsupported';
+  static String get storeRequestPhotoUnsupported => _storeRequestPhotoUnsupported.tr;
+
+  static const String _storeRequestSentTitle = 'store_request_sent_title';
+  static String get storeRequestSentTitle => _storeRequestSentTitle.tr;
+
+  static const String _storeRequestSentView = 'store_request_sent_view';
+  static String get storeRequestSentView => _storeRequestSentView.tr;
+
+  static const String _storeRequestMissingStore = 'store_request_missing_store';
+  static String get storeRequestMissingStore => _storeRequestMissingStore.tr;
+
+  static const String _storeRequestDetailsTitle = 'store_request_details_title';
+  static String storeRequestDetailsTitle(String id) =>
+      _storeRequestDetailsTitle.tr.replaceFirst('{id}', id);
+
+  static const String _storeRequestStatusPending = 'store_request_status_pending';
+  static String get storeRequestStatusPending => _storeRequestStatusPending.tr;
+
+  static const String _storeRequestStatusQuoted = 'store_request_status_quoted';
+  static String get storeRequestStatusQuoted => _storeRequestStatusQuoted.tr;
+
+  static const String _storeRequestStatusAccepted = 'store_request_status_accepted';
+  static String get storeRequestStatusAccepted => _storeRequestStatusAccepted.tr;
+
+  static const String _storeRequestStatusRejected = 'store_request_status_rejected';
+  static String get storeRequestStatusRejected => _storeRequestStatusRejected.tr;
+
+  static const String _storeRequestStatusDeclined = 'store_request_status_declined';
+  static String get storeRequestStatusDeclined => _storeRequestStatusDeclined.tr;
+
+  static const String _storeRequestStatusCancelled = 'store_request_status_cancelled';
+  static String get storeRequestStatusCancelled => _storeRequestStatusCancelled.tr;
+
+  static const String _storeRequestPendingBody = 'store_request_pending_body';
+  static String get storeRequestPendingBody => _storeRequestPendingBody.tr;
+
+  static const String _storeRequestQuotedBody = 'store_request_quoted_body';
+  static String get storeRequestQuotedBody => _storeRequestQuotedBody.tr;
+
+  static const String _storeRequestAcceptedBody = 'store_request_accepted_body';
+  static String get storeRequestAcceptedBody => _storeRequestAcceptedBody.tr;
+
+  static const String _storeRequestRejectedBody = 'store_request_rejected_body';
+  static String get storeRequestRejectedBody => _storeRequestRejectedBody.tr;
+
+  static const String _storeRequestDeclinedBody = 'store_request_declined_body';
+  static String get storeRequestDeclinedBody => _storeRequestDeclinedBody.tr;
+
+  static const String _storeRequestCancelledBody = 'store_request_cancelled_body';
+  static String get storeRequestCancelledBody => _storeRequestCancelledBody.tr;
+
+  static const String _storeRequestYourRequest = 'store_request_your_request';
+  static String get storeRequestYourRequest => _storeRequestYourRequest.tr;
+
+  static const String _storeRequestPhotosFailed = 'store_request_photos_failed';
+  static String get storeRequestPhotosFailed => _storeRequestPhotosFailed.tr;
+
+  static const String _storeRequestQuoteTitle = 'store_request_quote_title';
+  static String get storeRequestQuoteTitle => _storeRequestQuoteTitle.tr;
+
+  static const String _storeRequestItemsLabel = 'store_request_items_label';
+  static String get storeRequestItemsLabel => _storeRequestItemsLabel.tr;
+
+  static const String _storeRequestExpires = 'store_request_expires';
+  static String storeRequestExpires(String time) =>
+      _storeRequestExpires.tr.replaceFirst('{time}', time);
+
+  static const String _storeRequestAccept = 'store_request_accept';
+  static String get storeRequestAccept => _storeRequestAccept.tr;
+
+  static const String _storeRequestReject = 'store_request_reject';
+  static String get storeRequestReject => _storeRequestReject.tr;
+
+  static const String _storeRequestRejectTitle = 'store_request_reject_title';
+  static String get storeRequestRejectTitle => _storeRequestRejectTitle.tr;
+
+  static const String _storeRequestRejectBody = 'store_request_reject_body';
+  static String get storeRequestRejectBody => _storeRequestRejectBody.tr;
+
+  static const String _storeRequestCancel = 'store_request_cancel';
+  static String get storeRequestCancel => _storeRequestCancel.tr;
+
+  static const String _storeRequestCancelTitle = 'store_request_cancel_title';
+  static String get storeRequestCancelTitle => _storeRequestCancelTitle.tr;
+
+  static const String _storeRequestCancelBody = 'store_request_cancel_body';
+  static String get storeRequestCancelBody => _storeRequestCancelBody.tr;
+
+  static const String _storeRequestAcceptedToast = 'store_request_accepted_toast';
+  static String get storeRequestAcceptedToast => _storeRequestAcceptedToast.tr;
+
+  static const String _storeRequestRejectedToast = 'store_request_rejected_toast';
+  static String get storeRequestRejectedToast => _storeRequestRejectedToast.tr;
+
+  static const String _storeRequestCancelledToast = 'store_request_cancelled_toast';
+  static String get storeRequestCancelledToast => _storeRequestCancelledToast.tr;
+
+  static const String _storeRequestOutdated = 'store_request_outdated';
+  static String get storeRequestOutdated => _storeRequestOutdated.tr;
+
+  static const String _ordersKindStoreRequest = 'orders_kind_store_request';
+  static String get ordersKindStoreRequest => _ordersKindStoreRequest.tr;
 }

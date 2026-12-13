@@ -1,5 +1,15 @@
 import 'package:equatable/equatable.dart';
 
+/// How customers order from a store type (`ordering_mode`, set by the
+/// admin per category).
+enum CategoryOrderingMode {
+  /// Browse the products and use the cart.
+  catalog,
+
+  /// Send a request (text or photos) for the store to price.
+  request,
+}
+
 /// A store type of the current zone (restaurants, supermarkets, …) — the
 /// stores under it are listed by its [id].
 class CatalogCategory extends Equatable {
@@ -15,13 +25,25 @@ class CatalogCategory extends Equatable {
   /// Null when the backend has no usable image — show an icon instead.
   final String? imageUrl;
 
+  /// [CategoryOrderingMode.catalog] unless the backend says otherwise.
+  final CategoryOrderingMode orderingMode;
+
   const CatalogCategory({
     required this.id,
     required this.name,
     this.nameAr,
     this.nameEn,
     this.imageUrl,
+    this.orderingMode = CategoryOrderingMode.catalog,
   });
+
+  /// The backend's store type for pharmacies — its requests carry a
+  /// prescription and have their own flow.
+  static const int pharmacyId = 3;
+
+  bool get isPharmacy => id == pharmacyId;
+
+  bool get takesRequests => orderingMode == CategoryOrderingMode.request;
 
   /// The name in [languageCode] (`ar` / `en`), else [name]. The cached
   /// [name] was localized for whichever language was active when it was
@@ -35,5 +57,12 @@ class CatalogCategory extends Equatable {
       name;
 
   @override
-  List<Object?> get props => [id, name, nameAr, nameEn, imageUrl];
+  List<Object?> get props => [
+    id,
+    name,
+    nameAr,
+    nameEn,
+    imageUrl,
+    orderingMode,
+  ];
 }

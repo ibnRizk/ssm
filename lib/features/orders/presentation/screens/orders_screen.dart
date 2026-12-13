@@ -202,6 +202,8 @@ class _ActivityTile extends StatelessWidget {
       ActivityKind.order => () => router.push(AppRoutes.orderTrackingPath(id)),
       ActivityKind.pharmacyRequest => () =>
           router.push(AppRoutes.pharmacyRequestPath(id)),
+      ActivityKind.storeRequest => () =>
+          router.push(AppRoutes.storeRequestPath(id)),
       // The details live inside the Parcels tab, with its cubit.
       ActivityKind.parcel => () => router.go(AppRoutes.parcelDetailPath(id)),
       ActivityKind.c2cParcel => () => router.push(AppRoutes.c2cParcelPath(id)),

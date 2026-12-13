@@ -23,6 +23,7 @@ import 'core/guest/guest_session_remote_data_source.dart';
 import 'core/delivery/delivery_point_remote_data_source.dart';
 import 'core/delivery/delivery_point_repository.dart';
 import 'core/delivery/delivery_point_repository_impl.dart';
+import 'core/media/photo_picker_data_source.dart';
 import 'core/location/delivery_location_cubit.dart';
 import 'core/location/device_location_data_source.dart';
 import 'core/location/location_repository.dart';
@@ -66,6 +67,7 @@ import 'features/promotions/promotions_injection.dart';
 import 'features/loyalty/loyalty_injection.dart';
 import 'features/notifications/notifications_injection.dart';
 import 'features/restaurants/restaurants_injection.dart';
+import 'features/store_requests/store_requests_injection.dart';
 import 'features/splash/splash_injection.dart';
 import 'features/subscriptions/subscriptions_injection.dart';
 import 'features/support/support_injection.dart';
@@ -93,6 +95,7 @@ abstract class ServiceLocator {
     _injectLocation();
     _injectMaps();
     _injectDeliveryPoint();
+    _injectMedia();
     _injectZone();
     _injectPush();
     _injectGuestSession();
@@ -118,6 +121,7 @@ abstract class ServiceLocator {
     await initParcelsFeatureInjection();
     await initC2cParcelsFeatureInjection();
     await initPharmacyFeatureInjection();
+    await initStoreRequestsFeatureInjection();
     await initPromotionsFeatureInjection();
     await initRestaurantsFeatureInjection();
     await initSubscriptionsFeatureInjection();
@@ -185,8 +189,15 @@ abstract class ServiceLocator {
     );
   }
 
-  /// One-time delivery pins, checked per store — shared by checkout and
-  /// the pharmacy request.
+  /// The camera and gallery, for photos sent with a request.
+  static void _injectMedia() {
+    instance.registerLazySingleton<PhotoPickerDataSource>(
+      () => PhotoPickerDataSourceImpl(),
+    );
+  }
+
+  /// One-time delivery pins, checked per store — shared by checkout, the
+  /// pharmacy request and store requests.
   static void _injectDeliveryPoint() {
     instance.registerLazySingleton<DeliveryPointRemoteDataSource>(
       () => DeliveryPointRemoteDataSourceImpl(consumer: instance()),

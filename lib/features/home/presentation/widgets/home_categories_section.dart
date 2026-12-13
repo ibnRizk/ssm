@@ -64,21 +64,12 @@ class HomeCategoriesSection extends StatelessWidget {
                 _CategoryCard(
                   label: category.nameFor(languageCode),
                   imageUrl: category.imageUrl,
-                  onTap: () => context.push(
-                    AppRoutes.categoryStoresPath(category.id),
-                    extra: category,
-                  ),
+                  onTap: () => _openCategory(context, category),
                 ),
               _CategoryCard(
                 label: Strings.homePharmacyCategory,
                 featured: true,
-                // A prescription request needs the customer's token —
-                // account based, unlike browsing the pharmacies' stores.
-                onTap: () async {
-                  if (await ensureSignedIn(context) && context.mounted) {
-                    context.push(AppRoutes.pharmacyOrder);
-                  }
-                },
+                onTap: () => _openPharmacy(context),
               ),
             ];
             // `Wrap` with an explicit item width, so a short last row is
@@ -104,6 +95,26 @@ class HomeCategoriesSection extends StatelessWidget {
         ),
       ],
     );
+  }
+}
+
+/// A pharmacy taking requests has no catalog to browse: its category opens
+/// the prescription request, like the featured card. Every other category
+/// lists its stores — which open a request form or a catalog, by the
+/// category's ordering mode.
+void _openCategory(BuildContext context, CatalogCategory category) {
+  if (category.isPharmacy && category.takesRequests) {
+    _openPharmacy(context);
+    return;
+  }
+  context.push(AppRoutes.categoryStoresPath(category.id), extra: category);
+}
+
+/// A prescription request needs the customer's token — account based,
+/// unlike browsing the stores.
+Future<void> _openPharmacy(BuildContext context) async {
+  if (await ensureSignedIn(context) && context.mounted) {
+    context.push(AppRoutes.pharmacyOrder);
   }
 }
 
