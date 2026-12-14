@@ -22,14 +22,8 @@ import 'package:ssm/features/store_requests/presentation/cubit/store_request_for
 // ---------------------------------------------------------------------------
 
 const Store _store = Store(id: 26, name: 'Fresh');
-const GeoPoint _gpsPoint = GeoPoint(
-  latitude: 24.71,
-  longitude: 46.68,
-);
-const GeoPoint _pinPoint = GeoPoint(
-  latitude: 24.72,
-  longitude: 46.69,
-);
+const GeoPoint _gpsPoint = GeoPoint(latitude: 24.71, longitude: 46.68);
+const GeoPoint _pinPoint = GeoPoint(latitude: 24.72, longitude: 46.69);
 
 const PickedPhoto _goodPhoto = PickedPhoto(
   path: '/tmp/good.jpg',
@@ -49,30 +43,24 @@ const PickedPhoto _badTypePhoto = PickedPhoto(
   sizeBytes: 100,
 );
 
-const StoreRequestReceipt _receipt = StoreRequestReceipt(
-  id: 51,
-);
+const StoreRequestReceipt _receipt = StoreRequestReceipt(id: 51);
 
 // ---------------------------------------------------------------------------
 // Hand-written fakes
 // ---------------------------------------------------------------------------
 
-class _FakeLocationRepository
-    implements LocationRepository {
-  Either<Failure, GeoPoint> answer =
-      const Right<Failure, GeoPoint>(_gpsPoint);
+class _FakeLocationRepository implements LocationRepository {
+  Either<Failure, GeoPoint> answer = const Right<Failure, GeoPoint>(_gpsPoint);
   Completer<void>? gate;
 
   @override
-  Future<Either<Failure, GeoPoint>>
-  getCurrentLocation() async {
+  Future<Either<Failure, GeoPoint>> getCurrentLocation() async {
     await gate?.future;
     return answer;
   }
 }
 
-class _FakeDeliveryPointRepository
-    implements DeliveryPointRepository {
+class _FakeDeliveryPointRepository implements DeliveryPointRepository {
   Failure? failure;
   Completer<void>? gate;
   int checkCalls = 0;
@@ -103,8 +91,7 @@ class _FakeDeliveryPointRepository
   }
 }
 
-class _FakeStoreRequestsRepository
-    implements StoreRequestsRepository {
+class _FakeStoreRequestsRepository implements StoreRequestsRepository {
   StoreRequestDraft? submittedDraft;
   String? lastKey;
   int submitCalls = 0;
@@ -113,9 +100,7 @@ class _FakeStoreRequestsRepository
   Either<Failure, StoreRequestReceipt> submitAnswer =
       const Right<Failure, StoreRequestReceipt>(_receipt);
   Either<Failure, List<PickedPhoto>> pickAnswer =
-      const Right<Failure, List<PickedPhoto>>(
-        <PickedPhoto>[],
-      );
+      const Right<Failure, List<PickedPhoto>>(<PickedPhoto>[]);
 
   Completer<void>? submitGate;
 
@@ -141,15 +126,12 @@ class _FakeStoreRequestsRepository
   }
 
   @override
-  Future<Either<Failure, StoreRequestDetails>> getRequest(
-    int requestId,
-  ) => throw UnimplementedError();
+  Future<Either<Failure, StoreRequestDetails>> getRequest(int requestId) =>
+      throw UnimplementedError();
 
   @override
-  Future<Either<Failure, Uint8List>> getImage(
-    int requestId,
-    int index,
-  ) => throw UnimplementedError();
+  Future<Either<Failure, Uint8List>> getImage(int requestId, int index) =>
+      throw UnimplementedError();
 
   @override
   Future<Either<Failure, StoreQuoteAcceptance>> acceptQuote(
@@ -158,9 +140,14 @@ class _FakeStoreRequestsRepository
   }) => throw UnimplementedError();
 
   @override
-  Future<Either<Failure, Unit>> rejectQuote(
-    int requestId,
-  ) => throw UnimplementedError();
+  Future<Either<Failure, Unit>> rejectQuote(int requestId, {String? reason}) =>
+      throw UnimplementedError();
+
+  @override
+  Future<Either<Failure, StoreRequestsPage>> getRequests({
+    required int page,
+    int limit = StoreRequestsRepository.pageSize,
+  }) => throw UnimplementedError();
 
   @override
   Future<Either<Failure, Unit>> cancel(int requestId) =>
@@ -171,8 +158,7 @@ class _FakeStoreRequestsRepository
 // Helpers
 // ---------------------------------------------------------------------------
 
-Future<void> _settle() =>
-    Future<void>.delayed(Duration.zero);
+Future<void> _settle() => Future<void>.delayed(Duration.zero);
 
 void main() {
   late _FakeLocationRepository location;
@@ -195,8 +181,7 @@ void main() {
   tearDown(() => cubit.close());
 
   /// Delivers to a GPS fix via the standard flow.
-  Future<void> setUpDelivery() =>
-      cubit.useCurrentLocation();
+  Future<void> setUpDelivery() => cubit.useCurrentLocation();
 
   // -------------------------------------------------------------------------
   // useCurrentLocation
@@ -208,13 +193,9 @@ void main() {
       () async {
         await cubit.useCurrentLocation();
 
+        expect(cubit.state.delivery, isA<DeliveryPointReady>());
         expect(
-          cubit.state.delivery,
-          isA<DeliveryPointReady>(),
-        );
-        expect(
-          (cubit.state.delivery as DeliveryPointReady)
-              .source,
+          (cubit.state.delivery as DeliveryPointReady).source,
           DeliveryPointSource.currentLocation,
         );
         expect(deliveryPoint.lastStoreId, _store.id);
@@ -223,63 +204,47 @@ void main() {
 
     test('GPS failure emits DeliveryPointFailed', () async {
       location.answer = const Left<Failure, GeoPoint>(
-        LocationFailure(
-          reason: LocationFailureReason.serviceDisabled,
-        ),
+        LocationFailure(reason: LocationFailureReason.serviceDisabled),
       );
 
       await cubit.useCurrentLocation();
 
-      expect(
-        cubit.state.delivery,
-        isA<DeliveryPointFailed>(),
-      );
+      expect(cubit.state.delivery, isA<DeliveryPointFailed>());
     });
 
-    test(
-      'delivery-point check failure emits DeliveryPointFailed',
-      () async {
-        deliveryPoint.failure = const ServerFailure(
-          code: deliveryOutOfZoneCode,
-        );
+    test('delivery-point check failure emits DeliveryPointFailed', () async {
+      deliveryPoint.failure = const ServerFailure(code: deliveryOutOfZoneCode);
 
-        await cubit.useCurrentLocation();
+      await cubit.useCurrentLocation();
 
-        final DeliveryPointFailed failed =
-            cubit.state.delivery as DeliveryPointFailed;
-        expect(failed.outOfZone, isTrue);
-      },
-    );
+      final DeliveryPointFailed failed =
+          cubit.state.delivery as DeliveryPointFailed;
+      expect(failed.outOfZone, isTrue);
+    });
 
-    test(
-      'a stale GPS answer is dropped when a newer call wins',
-      () async {
-        // Gate the first GPS call.
-        final Completer<void> gpsGate = Completer<void>();
-        location.gate = gpsGate;
-        final Future<void> first = cubit
-            .useCurrentLocation();
+    test('a stale GPS answer is dropped when a newer call wins', () async {
+      // Gate the first GPS call.
+      final Completer<void> gpsGate = Completer<void>();
+      location.gate = gpsGate;
+      final Future<void> first = cubit.useCurrentLocation();
 
-        // Let the second call run to completion immediately.
-        location.gate = null;
-        await cubit.useCurrentLocation();
+      // Let the second call run to completion immediately.
+      location.gate = null;
+      await cubit.useCurrentLocation();
 
-        final DeliveryPointStatus afterSecond =
-            cubit.state.delivery;
-        expect(afterSecond, isA<DeliveryPointReady>());
+      final DeliveryPointStatus afterSecond = cubit.state.delivery;
+      expect(afterSecond, isA<DeliveryPointReady>());
 
-        // Release the stale GPS — the guard (_locationSeq mismatch) drops it.
-        gpsGate.complete();
-        await first;
+      // Release the stale GPS — the guard (_locationSeq mismatch) drops it.
+      gpsGate.complete();
+      await first;
 
-        expect(
-          cubit.state.delivery,
-          afterSecond,
-          reason:
-              'stale answer must not overwrite the second result',
-        );
-      },
-    );
+      expect(
+        cubit.state.delivery,
+        afterSecond,
+        reason: 'stale answer must not overwrite the second result',
+      );
+    });
   });
 
   // -------------------------------------------------------------------------
@@ -287,22 +252,15 @@ void main() {
   // -------------------------------------------------------------------------
 
   group('usePin', () {
-    test(
-      'checks the pin and emits DeliveryPointReady(mapPin)',
-      () async {
-        await cubit.usePin(_pinPoint);
+    test('checks the pin and emits DeliveryPointReady(mapPin)', () async {
+      await cubit.usePin(_pinPoint);
 
-        expect(
-          cubit.state.delivery,
-          isA<DeliveryPointReady>(),
-        );
-        expect(
-          (cubit.state.delivery as DeliveryPointReady)
-              .source,
-          DeliveryPointSource.mapPin,
-        );
-      },
-    );
+      expect(cubit.state.delivery, isA<DeliveryPointReady>());
+      expect(
+        (cubit.state.delivery as DeliveryPointReady).source,
+        DeliveryPointSource.mapPin,
+      );
+    });
   });
 
   // -------------------------------------------------------------------------
@@ -322,61 +280,42 @@ void main() {
 
     tearDown(() => sub.cancel());
 
-    test(
-      'reports noDeliveryLocation when delivery is not checked',
-      () async {
-        // Delivery starts as Locating; point.storeId != store.id.
-        await cubit.submit('milk');
-        await _settle();
+    test('reports noDeliveryLocation when delivery is not checked', () async {
+      // Delivery starts as Locating; point.storeId != store.id.
+      await cubit.submit('milk');
+      await _settle();
 
-        expect(
-          notices.single,
-          const StoreRequestIncomplete(
-            1,
-            StoreRequestIssue.noDeliveryLocation,
-          ),
-        );
-        expect(repository.submittedDraft, isNull);
-      },
-    );
+      expect(
+        notices.single,
+        const StoreRequestIncomplete(1, StoreRequestIssue.noDeliveryLocation),
+      );
+      expect(repository.submittedDraft, isNull);
+    });
 
-    test(
-      'reports noContent when text is blank and no photos',
-      () async {
-        await setUpDelivery();
+    test('reports noContent when text is blank and no photos', () async {
+      await setUpDelivery();
 
-        await cubit.submit('   ');
-        await _settle();
+      await cubit.submit('   ');
+      await _settle();
 
-        expect(
-          notices.single,
-          const StoreRequestIncomplete(
-            1,
-            StoreRequestIssue.noContent,
-          ),
-        );
-      },
-    );
+      expect(
+        notices.single,
+        const StoreRequestIncomplete(1, StoreRequestIssue.noContent),
+      );
+    });
 
-    test(
-      'a photo alone satisfies the content requirement',
-      () async {
-        await setUpDelivery();
-        repository.pickAnswer =
-            const Right<Failure, List<PickedPhoto>>(
-              <PickedPhoto>[_goodPhoto],
-            );
-        await cubit.pickPhotos(PhotoSource.gallery);
+    test('a photo alone satisfies the content requirement', () async {
+      await setUpDelivery();
+      repository.pickAnswer = const Right<Failure, List<PickedPhoto>>(
+        <PickedPhoto>[_goodPhoto],
+      );
+      await cubit.pickPhotos(PhotoSource.gallery);
 
-        await cubit.submit('  ');
+      await cubit.submit('  ');
 
-        expect(cubit.state.receipt, _receipt);
-        expect(
-          repository.submittedDraft?.requestText,
-          isNull,
-        );
-      },
-    );
+      expect(cubit.state.receipt, _receipt);
+      expect(repository.submittedDraft?.requestText, isNull);
+    });
   });
 
   // -------------------------------------------------------------------------
@@ -391,8 +330,7 @@ void main() {
 
         await cubit.submit('  2 kg tomatoes  ');
 
-        final StoreRequestDraft? d =
-            repository.submittedDraft;
+        final StoreRequestDraft? d = repository.submittedDraft;
         expect(d?.storeId, _store.id);
         expect(d?.requestText, '2 kg tomatoes');
         expect(d?.deliveryAddress, 'Al Olaya, Riyadh');
@@ -404,46 +342,25 @@ void main() {
       },
     );
 
-    test(
-      'recipient override replaces the delivery-point contact',
-      () async {
-        await setUpDelivery();
-        cubit.setRecipient(
-          const DeliveryRecipient(
-            name: 'Ali Hassan',
-            phone: '+966500000001',
-          ),
-        );
+    test('recipient override replaces the delivery-point contact', () async {
+      await setUpDelivery();
+      cubit.setRecipient(
+        const DeliveryRecipient(name: 'Ali Hassan', phone: '+966500000001'),
+      );
 
-        await cubit.submit('milk');
+      await cubit.submit('milk');
 
-        expect(
-          repository.submittedDraft?.recipientName,
-          'Ali Hassan',
-        );
-        expect(
-          repository.submittedDraft?.recipientPhone,
-          '+966500000001',
-        );
-      },
-    );
+      expect(repository.submittedDraft?.recipientName, 'Ali Hassan');
+      expect(repository.submittedDraft?.recipientPhone, '+966500000001');
+    });
 
-    test(
-      'delivery note is passed through to the draft',
-      () async {
-        await setUpDelivery();
+    test('delivery note is passed through to the draft', () async {
+      await setUpDelivery();
 
-        await cubit.submit(
-          'milk',
-          deliveryNote: 'ring bell',
-        );
+      await cubit.submit('milk', deliveryNote: 'ring bell');
 
-        expect(
-          repository.submittedDraft?.deliveryNote,
-          'ring bell',
-        );
-      },
-    );
+      expect(repository.submittedDraft?.deliveryNote, 'ring bell');
+    });
   });
 
   // -------------------------------------------------------------------------
@@ -464,45 +381,30 @@ void main() {
       );
     });
 
-    test(
-      'key is reused after NetworkFailure (outcome unknown)',
-      () async {
-        await setUpDelivery();
-        repository.submitAnswer =
-            const Left<Failure, StoreRequestReceipt>(
-              NetworkFailure(),
-            );
+    test('key is reused after NetworkFailure (outcome unknown)', () async {
+      await setUpDelivery();
+      repository.submitAnswer = const Left<Failure, StoreRequestReceipt>(
+        NetworkFailure(),
+      );
 
-        await cubit.submit('milk');
-        final String firstKey = repository.lastKey!;
+      await cubit.submit('milk');
+      final String firstKey = repository.lastKey!;
 
-        await cubit.submit('milk');
+      await cubit.submit('milk');
 
-        expect(
-          repository.lastKey,
-          firstKey,
-          reason: 'same key on retry',
-        );
-        expect(
-          keyCount,
-          1,
-          reason: 'newIdempotencyKey called only once',
-        );
-      },
-    );
+      expect(repository.lastKey, firstKey, reason: 'same key on retry');
+      expect(keyCount, 1, reason: 'newIdempotencyKey called only once');
+    });
 
     test(
       'new key generated after a definitive failure (code present)',
       () async {
         await setUpDelivery();
-        repository.submitAnswer =
-            const Left<Failure, StoreRequestReceipt>(
-              ServerFailure(code: 'coordinates'),
-            );
+        repository.submitAnswer = const Left<Failure, StoreRequestReceipt>(
+          ServerFailure(code: 'coordinates'),
+        );
 
-        await cubit.submit(
-          'milk',
-        ); // key-1 → cleared (definitive failure)
+        await cubit.submit('milk'); // key-1 → cleared (definitive failure)
         expect(keyCount, 1);
 
         await cubit.submit('milk'); // key-2 generated
@@ -518,22 +420,19 @@ void main() {
   // -------------------------------------------------------------------------
 
   group('submit — busy guard', () {
-    test(
-      'a second submit while submitting is ignored',
-      () async {
-        await setUpDelivery();
-        repository.submitGate = Completer<void>();
+    test('a second submit while submitting is ignored', () async {
+      await setUpDelivery();
+      repository.submitGate = Completer<void>();
 
-        final Future<void> first = cubit.submit('milk');
-        expect(cubit.state.submitting, isTrue);
+      final Future<void> first = cubit.submit('milk');
+      expect(cubit.state.submitting, isTrue);
 
-        await cubit.submit('milk'); // ignored
-        expect(repository.submitCalls, 1);
+      await cubit.submit('milk'); // ignored
+      expect(repository.submitCalls, 1);
 
-        repository.submitGate!.complete();
-        await first;
-      },
-    );
+      repository.submitGate!.complete();
+      await first;
+    });
   });
 
   // -------------------------------------------------------------------------
@@ -553,60 +452,44 @@ void main() {
 
     tearDown(() => sub.cancel());
 
-    test(
-      'limit is capped at remaining slots (maxPhotos − current)',
-      () async {
-        // Add 1 photo first.
-        repository.pickAnswer =
-            const Right<Failure, List<PickedPhoto>>(
-              <PickedPhoto>[_goodPhoto],
-            );
-        await cubit.pickPhotos(PhotoSource.gallery);
+    test('limit is capped at remaining slots (maxPhotos − current)', () async {
+      // Add 1 photo first.
+      repository.pickAnswer = const Right<Failure, List<PickedPhoto>>(
+        <PickedPhoto>[_goodPhoto],
+      );
+      await cubit.pickPhotos(PhotoSource.gallery);
 
-        // Now pick again — only 2 slots left.
-        await cubit.pickPhotos(PhotoSource.gallery);
+      // Now pick again — only 2 slots left.
+      await cubit.pickPhotos(PhotoSource.gallery);
 
-        expect(
-          repository.lastPickLimit,
-          StoreRequestDraft.maxPhotos - 1,
-          reason:
-              'limit = maxPhotos - photos already added',
-        );
-      },
-    );
+      expect(
+        repository.lastPickLimit,
+        StoreRequestDraft.maxPhotos - 1,
+        reason: 'limit = maxPhotos - photos already added',
+      );
+    });
 
-    test(
-      'a too-large photo is rejected and kept out of the state',
-      () async {
-        repository.pickAnswer =
-            Right<Failure, List<PickedPhoto>>(<PickedPhoto>[
-              _goodPhoto,
-              _tooLargePhoto,
-            ]);
+    test('a too-large photo is rejected and kept out of the state', () async {
+      repository.pickAnswer = Right<Failure, List<PickedPhoto>>(<PickedPhoto>[
+        _goodPhoto,
+        _tooLargePhoto,
+      ]);
 
-        await cubit.pickPhotos(PhotoSource.gallery);
-        await _settle();
+      await cubit.pickPhotos(PhotoSource.gallery);
+      await _settle();
 
-        expect(cubit.state.photos, <PickedPhoto>[
-          _goodPhoto,
-        ]);
-        expect(
-          notices.single,
-          isA<StoreRequestPhotoRejected>(),
-        );
-        expect(
-          (notices.single as StoreRequestPhotoRejected)
-              .issue,
-          PhotoIssue.tooLarge,
-        );
-      },
-    );
+      expect(cubit.state.photos, <PickedPhoto>[_goodPhoto]);
+      expect(notices.single, isA<StoreRequestPhotoRejected>());
+      expect(
+        (notices.single as StoreRequestPhotoRejected).issue,
+        PhotoIssue.tooLarge,
+      );
+    });
 
     test('an unsupported-type photo is rejected', () async {
-      repository.pickAnswer =
-          Right<Failure, List<PickedPhoto>>(<PickedPhoto>[
-            _badTypePhoto,
-          ]);
+      repository.pickAnswer = Right<Failure, List<PickedPhoto>>(<PickedPhoto>[
+        _badTypePhoto,
+      ]);
 
       await cubit.pickPhotos(PhotoSource.gallery);
       await _settle();
@@ -618,41 +501,28 @@ void main() {
       );
     });
 
-    test(
-      'no notice when all photos are acceptable',
-      () async {
-        repository.pickAnswer =
-            const Right<Failure, List<PickedPhoto>>(
-              <PickedPhoto>[_goodPhoto],
-            );
+    test('no notice when all photos are acceptable', () async {
+      repository.pickAnswer = const Right<Failure, List<PickedPhoto>>(
+        <PickedPhoto>[_goodPhoto],
+      );
 
-        await cubit.pickPhotos(PhotoSource.gallery);
-        await _settle();
+      await cubit.pickPhotos(PhotoSource.gallery);
+      await _settle();
 
-        expect(cubit.state.photos, <PickedPhoto>[
-          _goodPhoto,
-        ]);
-        expect(notices, isEmpty);
-      },
-    );
+      expect(cubit.state.photos, <PickedPhoto>[_goodPhoto]);
+      expect(notices, isEmpty);
+    });
 
-    test(
-      'a picker failure is surfaced as StoreRequestActionFailed',
-      () async {
-        repository.pickAnswer =
-            const Left<Failure, List<PickedPhoto>>(
-              MediaPickerFailure(),
-            );
+    test('a picker failure is surfaced as StoreRequestActionFailed', () async {
+      repository.pickAnswer = const Left<Failure, List<PickedPhoto>>(
+        MediaPickerFailure(),
+      );
 
-        await cubit.pickPhotos(PhotoSource.camera);
-        await _settle();
+      await cubit.pickPhotos(PhotoSource.camera);
+      await _settle();
 
-        expect(
-          notices.single,
-          isA<StoreRequestActionFailed>(),
-        );
-      },
-    );
+      expect(notices.single, isA<StoreRequestActionFailed>());
+    });
   });
 
   // -------------------------------------------------------------------------
@@ -660,38 +530,28 @@ void main() {
   // -------------------------------------------------------------------------
 
   group('removePhoto', () {
-    test(
-      'removes the named photo from the state',
-      () async {
-        repository.pickAnswer =
-            const Right<Failure, List<PickedPhoto>>(
-              <PickedPhoto>[_goodPhoto],
-            );
-        await cubit.pickPhotos(PhotoSource.gallery);
-        expect(cubit.state.photos, contains(_goodPhoto));
+    test('removes the named photo from the state', () async {
+      repository.pickAnswer = const Right<Failure, List<PickedPhoto>>(
+        <PickedPhoto>[_goodPhoto],
+      );
+      await cubit.pickPhotos(PhotoSource.gallery);
+      expect(cubit.state.photos, contains(_goodPhoto));
 
-        cubit.removePhoto(_goodPhoto);
+      cubit.removePhoto(_goodPhoto);
 
-        expect(
-          cubit.state.photos,
-          isNot(contains(_goodPhoto)),
-        );
-      },
-    );
+      expect(cubit.state.photos, isNot(contains(_goodPhoto)));
+    });
 
     test('removing while submitting is ignored', () async {
       await setUpDelivery();
-      repository.pickAnswer =
-          const Right<Failure, List<PickedPhoto>>(
-            <PickedPhoto>[_goodPhoto],
-          );
+      repository.pickAnswer = const Right<Failure, List<PickedPhoto>>(
+        <PickedPhoto>[_goodPhoto],
+      );
       await cubit.pickPhotos(PhotoSource.gallery);
       repository.submitGate = Completer<void>();
 
       final Future<void> sub = cubit.submit('milk');
-      cubit.removePhoto(
-        _goodPhoto,
-      ); // ignored while submitting
+      cubit.removePhoto(_goodPhoto); // ignored while submitting
 
       expect(cubit.state.photos, contains(_goodPhoto));
       repository.submitGate!.complete();

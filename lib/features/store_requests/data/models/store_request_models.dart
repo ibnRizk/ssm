@@ -29,6 +29,32 @@ abstract final class StoreRequestModels {
     return details;
   }
 
+  /// `GET /customer/store-requests`: `{ total_size, limit, offset,
+  /// store_requests: [...] }` (or the rows under `data`, or a bare list).
+  /// Each row reads like the details; a row without an id is skipped.
+  /// Throws [ServerException] without a list.
+  static StoreRequestsPage pageFromJson(dynamic json) {
+    final List<dynamic>? rows = switch (json) {
+      {'store_requests': final List<dynamic> list} => list,
+      {'data': final List<dynamic> list} => list,
+      final List<dynamic> list => list,
+      _ => null,
+    };
+    if (rows == null) throw const ServerException();
+    final List<StoreRequestDetails> requests = rows
+        .map((dynamic row) => row is Map ? _details(row) : null)
+        .whereType<StoreRequestDetails>()
+        .toList(growable: false);
+    return StoreRequestsPage(
+      requests: requests,
+      totalSize:
+          (json is Map
+              ? jsonInt(json['total_size']) ?? jsonInt(json['total'])
+              : null) ??
+          requests.length,
+    );
+  }
+
   /// `accept-quote` → `{ order_id, total }` (or the order nested under
   /// `order`). Throws [ServerException] without an order id.
   static StoreQuoteAcceptance acceptanceFromJson(dynamic json) {
@@ -60,7 +86,8 @@ abstract final class StoreRequestModels {
     final dynamic store = body['store'];
     final dynamic order = body['order'];
     final int? orderId =
-        jsonInt(body['order_id']) ?? (order is Map ? jsonInt(order['id']) : null);
+        jsonInt(body['order_id']) ??
+        (order is Map ? jsonInt(order['id']) : null);
     final dynamic images = body['images'];
     return StoreRequestDetails(
       id: id,
@@ -82,6 +109,7 @@ abstract final class StoreRequestModels {
       requestText: jsonString(body['request_text']),
       imagesCount:
           jsonInt(body['images_count']) ?? (images is List ? images.length : 0),
+      imageIndexes: imageIndexesFromJson(images),
       quoteSummary: jsonString(body['quote_summary']),
       merchantNote: jsonString(body['merchant_note']),
       rejectionReason:
@@ -94,8 +122,42 @@ abstract final class StoreRequestModels {
       quoteExpiresAt: _date(body['quote_expires_at']),
       deliveryAddress: jsonString(body['delivery_address']),
       orderId: orderId,
-      createdAt: _date(body['created_at']),
+      createdAt: _date(body['created_at'] ?? body['submitted_at']),
     );
+  }
+
+  /// The `{index}` of each entry of the details' `images` — a private URL
+  /// ending in `/images/{index}`, as a string or under `url` / `full_url` /
+  /// `image_url`, or an explicit `index`. Only the index is kept: the app
+  /// rebuilds the path itself, so the bearer token never goes to a URL
+  /// from the response. Empty unless every entry gives one, so a partial
+  /// read never hides a photo.
+  static List<int> imageIndexesFromJson(dynamic images) {
+    if (images is! List || images.isEmpty) return const <int>[];
+    final List<int> indexes = <int>[];
+    for (final dynamic image in images) {
+      final int? index = _imageIndex(image);
+      if (index == null) return const <int>[];
+      indexes.add(index);
+    }
+    return List<int>.unmodifiable(indexes);
+  }
+
+  static final RegExp _imagePathIndex = RegExp(r'/images/(\d+)/?$');
+
+  static int? _imageIndex(dynamic image) {
+    if (image is Map) {
+      final int? index = jsonInt(image['index']);
+      if (index != null && index >= 0) return index;
+    }
+    final String? url = image is Map
+        ? jsonString(image['url'] ?? image['full_url'] ?? image['image_url'])
+        : jsonString(image);
+    final String? path = url == null ? null : Uri.tryParse(url)?.path;
+    final String? digits = path == null
+        ? null
+        : _imagePathIndex.firstMatch(path)?.group(1);
+    return digits == null ? null : int.tryParse(digits);
   }
 
   static DateTime? _date(dynamic value) =>

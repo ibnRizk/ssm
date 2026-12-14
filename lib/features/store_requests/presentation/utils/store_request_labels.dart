@@ -9,6 +9,7 @@ import '../../../../core/utils/values/strings.dart';
 import '../../domain/entities/store_request.dart';
 import '../../domain/entities/store_request_details.dart';
 import '../cubit/store_request_form_state.dart';
+import '../cubit/store_request_state.dart';
 
 extension StoreRequestStatusLabels on StoreRequestStatus {
   String get label => switch (this) {
@@ -56,6 +57,16 @@ extension StoreRequestDetailsLabels on StoreRequestDetails {
 
   String money(double amount) =>
       '${formatAmount(amount)} ${currencySymbol(currency)}';
+}
+
+extension StoreRequestRefusalMessage on StoreRequestActionRefused {
+  /// An expired / no-longer-actionable quote says so; another outdated
+  /// answer says the request moved on; anything else is the failure's own.
+  String get message => quoteUnavailable
+      ? Strings.storeRequestQuoteUnavailable
+      : outdated
+      ? Strings.storeRequestOutdated
+      : failure.userMessage;
 }
 
 extension StoreRequestFormNoticeMessage on StoreRequestFormNotice {

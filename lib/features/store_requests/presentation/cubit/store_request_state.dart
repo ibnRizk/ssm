@@ -132,18 +132,22 @@ final class StoreRequestCancelled extends StoreRequestNotice {
 
 /// The answer wasn't taken. [outdated]: the request moved on meanwhile
 /// (quote answered or expired, or already priced) — it was refetched.
+/// [quoteUnavailable]: specifically 422 `store_request_quote_not_actionable`
+/// — the quote can't be answered any more (expired, most often).
 final class StoreRequestActionRefused extends StoreRequestNotice {
   final Failure failure;
   final bool outdated;
+  final bool quoteUnavailable;
 
   const StoreRequestActionRefused(
     super.seq,
     this.failure, {
     required this.outdated,
+    this.quoteUnavailable = false,
   });
 
   @override
-  List<Object?> get props => [seq, failure, outdated];
+  List<Object?> get props => [seq, failure, outdated, quoteUnavailable];
 }
 
 /// A pull-to-refresh failed; what's shown stays.

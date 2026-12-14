@@ -661,5 +661,9 @@
   "store_request_rejected_toast": "تم رفض السعر.",
   "store_request_cancelled_toast": "تم إلغاء الطلب.",
   "store_request_outdated": "تغيّرت حالة الطلب، وهذه حالته الآن.",
-  "orders_kind_store_request": "طلب من متجر"
+  "orders_kind_store_request": "طلب من متجر",
+  "store_request_quote_unavailable": "لم يعد هذا السعر متاحًا، ربما انتهت صلاحيته. تم تحديث الطلب.",
+  "store_request_reject_reason_hint": "سبب الرفض (اختياري)",
+  "store_requests_title": "طلباتي من المتاجر",
+  "store_requests_empty": "لا توجد طلبات من المتاجر بعد."
 }

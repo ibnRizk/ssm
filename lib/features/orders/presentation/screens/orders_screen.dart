@@ -9,6 +9,7 @@ import '../../../../core/theme/app_dimens.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/utils/failure_message.dart';
 import '../../../../core/utils/values/strings.dart';
+import '../../../../core/widgets/app_outlined_button.dart';
 import '../../../../core/widgets/app_snack_bar.dart';
 import '../../../../core/widgets/error_text.dart';
 import '../../../../core/widgets/load_more_footer.dart';
@@ -62,16 +63,28 @@ class OrdersScreen extends StatelessWidget {
                   sliver: SliverList.list(
                     children: <Widget>[
                       const OrdersHeader(),
-                      SizedBox(height: AppSpacing.lg.h),
+                      SizedBox(height: AppSpacing.md.h),
+                      AppOutlinedButton(
+                        text: Strings.storeRequestsTitle,
+                        icon: Icon(
+                          Icons.shopping_basket_rounded,
+                          color: c.secondary,
+                        ),
+                        textColor: c.secondary,
+                        borderColor: c.secondary,
+                        onPressed: () => context.push(AppRoutes.storeRequests),
+                      ),
+                      SizedBox(height: AppSpacing.md.h),
                       BlocSelector<OrdersCubit, OrdersState, OrdersSection>(
                         selector: (OrdersState state) => state.section,
-                        builder: (BuildContext context, OrdersSection section) =>
-                            OrdersSectionSwitch(
-                              selected: section,
-                              onSelected: context
-                                  .read<OrdersCubit>()
-                                  .selectSection,
-                            ),
+                        builder:
+                            (BuildContext context, OrdersSection section) =>
+                                OrdersSectionSwitch(
+                                  selected: section,
+                                  onSelected: context
+                                      .read<OrdersCubit>()
+                                      .selectSection,
+                                ),
                       ),
                       SizedBox(height: AppSpacing.sm.h),
                       BlocSelector<
@@ -200,10 +213,12 @@ class _ActivityTile extends StatelessWidget {
     final GoRouter router = GoRouter.of(context);
     return switch (item.kind) {
       ActivityKind.order => () => router.push(AppRoutes.orderTrackingPath(id)),
-      ActivityKind.pharmacyRequest => () =>
-          router.push(AppRoutes.pharmacyRequestPath(id)),
-      ActivityKind.storeRequest => () =>
-          router.push(AppRoutes.storeRequestPath(id)),
+      ActivityKind.pharmacyRequest => () => router.push(
+        AppRoutes.pharmacyRequestPath(id),
+      ),
+      ActivityKind.storeRequest => () => router.push(
+        AppRoutes.storeRequestPath(id),
+      ),
       // The details live inside the Parcels tab, with its cubit.
       ActivityKind.parcel => () => router.go(AppRoutes.parcelDetailPath(id)),
       ActivityKind.c2cParcel => () => router.push(AppRoutes.c2cParcelPath(id)),

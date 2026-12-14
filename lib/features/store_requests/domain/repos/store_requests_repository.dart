@@ -24,6 +24,16 @@ abstract final class StoreRequestErrorCode {
 /// Requests to stores whose category takes requests: send one, follow it,
 /// and answer the store's quote. All need the customer's token.
 abstract class StoreRequestsRepository {
+  /// Rows per page of [getRequests].
+  static const int pageSize = 15;
+
+  /// The customer's requests ("My requests"), newest first; [page] is
+  /// 1-based.
+  Future<Either<Failure, StoreRequestsPage>> getRequests({
+    required int page,
+    int limit = pageSize,
+  });
+
   /// Sends [draft] as multipart form data. Under the same
   /// [idempotencyKey] and body the server answers the same request again,
   /// so a retry after a lost answer never sends a second one. A pin outside
@@ -47,8 +57,9 @@ abstract class StoreRequestsRepository {
     required String idempotencyKey,
   });
 
-  /// Turns the quote down. Same refusal as [acceptQuote].
-  Future<Either<Failure, Unit>> rejectQuote(int requestId);
+  /// Turns the quote down, with the customer's [reason] when they gave
+  /// one. Same refusal as [acceptQuote].
+  Future<Either<Failure, Unit>> rejectQuote(int requestId, {String? reason});
 
   /// Withdraws a request the store hasn't priced yet. See
   /// [StoreRequestErrorCode.notCancellable].

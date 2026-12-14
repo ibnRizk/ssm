@@ -21,12 +21,16 @@ class StoreRequestsRepositoryImpl implements StoreRequestsRepository {
   });
 
   @override
+  Future<Either<Failure, StoreRequestsPage>> getRequests({
+    required int page,
+    int limit = StoreRequestsRepository.pageSize,
+  }) => safeApiCall(() => remote.getRequests(page: page, limit: limit));
+
+  @override
   Future<Either<Failure, StoreRequestReceipt>> submit(
     StoreRequestDraft draft, {
     required String idempotencyKey,
-  }) => safeApiCall(
-    () => remote.submit(draft, idempotencyKey: idempotencyKey),
-  );
+  }) => safeApiCall(() => remote.submit(draft, idempotencyKey: idempotencyKey));
 
   @override
   Future<Either<Failure, StoreRequestDetails>> getRequest(int requestId) =>
@@ -45,9 +49,9 @@ class StoreRequestsRepositoryImpl implements StoreRequestsRepository {
   );
 
   @override
-  Future<Either<Failure, Unit>> rejectQuote(int requestId) =>
+  Future<Either<Failure, Unit>> rejectQuote(int requestId, {String? reason}) =>
       safeApiCall(() async {
-        await remote.rejectQuote(requestId);
+        await remote.rejectQuote(requestId, reason: reason);
         return unit;
       });
 

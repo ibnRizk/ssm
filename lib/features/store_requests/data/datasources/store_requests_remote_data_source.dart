@@ -8,6 +8,11 @@ import '../models/requests/store_request_form.dart';
 import '../models/store_request_models.dart';
 
 abstract class StoreRequestsRemoteDataSource {
+  Future<StoreRequestsPage> getRequests({
+    required int page,
+    required int limit,
+  });
+
   Future<StoreRequestReceipt> submit(
     StoreRequestDraft draft, {
     required String idempotencyKey,
@@ -22,7 +27,7 @@ abstract class StoreRequestsRemoteDataSource {
     required String idempotencyKey,
   });
 
-  Future<void> rejectQuote(int requestId);
+  Future<void> rejectQuote(int requestId, {String? reason});
 
   Future<void> cancel(int requestId);
 }
@@ -38,6 +43,24 @@ class StoreRequestsRemoteDataSourceImpl
   /// Up to three 10 MB photos on a slow mobile link; past this the upload
   /// fails as a timeout (outcome unknown, so the retry reuses the key).
   static const Duration uploadTimeout = Duration(seconds: 90);
+
+  /// `?limit=15&page=1`. The page number also goes as `offset`, which the
+  /// backend's other customer lists page by (and echoes back), so either
+  /// reading pages the same.
+  @override
+  Future<StoreRequestsPage> getRequests({
+    required int page,
+    required int limit,
+  }) async => StoreRequestModels.pageFromJson(
+    await consumer.get(
+      ApiEndpoints.storeRequests,
+      queryParameters: <String, dynamic>{
+        'limit': limit,
+        'page': page,
+        'offset': page,
+      },
+    ),
+  );
 
   /// Answers 201 — Dio treats any 2xx as success. Dio sets the multipart
   /// content type (with its boundary) itself for form data.
@@ -77,9 +100,9 @@ class StoreRequestsRemoteDataSourceImpl
   );
 
   @override
-  Future<void> rejectQuote(int requestId) => consumer.post(
+  Future<void> rejectQuote(int requestId, {String? reason}) => consumer.post(
     ApiEndpoints.storeRequestRejectQuote(requestId),
-    body: const <String, dynamic>{},
+    body: <String, dynamic>{'reason': ?reason},
   );
 
   @override

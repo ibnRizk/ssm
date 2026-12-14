@@ -5,10 +5,11 @@ import 'data/repos/store_requests_repository_impl.dart';
 import 'domain/repos/store_requests_repository.dart';
 import 'presentation/cubit/store_request_cubit.dart';
 import 'presentation/cubit/store_request_form_cubit.dart';
+import 'presentation/cubit/store_requests_list_cubit.dart';
 
 /// Per-feature registration. See `home_injection.dart` for the convention.
 ///
-/// Both cubits are screen-scoped — provided at their routes in `AppRoutes`.
+/// All cubits are screen-scoped — provided at their routes in `AppRoutes`.
 /// The form also checks the delivery location and picks photos (core),
 /// registered elsewhere.
 Future<void> initStoreRequestsFeatureInjection() async {
@@ -30,6 +31,16 @@ Future<void> initStoreRequestsFeatureInjection() async {
       requestId: requestId,
       repository: ServiceLocator.instance(),
       realtime: ServiceLocator.instance(),
+      push: ServiceLocator.instance(),
+    ),
+  );
+
+  /// "My requests".
+  ServiceLocator.instance.registerFactory<StoreRequestsListCubit>(
+    () => StoreRequestsListCubit(
+      repository: ServiceLocator.instance(),
+      realtime: ServiceLocator.instance(),
+      push: ServiceLocator.instance(),
     ),
   );
 
@@ -43,8 +54,7 @@ Future<void> initStoreRequestsFeatureInjection() async {
 
   /// DataSources
   ServiceLocator.instance.registerLazySingleton<StoreRequestsRemoteDataSource>(
-    () => StoreRequestsRemoteDataSourceImpl(
-      consumer: ServiceLocator.instance(),
-    ),
+    () =>
+        StoreRequestsRemoteDataSourceImpl(consumer: ServiceLocator.instance()),
   );
 }

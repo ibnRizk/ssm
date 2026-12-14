@@ -42,9 +42,10 @@ class StoreRequestScreen extends StatelessWidget {
       body: SafeArea(
         child: _NoticeListener(
           child: BlocBuilder<StoreRequestCubit, StoreRequestState>(
-            buildWhen: (StoreRequestState previous, StoreRequestState current) =>
-                previous.runtimeType != current.runtimeType ||
-                current is StoreRequestError,
+            buildWhen:
+                (StoreRequestState previous, StoreRequestState current) =>
+                    previous.runtimeType != current.runtimeType ||
+                    current is StoreRequestError,
             builder: (BuildContext context, StoreRequestState state) =>
                 switch (state) {
                   StoreRequestLoading() => const Center(
@@ -70,43 +71,48 @@ class _Content extends StatelessWidget {
   Widget build(BuildContext context) {
     return RefreshIndicator(
       onRefresh: () => context.read<StoreRequestCubit>().refresh(),
-      child: BlocSelector<StoreRequestCubit, StoreRequestState, StoreRequestDetails?>(
-        selector: (StoreRequestState state) =>
-            state is StoreRequestLoaded ? state.request : null,
-        builder: (BuildContext context, StoreRequestDetails? request) {
-          if (request == null) return const SizedBox.shrink();
-          return ListView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: EdgeInsets.fromLTRB(
-              AppSpacing.screen.w,
-              AppSpacing.md.h,
-              AppSpacing.screen.w,
-              AppSpacing.xxl.h,
-            ),
-            children: <Widget>[
-              _StatusBanner(request: request),
-              if (request.orderId case final int orderId) ...<Widget>[
-                SizedBox(height: AppSpacing.md.h),
-                AppButton(
-                  btnText: Strings.ordersTrackButton,
-                  onPressed: () =>
-                      context.push(AppRoutes.orderTrackingPath(orderId)),
+      child:
+          BlocSelector<
+            StoreRequestCubit,
+            StoreRequestState,
+            StoreRequestDetails?
+          >(
+            selector: (StoreRequestState state) =>
+                state is StoreRequestLoaded ? state.request : null,
+            builder: (BuildContext context, StoreRequestDetails? request) {
+              if (request == null) return const SizedBox.shrink();
+              return ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: EdgeInsets.fromLTRB(
+                  AppSpacing.screen.w,
+                  AppSpacing.md.h,
+                  AppSpacing.screen.w,
+                  AppSpacing.xxl.h,
                 ),
-              ],
-              SizedBox(height: AppSpacing.lg.h),
-              _RequestCard(request: request),
-              if (request.hasQuote) ...<Widget>[
-                SizedBox(height: AppSpacing.lg.h),
-                StoreQuoteCard(request: request),
-              ],
-              if (request.awaitsCustomer || request.canCancel) ...<Widget>[
-                SizedBox(height: AppSpacing.lg.h),
-                _Actions(request: request),
-              ],
-            ],
-          );
-        },
-      ),
+                children: <Widget>[
+                  _StatusBanner(request: request),
+                  if (request.orderId case final int orderId) ...<Widget>[
+                    SizedBox(height: AppSpacing.md.h),
+                    AppButton(
+                      btnText: Strings.ordersTrackButton,
+                      onPressed: () =>
+                          context.push(AppRoutes.orderTrackingPath(orderId)),
+                    ),
+                  ],
+                  SizedBox(height: AppSpacing.lg.h),
+                  _RequestCard(request: request),
+                  if (request.hasQuote) ...<Widget>[
+                    SizedBox(height: AppSpacing.lg.h),
+                    StoreQuoteCard(request: request),
+                  ],
+                  if (request.awaitsCustomer || request.canCancel) ...<Widget>[
+                    SizedBox(height: AppSpacing.lg.h),
+                    _Actions(request: request),
+                  ],
+                ],
+              );
+            },
+          ),
     );
   }
 }
@@ -182,7 +188,7 @@ class _RequestCard extends StatelessWidget {
             SizedBox(height: AppSpacing.sm.h),
             Text(text, style: AppTextStyles.body(color: c.textPrimary)),
           ],
-          if (request.imagesCount > 0) ...<Widget>[
+          if (request.photoIndexes.isNotEmpty) ...<Widget>[
             SizedBox(height: AppSpacing.md.h),
             const _Photos(),
           ],
@@ -226,7 +232,11 @@ class _Photos extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final AppColors c = context.colors;
-    return BlocSelector<StoreRequestCubit, StoreRequestState, StoreRequestPhotos>(
+    return BlocSelector<
+      StoreRequestCubit,
+      StoreRequestState,
+      StoreRequestPhotos
+    >(
       selector: (StoreRequestState state) => state is StoreRequestLoaded
           ? state.photos
           : const StoreRequestPhotosNotLoaded(),
@@ -281,7 +291,11 @@ class _Actions extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final AppColors c = context.colors;
-    return BlocSelector<StoreRequestCubit, StoreRequestState, StoreRequestAction>(
+    return BlocSelector<
+      StoreRequestCubit,
+      StoreRequestState,
+      StoreRequestAction
+    >(
       selector: (StoreRequestState state) =>
           state is StoreRequestLoaded ? state.action : StoreRequestAction.none,
       builder: (BuildContext context, StoreRequestAction action) {
@@ -320,15 +334,7 @@ class _Actions extends StatelessWidget {
                   : Strings.storeRequestReject,
               textColor: c.error,
               borderColor: c.error,
-              onPressed: busy
-                  ? null
-                  : () => _confirm(
-                      context,
-                      title: Strings.storeRequestRejectTitle,
-                      body: Strings.storeRequestRejectBody,
-                      action: Strings.storeRequestReject,
-                      onConfirmed: cubit.rejectQuote,
-                    ),
+              onPressed: busy ? null : () => _confirmReject(context, cubit),
             ),
           ],
         );
@@ -361,6 +367,76 @@ class _Actions extends StatelessWidget {
       ),
     );
     if (confirmed ?? false) await onConfirmed();
+  }
+
+  /// Asks before rejecting, with an optional reason for the store.
+  static Future<void> _confirmReject(
+    BuildContext context,
+    StoreRequestCubit cubit,
+  ) async {
+    final ({String reason})? answer = await showDialog<({String reason})>(
+      context: context,
+      builder: (_) => const RejectQuoteDialog(),
+    );
+    if (answer != null) await cubit.rejectQuote(reason: answer.reason);
+  }
+}
+
+/// "Reject the price?" with an optional reason. Pops `(reason: …)` when
+/// confirmed (the reason may be blank), null when dismissed.
+class RejectQuoteDialog extends StatefulWidget {
+  /// The backend's limit for a note.
+  static const int maxReasonLength = 500;
+
+  const RejectQuoteDialog({super.key});
+
+  @override
+  State<RejectQuoteDialog> createState() => _RejectQuoteDialogState();
+}
+
+class _RejectQuoteDialogState extends State<RejectQuoteDialog> {
+  final TextEditingController _reason = TextEditingController();
+
+  @override
+  void dispose() {
+    _reason.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(Strings.storeRequestRejectTitle),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Text(Strings.storeRequestRejectBody),
+          SizedBox(height: AppSpacing.sm.h),
+          TextField(
+            controller: _reason,
+            maxLength: RejectQuoteDialog.maxReasonLength,
+            minLines: 1,
+            maxLines: 3,
+            textInputAction: TextInputAction.done,
+            decoration: InputDecoration(
+              hintText: Strings.storeRequestRejectReasonHint,
+            ),
+          ),
+        ],
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(Strings.cancel),
+        ),
+        TextButton(
+          onPressed: () =>
+              Navigator.pop(context, (reason: _reason.text.trim())),
+          child: Text(Strings.storeRequestReject),
+        ),
+      ],
+    );
   }
 }
 
@@ -402,12 +478,10 @@ class _NoticeListener extends StatelessWidget {
               message: Strings.storeRequestCancelledToast,
               type: ToastType.info,
             );
-          case StoreRequestActionRefused(:final failure, :final bool outdated):
+          case final StoreRequestActionRefused refused:
             showAppSnackBar(
               context: context,
-              message: outdated
-                  ? Strings.storeRequestOutdated
-                  : failure.userMessage,
+              message: refused.message,
               type: ToastType.error,
             );
           case StoreRequestRefreshFailed(:final failure):

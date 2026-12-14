@@ -20,7 +20,9 @@ void main() {
 
     test('reads id from a data wrapper', () {
       final StoreRequestReceipt r = StoreRequestModels.receiptFromJson(
-        <String, dynamic>{'data': <String, dynamic>{'id': 7}},
+        <String, dynamic>{
+          'data': <String, dynamic>{'id': 7},
+        },
       );
 
       expect(r.id, 7);
@@ -28,7 +30,9 @@ void main() {
 
     test('no warning when the key is absent', () {
       final StoreRequestReceipt r = StoreRequestModels.receiptFromJson(
-        <String, dynamic>{'store_request': <String, dynamic>{'id': 1}},
+        <String, dynamic>{
+          'store_request': <String, dynamic>{'id': 1},
+        },
       );
 
       expect(r.warning, isNull);
@@ -36,7 +40,9 @@ void main() {
 
     test('throws ServerException when the id is missing', () {
       expect(
-        () => StoreRequestModels.receiptFromJson(<String, dynamic>{'warning': 'x'}),
+        () => StoreRequestModels.receiptFromJson(<String, dynamic>{
+          'warning': 'x',
+        }),
         throwsA(isA<ServerException>()),
       );
     });
@@ -126,20 +132,27 @@ void main() {
   });
 
   group('StoreRequestModels.detailsFromJson — edge cases', () {
-    test('imagesCount falls back to images list length when images_count absent', () {
-      final StoreRequestDetails d = StoreRequestModels.detailsFromJson(
-        <String, dynamic>{
-          'id': 1,
-          'images': <dynamic>[<String, dynamic>{}, <String, dynamic>{}],
-        },
-      );
+    test(
+      'imagesCount falls back to images list length when images_count absent',
+      () {
+        final StoreRequestDetails d = StoreRequestModels.detailsFromJson(
+          <String, dynamic>{
+            'id': 1,
+            'images': <dynamic>[<String, dynamic>{}, <String, dynamic>{}],
+          },
+        );
 
-      expect(d.imagesCount, 2);
-    });
+        expect(d.imagesCount, 2);
+      },
+    );
 
     test('unknown status with order_id → accepted', () {
       final StoreRequestDetails d = StoreRequestModels.detailsFromJson(
-        <String, dynamic>{'id': 1, 'status': 'totally_unknown', 'order_id': 100},
+        <String, dynamic>{
+          'id': 1,
+          'status': 'totally_unknown',
+          'order_id': 100,
+        },
       );
 
       expect(d.status, StoreRequestStatus.accepted);
@@ -176,9 +189,9 @@ void main() {
 
     test('throws ServerException without an id', () {
       expect(
-        () => StoreRequestModels.detailsFromJson(
-          <String, dynamic>{'status': 'pending'},
-        ),
+        () => StoreRequestModels.detailsFromJson(<String, dynamic>{
+          'status': 'pending',
+        }),
         throwsA(isA<ServerException>()),
       );
     });
@@ -196,7 +209,9 @@ void main() {
 
     test('reads order id from nested order object', () {
       final StoreQuoteAcceptance a = StoreRequestModels.acceptanceFromJson(
-        <String, dynamic>{'order': <String, dynamic>{'id': 200, 'order_amount': 55.5}},
+        <String, dynamic>{
+          'order': <String, dynamic>{'id': 200, 'order_amount': 55.5},
+        },
       );
 
       expect(a.orderId, 200);
@@ -205,7 +220,9 @@ void main() {
 
     test('throws ServerException when order_id is missing', () {
       expect(
-        () => StoreRequestModels.acceptanceFromJson(<String, dynamic>{'total': 30}),
+        () => StoreRequestModels.acceptanceFromJson(<String, dynamic>{
+          'total': 30,
+        }),
         throwsA(isA<ServerException>()),
       );
     });
@@ -219,24 +236,25 @@ void main() {
   });
 
   group('StoreRequestModels.statusFromWire', () {
-    const Map<String, StoreRequestStatus> expected = <String, StoreRequestStatus>{
-      'pending': StoreRequestStatus.pending,
-      'submitted': StoreRequestStatus.pending,
-      'new': StoreRequestStatus.pending,
-      'quoted': StoreRequestStatus.quoted,
-      'priced': StoreRequestStatus.quoted,
-      'accepted': StoreRequestStatus.accepted,
-      'ordered': StoreRequestStatus.accepted,
-      'converted': StoreRequestStatus.accepted,
-      'rejected': StoreRequestStatus.rejected,
-      'store_rejected': StoreRequestStatus.rejected,
-      'declined': StoreRequestStatus.declined,
-      'customer_rejected': StoreRequestStatus.declined,
-      'quote_rejected': StoreRequestStatus.declined,
-      'cancelled': StoreRequestStatus.cancelled,
-      'canceled': StoreRequestStatus.cancelled,
-      'expired': StoreRequestStatus.cancelled,
-    };
+    const Map<String, StoreRequestStatus> expected =
+        <String, StoreRequestStatus>{
+          'pending': StoreRequestStatus.pending,
+          'submitted': StoreRequestStatus.pending,
+          'new': StoreRequestStatus.pending,
+          'quoted': StoreRequestStatus.quoted,
+          'priced': StoreRequestStatus.quoted,
+          'accepted': StoreRequestStatus.accepted,
+          'ordered': StoreRequestStatus.accepted,
+          'converted': StoreRequestStatus.accepted,
+          'rejected': StoreRequestStatus.rejected,
+          'store_rejected': StoreRequestStatus.rejected,
+          'declined': StoreRequestStatus.declined,
+          'customer_rejected': StoreRequestStatus.declined,
+          'quote_rejected': StoreRequestStatus.declined,
+          'cancelled': StoreRequestStatus.cancelled,
+          'canceled': StoreRequestStatus.cancelled,
+          'expired': StoreRequestStatus.cancelled,
+        };
 
     test('every known spelling maps to a status', () {
       for (final MapEntry<String, StoreRequestStatus> e in expected.entries) {
@@ -254,8 +272,174 @@ void main() {
     });
 
     test('case-insensitive matching', () {
-      expect(StoreRequestModels.statusFromWire('PENDING'), StoreRequestStatus.pending);
-      expect(StoreRequestModels.statusFromWire('Quoted'), StoreRequestStatus.quoted);
+      expect(
+        StoreRequestModels.statusFromWire('PENDING'),
+        StoreRequestStatus.pending,
+      );
+      expect(
+        StoreRequestModels.statusFromWire('Quoted'),
+        StoreRequestStatus.quoted,
+      );
+    });
+  });
+
+  group('StoreRequestModels.pageFromJson', () {
+    Map<String, dynamic> row(int id, String status, {Object? total}) =>
+        <String, dynamic>{
+          'id': id,
+          'status': status,
+          'status_label': <String, dynamic>{'ar': 'عربي $id', 'en': 'En $id'},
+          'store': <String, dynamic>{'id': 30, 'name': 'Tamimi'},
+          'total_amount': total,
+          'currency': 'SAR',
+          'submitted_at': '2026-12-13T23:43:55+00:00',
+        };
+
+    test('reads every row of store_requests with total_size', () {
+      final StoreRequestsPage page = StoreRequestModels.pageFromJson(
+        <String, dynamic>{
+          'total_size': 4,
+          'limit': 15,
+          'offset': 1,
+          'store_requests': <dynamic>[
+            row(9, 'pending'),
+            row(7, 'quoted', total: '90.00'),
+          ],
+        },
+      );
+
+      expect(page.totalSize, 4);
+      expect(page.requests.map((StoreRequestDetails r) => r.id), <int>[9, 7]);
+      expect(page.requests.first.storeName, 'Tamimi');
+      expect(page.requests.first.totalAmount, isNull);
+      expect(page.requests.last.totalAmount, 90.0);
+      expect(page.requests.last.statusLabel?.translations['en'], 'En 7');
+      expect(
+        page.requests.first.createdAt,
+        isNotNull,
+        reason: 'submitted_at stands in for created_at',
+      );
+      expect(page.hasMoreAfter(2), isTrue);
+    });
+
+    test('maps every status', () {
+      final StoreRequestsPage page = StoreRequestModels.pageFromJson(
+        <String, dynamic>{
+          'store_requests': <dynamic>[
+            row(1, 'pending'),
+            row(2, 'quoted'),
+            row(3, 'accepted'),
+            row(4, 'rejected'),
+            row(5, 'declined'),
+            row(6, 'cancelled'),
+          ],
+        },
+      );
+
+      expect(
+        page.requests.map((StoreRequestDetails r) => r.status),
+        StoreRequestStatus.values,
+      );
+    });
+
+    test('skips rows without an id; total falls back to the rows read', () {
+      final StoreRequestsPage page = StoreRequestModels.pageFromJson(
+        <String, dynamic>{
+          'store_requests': <dynamic>[
+            row(9, 'pending'),
+            <String, dynamic>{'status': 'pending'},
+            'junk',
+          ],
+        },
+      );
+
+      expect(page.requests.single.id, 9);
+      expect(page.totalSize, 1);
+      expect(page.hasMoreAfter(1), isFalse);
+    });
+
+    test('reads rows under data, or a bare list', () {
+      expect(
+        StoreRequestModels.pageFromJson(<String, dynamic>{
+          'data': <dynamic>[row(1, 'pending')],
+        }).requests,
+        hasLength(1),
+      );
+      expect(
+        StoreRequestModels.pageFromJson(<dynamic>[row(1, 'pending')]).requests,
+        hasLength(1),
+      );
+    });
+
+    test('an empty page ends the list', () {
+      final StoreRequestsPage page = StoreRequestModels.pageFromJson(
+        <String, dynamic>{'total_size': 10, 'store_requests': <dynamic>[]},
+      );
+
+      expect(page.hasMoreAfter(0), isFalse);
+    });
+
+    test('throws ServerException without a list', () {
+      expect(
+        () =>
+            StoreRequestModels.pageFromJson(<String, dynamic>{'message': 'x'}),
+        throwsA(isA<ServerException>()),
+      );
+    });
+  });
+
+  group('StoreRequestModels.imageIndexesFromJson', () {
+    test("reads the server's own (1-based) index from private image URLs", () {
+      final StoreRequestDetails d = StoreRequestModels.detailsFromJson(
+        <String, dynamic>{
+          'id': 7,
+          'images_count': 1,
+          'images': <dynamic>[
+            'https://api.ssm-sa.com/api/v1/customer/store-requests/7/images/1',
+          ],
+        },
+      );
+
+      expect(d.imageIndexes, <int>[1]);
+      expect(d.photoIndexes, <int>[1]);
+    });
+
+    test('reads url / full_url / index from object entries', () {
+      expect(
+        StoreRequestModels.imageIndexesFromJson(<dynamic>[
+          <String, dynamic>{
+            'url': '/api/v1/customer/store-requests/7/images/1',
+          },
+          <String, dynamic>{
+            'full_url': 'https://x/customer/store-requests/7/images/2?sig=a',
+          },
+          <String, dynamic>{'index': 3},
+        ]),
+        <int>[1, 2, 3],
+      );
+    });
+
+    test('an entry without an index drops them all, so 0-based is used', () {
+      final StoreRequestDetails d = StoreRequestModels.detailsFromJson(
+        <String, dynamic>{
+          'id': 7,
+          'images': <dynamic>[
+            'https://x/customer/store-requests/7/images/1',
+            <String, dynamic>{},
+          ],
+        },
+      );
+
+      expect(d.imageIndexes, isEmpty);
+      expect(d.photoIndexes, <int>[0, 1]);
+    });
+
+    test('without images, photos are numbered 0 … images_count − 1', () {
+      final StoreRequestDetails d = StoreRequestModels.detailsFromJson(
+        <String, dynamic>{'id': 7, 'images_count': 2},
+      );
+
+      expect(d.photoIndexes, <int>[0, 1]);
     });
   });
 }

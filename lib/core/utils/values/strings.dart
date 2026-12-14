@@ -2522,4 +2522,16 @@ abstract class Strings {
 
   static const String _ordersKindStoreRequest = 'orders_kind_store_request';
   static String get ordersKindStoreRequest => _ordersKindStoreRequest.tr;
+
+  static const String _storeRequestQuoteUnavailable = 'store_request_quote_unavailable';
+  static String get storeRequestQuoteUnavailable => _storeRequestQuoteUnavailable.tr;
+
+  static const String _storeRequestRejectReasonHint = 'store_request_reject_reason_hint';
+  static String get storeRequestRejectReasonHint => _storeRequestRejectReasonHint.tr;
+
+  static const String _storeRequestsTitle = 'store_requests_title';
+  static String get storeRequestsTitle => _storeRequestsTitle.tr;
+
+  static const String _storeRequestsEmpty = 'store_requests_empty';
+  static String get storeRequestsEmpty => _storeRequestsEmpty.tr;
 }

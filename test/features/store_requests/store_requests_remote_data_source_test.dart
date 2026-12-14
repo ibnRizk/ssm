@@ -21,15 +21,12 @@ final StoreRequestDraft _draft = const StoreRequestDraft(
 );
 
 Map<String, dynamic> _receiptBody() => <String, dynamic>{
-      'store_request': <String, dynamic>{'id': _requestId},
-    };
+  'store_request': <String, dynamic>{'id': _requestId},
+};
 
 Map<String, dynamic> _detailsBody() => <String, dynamic>{
-      'store_request': <String, dynamic>{
-        'id': _requestId,
-        'status': 'pending',
-      },
-    };
+  'store_request': <String, dynamic>{'id': _requestId, 'status': 'pending'},
+};
 
 void main() {
   late FakeDioConsumer consumer;
@@ -76,7 +73,10 @@ void main() {
     });
 
     test('returns the parsed receipt', () async {
-      final StoreRequestReceipt r = await sut.submit(_draft, idempotencyKey: _key);
+      final StoreRequestReceipt r = await sut.submit(
+        _draft,
+        idempotencyKey: _key,
+      );
 
       expect(r.id, _requestId);
     });
@@ -134,19 +134,31 @@ void main() {
   group('acceptQuote', () {
     setUp(() => consumer.response = <String, dynamic>{'order_id': 100});
 
-    test('POSTs to the accept-quote path with Idempotency-Key header', () async {
-      await sut.acceptQuote(_requestId, idempotencyKey: _key);
+    test(
+      'POSTs to the accept-quote path with Idempotency-Key header',
+      () async {
+        await sut.acceptQuote(_requestId, idempotencyKey: _key);
 
-      expect(consumer.lastPath, ApiEndpoints.storeRequestAcceptQuote(_requestId));
-      expect(consumer.lastVerb, 'POST');
-      expect(
-        consumer.lastHeaders,
-        containsPair(StoreRequestsRemoteDataSourceImpl.idempotencyHeader, _key),
-      );
-    });
+        expect(
+          consumer.lastPath,
+          ApiEndpoints.storeRequestAcceptQuote(_requestId),
+        );
+        expect(consumer.lastVerb, 'POST');
+        expect(
+          consumer.lastHeaders,
+          containsPair(
+            StoreRequestsRemoteDataSourceImpl.idempotencyHeader,
+            _key,
+          ),
+        );
+      },
+    );
 
     test('returns parsed acceptance', () async {
-      final StoreQuoteAcceptance a = await sut.acceptQuote(_requestId, idempotencyKey: _key);
+      final StoreQuoteAcceptance a = await sut.acceptQuote(
+        _requestId,
+        idempotencyKey: _key,
+      );
 
       expect(a.orderId, 100);
     });
@@ -158,8 +170,46 @@ void main() {
     test('POSTs to the reject-quote path', () async {
       await sut.rejectQuote(_requestId);
 
-      expect(consumer.lastPath, ApiEndpoints.storeRequestRejectQuote(_requestId));
+      expect(
+        consumer.lastPath,
+        ApiEndpoints.storeRequestRejectQuote(_requestId),
+      );
       expect(consumer.lastVerb, 'POST');
+    });
+
+    test('sends an empty body without a reason', () async {
+      await sut.rejectQuote(_requestId);
+
+      expect(consumer.lastBody, <String, dynamic>{});
+    });
+
+    test('sends the reason when given', () async {
+      await sut.rejectQuote(_requestId, reason: 'Too expensive');
+
+      expect(consumer.lastBody, <String, dynamic>{'reason': 'Too expensive'});
+    });
+  });
+
+  group('getRequests', () {
+    setUp(
+      () => consumer.response = <String, dynamic>{
+        'total_size': 1,
+        'limit': 15,
+        'offset': 1,
+        'store_requests': <dynamic>[
+          <String, dynamic>{'id': 9, 'status': 'pending'},
+        ],
+      },
+    );
+
+    test('GETs the customer list with limit and page', () async {
+      final StoreRequestsPage page = await sut.getRequests(page: 1, limit: 15);
+
+      expect(consumer.lastVerb, 'GET');
+      expect(consumer.lastPath, ApiEndpoints.storeRequests);
+      expect(consumer.lastQuery, containsPair('limit', 15));
+      expect(consumer.lastQuery, containsPair('page', 1));
+      expect(page.requests.single.id, 9);
     });
   });
 

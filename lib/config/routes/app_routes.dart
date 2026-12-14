@@ -64,8 +64,10 @@ import '../../features/subscriptions/presentation/cubit/subscriptions_cubit.dart
 import '../../features/subscriptions/presentation/screens/subscriptions_screen.dart';
 import '../../features/store_requests/presentation/cubit/store_request_cubit.dart';
 import '../../features/store_requests/presentation/cubit/store_request_form_cubit.dart';
+import '../../features/store_requests/presentation/cubit/store_requests_list_cubit.dart';
 import '../../features/store_requests/presentation/screens/store_request_form_screen.dart';
 import '../../features/store_requests/presentation/screens/store_request_screen.dart';
+import '../../features/store_requests/presentation/screens/store_requests_screen.dart';
 import '../../features/support/presentation/cubit/support_cubit.dart';
 import '../../features/support/presentation/screens/support_screen.dart';
 import '../../injection_container.dart';
@@ -120,6 +122,9 @@ abstract class AppRoutes {
   static const String storeRequest = '/store-request/:requestId';
   static String storeRequestPath(int requestId) =>
       '/store-request/$requestId';
+
+  /// "My requests" — the customer's store requests.
+  static const String storeRequests = '/store-requests';
   static const String editProfile = '/edit-profile';
   static const String helpSupport = '/help-support';
   static const String notifications = '/notifications';
@@ -153,6 +158,7 @@ abstract class AppRoutes {
   static const String pharmacyRequestName = 'pharmacyRequest';
   static const String newStoreRequestName = 'newStoreRequest';
   static const String storeRequestName = 'storeRequest';
+  static const String storeRequestsName = 'storeRequests';
   static const String editProfileName = 'editProfile';
   static const String helpSupportName = 'helpSupport';
   static const String notificationsName = 'notifications';
@@ -800,6 +806,18 @@ abstract class AppRoutes {
             child: const StoreRequestScreen(),
           );
         },
+      ),
+
+      // "My requests" — from "My Orders". Top level; a row pushes the
+      // request above it.
+      GoRoute(
+        path: storeRequests,
+        name: storeRequestsName,
+        builder: (_, __) => BlocProvider<StoreRequestsListCubit>(
+          create: (_) =>
+              ServiceLocator.instance<StoreRequestsListCubit>()..load(),
+          child: const StoreRequestsScreen(),
+        ),
       ),
 
       // Pushed from the Account tab, outside the shell like `loyalty`.

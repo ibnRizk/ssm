@@ -39,6 +39,11 @@ class StoreRequestDetails extends Equatable {
   /// How many photos the customer attached (fetched one by one).
   final int imagesCount;
 
+  /// The `{index}` of each photo as the server numbers it, read from the
+  /// image URLs in the details answer; empty when it sent none — see
+  /// [photoIndexes].
+  final List<int> imageIndexes;
+
   /// What the store will deliver, e.g. "2 kg tomatoes 12.00".
   final String? quoteSummary;
   final String? merchantNote;
@@ -69,6 +74,7 @@ class StoreRequestDetails extends Equatable {
     this.storeLogoUrl,
     this.requestText,
     this.imagesCount = 0,
+    this.imageIndexes = const <int>[],
     this.quoteSummary,
     this.merchantNote,
     this.rejectionReason,
@@ -99,6 +105,12 @@ class StoreRequestDetails extends Equatable {
 
   bool get hasQuote => itemsAmount != null || total != null;
 
+  /// The `{index}` to fetch each photo by: the server's own numbering when
+  /// it sent image URLs, else 0 … [imagesCount] − 1.
+  List<int> get photoIndexes => imageIndexes.isNotEmpty
+      ? imageIndexes
+      : List<int>.generate(imagesCount, (int i) => i);
+
   @override
   List<Object?> get props => [
     id,
@@ -109,6 +121,7 @@ class StoreRequestDetails extends Equatable {
     storeLogoUrl,
     requestText,
     imagesCount,
+    imageIndexes,
     quoteSummary,
     merchantNote,
     rejectionReason,
@@ -121,6 +134,24 @@ class StoreRequestDetails extends Equatable {
     orderId,
     createdAt,
   ];
+}
+
+/// One page of `GET /customer/store-requests` — the customer's requests,
+/// newest first.
+class StoreRequestsPage extends Equatable {
+  final List<StoreRequestDetails> requests;
+
+  /// Requests across every page.
+  final int totalSize;
+
+  const StoreRequestsPage({required this.requests, required this.totalSize});
+
+  /// Whether more remain after [loaded] rows. An empty page ends the list
+  /// even if [totalSize] disagrees, so a miscount can't loop.
+  bool hasMoreAfter(int loaded) => requests.isNotEmpty && loaded < totalSize;
+
+  @override
+  List<Object?> get props => [requests, totalSize];
 }
 
 /// The order an accepted quote became.

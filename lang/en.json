@@ -661,5 +661,9 @@
   "store_request_rejected_toast": "Price rejected.",
   "store_request_cancelled_toast": "Request cancelled.",
   "store_request_outdated": "This request changed meanwhile — here is where it stands now.",
-  "orders_kind_store_request": "Store request"
+  "orders_kind_store_request": "Store request",
+  "store_request_quote_unavailable": "This price is no longer available — it may have expired. The request was updated.",
+  "store_request_reject_reason_hint": "Reason (optional)",
+  "store_requests_title": "My store requests",
+  "store_requests_empty": "No store requests yet."
 }

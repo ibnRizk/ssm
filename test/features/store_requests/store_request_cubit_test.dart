@@ -5,6 +5,7 @@ import 'package:dartz/dartz.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ssm/core/error/failures.dart';
 import 'package:ssm/core/media/picked_photo.dart';
+import 'package:ssm/core/push/push_payload.dart';
 import 'package:ssm/core/realtime/realtime_event.dart';
 import 'package:ssm/features/store_requests/domain/entities/store_request.dart';
 import 'package:ssm/features/store_requests/domain/entities/store_request_details.dart';
@@ -12,6 +13,7 @@ import 'package:ssm/features/store_requests/domain/repos/store_requests_reposito
 import 'package:ssm/features/store_requests/presentation/cubit/store_request_cubit.dart';
 import 'package:ssm/features/store_requests/presentation/cubit/store_request_state.dart';
 
+import '../../helpers/fake_push_repository.dart';
 import '../../helpers/fake_realtime_repository.dart';
 
 // ---------------------------------------------------------------------------
@@ -62,11 +64,9 @@ class _FakeRepository implements StoreRequestsRepository {
         StoreQuoteAcceptance(orderId: 100, total: 30.0),
       );
 
-  Either<Failure, Unit> rejectAnswer =
-      const Right<Failure, Unit>(unit);
+  Either<Failure, Unit> rejectAnswer = const Right<Failure, Unit>(unit);
 
-  Either<Failure, Unit> cancelAnswer =
-      const Right<Failure, Unit>(unit);
+  Either<Failure, Unit> cancelAnswer = const Right<Failure, Unit>(unit);
 
   Completer<void>? actionGate;
 
@@ -85,9 +85,12 @@ class _FakeRepository implements StoreRequestsRepository {
     return next;
   }
 
+  final List<int> imageIndexesAsked = <int>[];
+
   @override
   Future<Either<Failure, Uint8List>> getImage(int requestId, int index) async {
     imageCalls++;
+    imageIndexesAsked.add(index);
     return imageAnswer;
   }
 
@@ -102,12 +105,24 @@ class _FakeRepository implements StoreRequestsRepository {
     return acceptAnswer;
   }
 
+  final List<String?> rejectReasons = <String?>[];
+
   @override
-  Future<Either<Failure, Unit>> rejectQuote(int requestId) async {
+  Future<Either<Failure, Unit>> rejectQuote(
+    int requestId, {
+    String? reason,
+  }) async {
     rejectCalls++;
+    rejectReasons.add(reason);
     await actionGate?.future;
     return rejectAnswer;
   }
+
+  @override
+  Future<Either<Failure, StoreRequestsPage>> getRequests({
+    required int page,
+    int limit = StoreRequestsRepository.pageSize,
+  }) => throw UnimplementedError();
 
   @override
   Future<Either<Failure, Unit>> cancel(int requestId) async {
@@ -181,30 +196,35 @@ void main() {
   // -------------------------------------------------------------------------
 
   group('refresh', () {
-    test('a refresh failure keeps the loaded request and adds RefreshFailed',
-        () async {
-      await cubit.load();
-      repository.details = <Either<Failure, StoreRequestDetails>>[
-        const Left<Failure, StoreRequestDetails>(NetworkFailure()),
-      ];
-      repository.getCalls = 0;
+    test(
+      'a refresh failure keeps the loaded request and adds RefreshFailed',
+      () async {
+        await cubit.load();
+        repository.details = <Either<Failure, StoreRequestDetails>>[
+          const Left<Failure, StoreRequestDetails>(NetworkFailure()),
+        ];
+        repository.getCalls = 0;
 
-      await cubit.refresh();
+        await cubit.refresh();
 
-      expect(cubit.state, isA<StoreRequestLoaded>());
-      expect(_loaded(cubit).request, _quoted);
-      expect(_loaded(cubit).notice, isA<StoreRequestRefreshFailed>());
-    });
+        expect(cubit.state, isA<StoreRequestLoaded>());
+        expect(_loaded(cubit).request, _quoted);
+        expect(_loaded(cubit).notice, isA<StoreRequestRefreshFailed>());
+      },
+    );
 
-    test('concurrent refresh attempts are coalesced (fetching guard)', () async {
-      await cubit.load();
+    test(
+      'concurrent refresh attempts are coalesced (fetching guard)',
+      () async {
+        await cubit.load();
 
-      await Future.wait(<Future<void>>[cubit.refresh(), cubit.refresh()]);
+        await Future.wait(<Future<void>>[cubit.refresh(), cubit.refresh()]);
 
-      // Even though refresh was called twice, the guard prevents a second
-      // in-flight fetch; at most 2 total calls (initial load + 1 refresh).
-      expect(repository.getCalls, lessThanOrEqualTo(2));
-    });
+        // Even though refresh was called twice, the guard prevents a second
+        // in-flight fetch; at most 2 total calls (initial load + 1 refresh).
+        expect(repository.getCalls, lessThanOrEqualTo(2));
+      },
+    );
   });
 
   // -------------------------------------------------------------------------
@@ -231,13 +251,42 @@ void main() {
       repository.details = <Either<Failure, StoreRequestDetails>>[
         const Right<Failure, StoreRequestDetails>(_quotedWithImage),
       ];
-      repository.imageAnswer =
-          const Left<Failure, Uint8List>(NetworkFailure());
+      repository.imageAnswer = const Left<Failure, Uint8List>(NetworkFailure());
 
       await cubit.load();
       await pumpEventQueue();
 
       expect(_loaded(cubit).photos, isA<StoreRequestPhotosFailed>());
+    });
+
+    test("fetches photos by the server's indexes, not 0 … n−1", () async {
+      repository.details = <Either<Failure, StoreRequestDetails>>[
+        const Right<Failure, StoreRequestDetails>(
+          StoreRequestDetails(
+            id: 7,
+            status: StoreRequestStatus.pending,
+            imagesCount: 1,
+            imageIndexes: <int>[1],
+          ),
+        ),
+      ];
+
+      await cubit.load();
+      await pumpEventQueue();
+
+      expect(repository.imageIndexesAsked, <int>[1]);
+      expect(_loaded(cubit).photos, isA<StoreRequestPhotosReady>());
+    });
+
+    test('without server indexes, fetches 0 … imagesCount−1', () async {
+      repository.details = <Either<Failure, StoreRequestDetails>>[
+        const Right<Failure, StoreRequestDetails>(_quotedWithImage),
+      ];
+
+      await cubit.load();
+      await pumpEventQueue();
+
+      expect(repository.imageIndexesAsked, <int>[0, 1]);
     });
 
     test('no photo fetch when imagesCount is 0', () async {
@@ -284,27 +333,37 @@ void main() {
       expect(repository.getCalls, 2, reason: 'refetched after accept');
     });
 
-    test('accept is not offered when request does not await customer', () async {
-      repository.details = <Either<Failure, StoreRequestDetails>>[
-        const Right<Failure, StoreRequestDetails>(_pending),
-      ];
-      await cubit.load();
+    test(
+      'accept is not offered when request does not await customer',
+      () async {
+        repository.details = <Either<Failure, StoreRequestDetails>>[
+          const Right<Failure, StoreRequestDetails>(_pending),
+        ];
+        await cubit.load();
 
-      await cubit.acceptQuote();
+        await cubit.acceptQuote();
 
-      expect(repository.acceptCalls, 0);
-    });
+        expect(repository.acceptCalls, 0);
+      },
+    );
 
     test('idempotency key is reused after NetworkFailure', () async {
+      // The outcome is unknown and the refetch still shows it quoted (the
+      // group's fixture would answer "accepted" here instead).
+      repository.details = <Either<Failure, StoreRequestDetails>>[
+        const Right<Failure, StoreRequestDetails>(_quoted),
+      ];
       int keyCount = 0;
+      await cubit.close();
       cubit = StoreRequestCubit(
         requestId: 51,
         repository: repository,
         realtime: realtime,
         newIdempotencyKey: () => 'key-${++keyCount}',
       );
-      repository.acceptAnswer =
-          const Left<Failure, StoreQuoteAcceptance>(NetworkFailure());
+      repository.acceptAnswer = const Left<Failure, StoreQuoteAcceptance>(
+        NetworkFailure(),
+      );
       await cubit.load();
 
       await cubit.acceptQuote(); // key-1, NetworkFailure → key kept
@@ -318,45 +377,90 @@ void main() {
       expect(repository.acceptKeysPassed, <String>['key-1', 'key-1']);
     });
 
-    test('busy guard: a second action while one is in flight is ignored',
-        () async {
-      await cubit.load();
-      repository.actionGate = Completer<void>();
+    test(
+      'busy guard: a second action while one is in flight is ignored',
+      () async {
+        await cubit.load();
+        repository.actionGate = Completer<void>();
 
-      unawaited(cubit.acceptQuote());
-      expect(_loaded(cubit).action, StoreRequestAction.accepting);
+        unawaited(cubit.acceptQuote());
+        expect(_loaded(cubit).action, StoreRequestAction.accepting);
 
-      await cubit.acceptQuote(); // ignored
-      await cubit.rejectQuote(); // ignored
+        await cubit.acceptQuote(); // ignored
+        await cubit.rejectQuote(); // ignored
 
-      expect(repository.acceptCalls, 1);
-      expect(repository.rejectCalls, 0);
+        expect(repository.acceptCalls, 1);
+        expect(repository.rejectCalls, 0);
 
-      repository.actionGate!.complete();
-    });
+        repository.actionGate!.complete();
+      },
+    );
 
-    test('422 quoteNotActionable produces StoreRequestActionRefused(outdated: true)',
-        () async {
+    test(
+      '422 quoteNotActionable produces StoreRequestActionRefused(outdated: true)',
+      () async {
+        repository.acceptAnswer = const Left<Failure, StoreQuoteAcceptance>(
+          ServerFailure(code: StoreRequestErrorCode.quoteNotActionable),
+        );
+        await cubit.load();
+        final List<StoreRequestNotice> notices = <StoreRequestNotice>[];
+        final StreamSubscription<StoreRequestState> sub = cubit.stream.listen((
+          StoreRequestState s,
+        ) {
+          if (s is StoreRequestLoaded && s.notice != null) {
+            notices.add(s.notice!);
+          }
+        });
+        addTearDown(sub.cancel);
+
+        await cubit.acceptQuote();
+
+        expect(notices, isNotEmpty);
+        final StoreRequestActionRefused refused =
+            notices.first as StoreRequestActionRefused;
+        expect(refused.outdated, isTrue);
+        expect(refused.quoteUnavailable, isTrue);
+      },
+    );
+
+    test('422 quoteNotActionable refetches the request', () async {
       repository.acceptAnswer = const Left<Failure, StoreQuoteAcceptance>(
         ServerFailure(code: StoreRequestErrorCode.quoteNotActionable),
       );
+      repository.details = <Either<Failure, StoreRequestDetails>>[
+        const Right<Failure, StoreRequestDetails>(_quoted),
+        const Right<Failure, StoreRequestDetails>(
+          StoreRequestDetails(id: 51, status: StoreRequestStatus.cancelled),
+        ),
+      ];
       await cubit.load();
-      final List<StoreRequestNotice> notices = <StoreRequestNotice>[];
+
+      await cubit.acceptQuote();
+
+      expect(repository.getCalls, 2);
+      expect(_loaded(cubit).request.status, StoreRequestStatus.cancelled);
+      expect(_loaded(cubit).request.awaitsCustomer, isFalse);
+    });
+
+    test('a plain failure is refused but not outdated', () async {
+      repository.acceptAnswer = const Left<Failure, StoreQuoteAcceptance>(
+        ServerFailure(code: 'something_else'),
+      );
+      await cubit.load();
+      StoreRequestActionRefused? refused;
       final StreamSubscription<StoreRequestState> sub = cubit.stream.listen((
         StoreRequestState s,
       ) {
-        if (s is StoreRequestLoaded && s.notice != null) {
-          notices.add(s.notice!);
+        if (s is StoreRequestLoaded && s.notice is StoreRequestActionRefused) {
+          refused ??= s.notice! as StoreRequestActionRefused;
         }
       });
       addTearDown(sub.cancel);
 
       await cubit.acceptQuote();
 
-      expect(notices, isNotEmpty);
-      final StoreRequestActionRefused refused =
-          notices.first as StoreRequestActionRefused;
-      expect(refused.outdated, isTrue);
+      expect(refused?.outdated, isFalse);
+      expect(refused?.quoteUnavailable, isFalse);
     });
   });
 
@@ -384,16 +488,56 @@ void main() {
       expect(repository.getCalls, 2);
     });
 
-    test('reject is not offered when request is not awaiting customer', () async {
-      repository.details = <Either<Failure, StoreRequestDetails>>[
-        const Right<Failure, StoreRequestDetails>(_pending),
-      ];
+    test('sends the trimmed reason', () async {
       await cubit.load();
+
+      await cubit.rejectQuote(reason: '  Too expensive ');
+
+      expect(repository.rejectReasons, <String?>['Too expensive']);
+    });
+
+    test('a blank reason is sent as none', () async {
+      await cubit.load();
+
+      await cubit.rejectQuote(reason: '   ');
+
+      expect(repository.rejectReasons, <String?>[null]);
+    });
+
+    test('422 quoteNotActionable is refused as an unavailable quote', () async {
+      repository.rejectAnswer = const Left<Failure, Unit>(
+        ServerFailure(code: StoreRequestErrorCode.quoteNotActionable),
+      );
+      await cubit.load();
+      StoreRequestActionRefused? refused;
+      final StreamSubscription<StoreRequestState> sub = cubit.stream.listen((
+        StoreRequestState s,
+      ) {
+        if (s is StoreRequestLoaded && s.notice is StoreRequestActionRefused) {
+          refused ??= s.notice! as StoreRequestActionRefused;
+        }
+      });
+      addTearDown(sub.cancel);
 
       await cubit.rejectQuote();
 
-      expect(repository.rejectCalls, 0);
+      expect(refused?.quoteUnavailable, isTrue);
+      expect(repository.getCalls, 2, reason: 'refetched after the refusal');
     });
+
+    test(
+      'reject is not offered when request is not awaiting customer',
+      () async {
+        repository.details = <Either<Failure, StoreRequestDetails>>[
+          const Right<Failure, StoreRequestDetails>(_pending),
+        ];
+        await cubit.load();
+
+        await cubit.rejectQuote();
+
+        expect(repository.rejectCalls, 0);
+      },
+    );
   });
 
   // -------------------------------------------------------------------------
@@ -437,29 +581,31 @@ void main() {
       expect(repository.cancelCalls, 0);
     });
 
-    test('422 notCancellable produces StoreRequestActionRefused(outdated: true)',
-        () async {
-      repository.cancelAnswer = const Left<Failure, Unit>(
-        ServerFailure(code: StoreRequestErrorCode.notCancellable),
-      );
-      await cubit.load();
-      final List<StoreRequestNotice> notices = <StoreRequestNotice>[];
-      final StreamSubscription<StoreRequestState> sub = cubit.stream.listen((
-        StoreRequestState s,
-      ) {
-        if (s is StoreRequestLoaded && s.notice != null) {
-          notices.add(s.notice!);
-        }
-      });
-      addTearDown(sub.cancel);
+    test(
+      '422 notCancellable produces StoreRequestActionRefused(outdated: true)',
+      () async {
+        repository.cancelAnswer = const Left<Failure, Unit>(
+          ServerFailure(code: StoreRequestErrorCode.notCancellable),
+        );
+        await cubit.load();
+        final List<StoreRequestNotice> notices = <StoreRequestNotice>[];
+        final StreamSubscription<StoreRequestState> sub = cubit.stream.listen((
+          StoreRequestState s,
+        ) {
+          if (s is StoreRequestLoaded && s.notice != null) {
+            notices.add(s.notice!);
+          }
+        });
+        addTearDown(sub.cancel);
 
-      await cubit.cancel();
+        await cubit.cancel();
 
-      expect(notices, isNotEmpty);
-      final StoreRequestActionRefused refused =
-          notices.first as StoreRequestActionRefused;
-      expect(refused.outdated, isTrue);
-    });
+        expect(notices, isNotEmpty);
+        final StoreRequestActionRefused refused =
+            notices.first as StoreRequestActionRefused;
+        expect(refused.outdated, isTrue);
+      },
+    );
   });
 
   // -------------------------------------------------------------------------
@@ -482,19 +628,19 @@ void main() {
       expect(repository.getCalls, 2);
     });
 
-    test('a store_request type notification without an id still triggers refresh',
-        () async {
-      await cubit.load();
+    test(
+      'a store_request type notification without an id still triggers refresh',
+      () async {
+        await cubit.load();
 
-      realtime.emit(
-        const NotificationCreated(
-          type: 'ssm.store_request.rejected',
-        ),
-      );
-      await pumpEventQueue();
+        realtime.emit(
+          const NotificationCreated(type: 'ssm.store_request.rejected'),
+        );
+        await pumpEventQueue();
 
-      expect(repository.getCalls, 2);
-    });
+        expect(repository.getCalls, 2);
+      },
+    );
 
     test('a notification for a different request is ignored', () async {
       await cubit.load();
@@ -528,6 +674,100 @@ void main() {
           type: 'ssm.pharmacy.request_quoted',
           entityType: 'pharmacy_request',
           entityId: '13',
+        ),
+      );
+      await pumpEventQueue();
+
+      expect(repository.getCalls, 1);
+    });
+
+    test('ssm.store_request.rejected refetches and shows the reason', () async {
+      repository.details = <Either<Failure, StoreRequestDetails>>[
+        const Right<Failure, StoreRequestDetails>(_pending),
+        const Right<Failure, StoreRequestDetails>(
+          StoreRequestDetails(
+            id: 51,
+            status: StoreRequestStatus.rejected,
+            rejectionReason: 'Out of stock',
+          ),
+        ),
+      ];
+      await cubit.load();
+
+      realtime.emit(
+        const NotificationCreated(
+          type: 'ssm.store_request.rejected',
+          entityType: 'store_request',
+          entityId: '51',
+        ),
+      );
+      await pumpEventQueue();
+
+      expect(_loaded(cubit).request.status, StoreRequestStatus.rejected);
+      expect(_loaded(cubit).request.rejectionReason, 'Out of stock');
+    });
+  });
+
+  // -------------------------------------------------------------------------
+  // foreground push (data-only)
+  // -------------------------------------------------------------------------
+
+  group('foreground push', () {
+    late FakePushRepository push;
+
+    setUp(() async {
+      push = FakePushRepository();
+      await cubit.close();
+      cubit = StoreRequestCubit(
+        requestId: 51,
+        repository: repository,
+        push: push,
+      );
+    });
+
+    test('ssm.store_request.quoted for this request refetches it', () async {
+      repository.details = <Either<Failure, StoreRequestDetails>>[
+        const Right<Failure, StoreRequestDetails>(_pending),
+        const Right<Failure, StoreRequestDetails>(_quoted),
+      ];
+      await cubit.load();
+
+      push.foreground.add(
+        const PushPayload(
+          type: 'ssm.store_request.quoted',
+          entityType: 'store_request',
+          entityId: '51',
+        ),
+      );
+      await pumpEventQueue();
+
+      expect(repository.getCalls, 2);
+      expect(_loaded(cubit).request.awaitsCustomer, isTrue);
+    });
+
+    test('a push about another request is ignored', () async {
+      await cubit.load();
+
+      push.foreground.add(
+        const PushPayload(
+          type: 'ssm.store_request.quoted',
+          entityType: 'store_request',
+          entityId: '52',
+        ),
+      );
+      await pumpEventQueue();
+
+      expect(repository.getCalls, 1);
+    });
+
+    test('an unrelated push is ignored', () async {
+      await cubit.load();
+
+      push.foreground.add(
+        const PushPayload(
+          type: 'ssm.order.status_changed',
+          entityType: 'order',
+          entityId: '51',
         ),
       );
       await pumpEventQueue();
