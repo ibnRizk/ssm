@@ -18,8 +18,8 @@ import '../cubit/promotions_cubit.dart';
 import '../cubit/promotions_state.dart';
 import 'banner_media/banner_media.dart';
 
-/// Home's auto-playing carousel of featured store banners. Expects a
-/// [PromotionsCubit] above it.
+/// Home's auto-playing carousel of featured store banners, and SSM's own.
+/// Expects a [PromotionsCubit] above it.
 ///
 /// Collapses to nothing — [bottomSpacing] included — when the zone has no
 /// promotions or they can't be fetched: banners are optional, and the
@@ -201,6 +201,21 @@ class _PromotionsCarouselState extends State<_PromotionsCarousel> {
     super.dispose();
   }
 
+  Widget _card(StorePromotion promotion, double mediaHeight) {
+    final int? storeId = promotion.storeId;
+    return storeId == null
+        ? _SsmBannerCard(
+            bannerUrl: promotion.bannerUrl,
+            bannerImage: widget.bannerImage,
+          )
+        : _PromotionCard(
+            promotion: promotion,
+            storeId: storeId,
+            mediaHeight: mediaHeight,
+            bannerImage: widget.bannerImage,
+          );
+  }
+
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
@@ -223,11 +238,7 @@ class _PromotionsCarouselState extends State<_PromotionsCarousel> {
                     padding: EdgeInsets.symmetric(
                       horizontal: _SliderLayout.pageGap / 2,
                     ),
-                    child: _PromotionCard(
-                      promotion: widget.promotions[page % _count],
-                      mediaHeight: mediaHeight,
-                      bannerImage: widget.bannerImage,
-                    ),
+                    child: _card(widget.promotions[page % _count], mediaHeight),
                   ),
                 ),
               ),
@@ -247,15 +258,47 @@ class _PromotionsCarouselState extends State<_PromotionsCarousel> {
   }
 }
 
+/// SSM's own marketing banner: just the image over the whole card. There's
+/// no store behind it, so a tap does nothing.
+class _SsmBannerCard extends StatelessWidget {
+  final String? bannerUrl;
+  final BannerImageBuilder bannerImage;
+
+  const _SsmBannerCard({required this.bannerUrl, required this.bannerImage});
+
+  @override
+  Widget build(BuildContext context) {
+    const Widget fallback = _BannerFallback(icon: Icons.image_outlined);
+    final String? bannerUrl = this.bannerUrl;
+    return Semantics(
+      image: true,
+      label: Strings.appName,
+      excludeSemantics: true,
+      child: ClipRRect(
+        borderRadius: _SliderLayout.cardRadius,
+        child: bannerUrl == null
+            ? fallback
+            : WholeBannerMedia(
+                image: bannerImage(bannerUrl),
+                placeholder: const _ShimmerBox(),
+                fallback: fallback,
+              ),
+      ),
+    );
+  }
+}
+
 /// One featured store: its banner across the top, its name and a call to
 /// action beneath, on a soft brand tint. The whole card opens the store.
 class _PromotionCard extends StatelessWidget {
   final StorePromotion promotion;
+  final int storeId;
   final double mediaHeight;
   final BannerImageBuilder bannerImage;
 
   const _PromotionCard({
     required this.promotion,
+    required this.storeId,
     required this.mediaHeight,
     required this.bannerImage,
   });
@@ -277,7 +320,7 @@ class _PromotionCard extends StatelessWidget {
         onTap: () => openStore(
           context,
           Store(
-            id: promotion.storeId,
+            id: storeId,
             name: promotion.storeName ?? Strings.featuredStore,
             orderingMode: promotion.orderingMode,
             isPharmacy: promotion.isPharmacy,
@@ -465,10 +508,12 @@ class _VideoBadge extends StatelessWidget {
   }
 }
 
-/// No banner, or it failed to load: a storefront on the brand tint — the
-/// store's name is right below it.
+/// No banner, or it failed to load: an icon on the brand tint. By default a
+/// storefront — the store's name is right below it.
 class _BannerFallback extends StatelessWidget {
-  const _BannerFallback();
+  final IconData icon;
+
+  const _BannerFallback({this.icon = Icons.storefront_outlined});
 
   @override
   Widget build(BuildContext context) {
@@ -476,7 +521,7 @@ class _BannerFallback extends StatelessWidget {
     return ColoredBox(
       color: c.primary.withValues(alpha: 0.12),
       child: Center(
-        child: Icon(Icons.storefront_outlined, color: c.primary, size: 48.r),
+        child: Icon(icon, color: c.primary, size: 48.r),
       ),
     );
   }

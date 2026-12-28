@@ -3,7 +3,6 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-
 import 'app.dart';
 import 'config/env/app_env.dart';
 import 'core/push/push_background_handler.dart';
@@ -27,7 +26,8 @@ Future<void> main() async {
   await ServiceLocator.init();
 
   // 4. Push banners and tap routing. A no-op without Firebase.
-  await ServiceLocator.instance<PushRepository>().initialize();
+  await ServiceLocator.instance<PushRepository>()
+      .initialize();
 
   // 5. System chrome.
   SystemChrome.setSystemUIOverlayStyle(
@@ -37,10 +37,12 @@ Future<void> main() async {
       statusBarIconBrightness: Brightness.dark, // Android
     ),
   );
-  await SystemChrome.setPreferredOrientations(<DeviceOrientation>[
-    DeviceOrientation.portraitUp,
-    DeviceOrientation.portraitDown,
-  ]);
+  await SystemChrome.setPreferredOrientations(
+    <DeviceOrientation>[
+      DeviceOrientation.portraitUp,
+      DeviceOrientation.portraitDown,
+    ],
+  );
 
   // 6. Bloc logging.
   Bloc.observer = AppBlocObserver();
@@ -52,8 +54,12 @@ Future<void> _initFirebase() async {
   try {
     await Firebase.initializeApp();
     // Registered before `runApp` so a push arriving while killed is drawn.
-    FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
+    FirebaseMessaging.onBackgroundMessage(
+      firebaseMessagingBackgroundHandler,
+    );
   } catch (error) {
-    Log.w('Firebase unavailable, running without push: $error');
+    Log.w(
+      'Firebase unavailable, running without push: $error',
+    );
   }
 }

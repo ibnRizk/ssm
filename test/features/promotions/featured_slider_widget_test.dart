@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:dartz/dartz.dart';
 import 'package:flutter/material.dart';
@@ -12,6 +13,7 @@ import 'package:ssm/core/widgets/app_shimmer.dart';
 import 'package:ssm/features/promotions/domain/entities/store_promotion.dart';
 import 'package:ssm/features/promotions/domain/repos/promotions_repository.dart';
 import 'package:ssm/features/promotions/presentation/cubit/promotions_cubit.dart';
+import 'package:ssm/features/promotions/presentation/widgets/banner_media/banner_media.dart';
 import 'package:ssm/features/promotions/presentation/widgets/featured_slider_widget.dart';
 
 import '../../helpers/fake_zone_repository.dart';
@@ -36,6 +38,19 @@ StorePromotion _promotion(int id, {String? videoUrl}) => StorePromotion(
   storeId: id * 10,
   storeName: 'Store $id',
   videoUrl: videoUrl,
+);
+
+const StorePromotion _ssmBanner = StorePromotion.ssmBanner(
+  id: 0,
+  bannerUrl: 'https://cdn.example.com/ssm.jpg',
+);
+
+/// A 1×1 PNG, standing in for every banner image.
+final ImageProvider _pixel = MemoryImage(
+  base64Decode(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGA'
+    'WjR9awAAAABJRU5ErkJggg==',
+  ),
 );
 
 void main() {
@@ -68,10 +83,13 @@ void main() {
                 promotionsRepository: repository,
                 zoneRepository: FakeZoneRepository(),
               )..load(),
-              child: const Column(
+              child: Column(
                 children: <Widget>[
-                  FeaturedSliderWidget(bottomSpacing: 24),
-                  Text('Below'),
+                  FeaturedSliderWidget(
+                    bottomSpacing: 24,
+                    bannerImage: (_) => _pixel,
+                  ),
+                  const Text('Below'),
                 ],
               ),
             ),
@@ -236,6 +254,59 @@ void main() {
 
     await tester.tap(find.text('Store 2'));
     await tester.pumpAndSettle();
+
+    expect(visited, <String>['/store-details/20']);
+  });
+
+  testWidgets('an SSM banner is only its image, shown whole', (
+    WidgetTester tester,
+  ) async {
+    await pumpSlider(tester);
+    await answer(tester, const Right(<StorePromotion>[_ssmBanner]));
+
+    final WholeBannerMedia media = tester.widget(find.byType(WholeBannerMedia));
+    expect(media.image, _pixel);
+    expect(
+      tester
+          .widgetList<Image>(
+            find.descendant(
+              of: find.byType(WholeBannerMedia),
+              matching: find.byType(Image),
+            ),
+          )
+          .last
+          .fit,
+      BoxFit.contain,
+    );
+    expect(find.text('Featured store'), findsNothing);
+    expect(find.text('Shop now'), findsNothing);
+  });
+
+  testWidgets('a tap on an SSM banner opens nothing', (
+    WidgetTester tester,
+  ) async {
+    await pumpSlider(tester);
+    await answer(tester, const Right(<StorePromotion>[_ssmBanner]));
+
+    await tester.tap(find.byType(WholeBannerMedia));
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(tester.takeException(), isNull);
+    expect(visited, isEmpty);
+    expect(find.byType(WholeBannerMedia), findsOneWidget);
+  });
+
+  testWidgets('a store next to an SSM banner still opens', (
+    WidgetTester tester,
+  ) async {
+    await pumpSlider(tester);
+    await answer(tester, Right(<StorePromotion>[_ssmBanner, _promotion(2)]));
+
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.text('Store 2'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
 
     expect(visited, <String>['/store-details/20']);
   });

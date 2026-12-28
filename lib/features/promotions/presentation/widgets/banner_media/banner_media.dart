@@ -127,6 +127,53 @@ class _BannerMediaState extends State<BannerMedia> {
   }
 }
 
+/// A designed banner, shown whole whatever its shape: its text can reach the
+/// edges, so it's never cropped or trimmed the way [BannerMedia] may. A blur
+/// of itself fills the rest of the parent.
+class WholeBannerMedia extends StatelessWidget {
+  final ImageProvider image;
+
+  /// While the image loads.
+  final Widget placeholder;
+
+  /// When it can't be loaded.
+  final Widget fallback;
+
+  const WholeBannerMedia({
+    super.key,
+    required this.image,
+    required this.placeholder,
+    required this.fallback,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) => ClipRect(
+        child: Stack(
+          fit: StackFit.expand,
+          children: <Widget>[
+            _BlurredBackdrop(image: image),
+            Image(
+              // Decoded at the size it's shown, not the upload's.
+              image: ResizeImage.resizeIfNeeded(
+                constraints.maxWidth.cacheSize(context),
+                null,
+                image,
+              ),
+              fit: BoxFit.contain,
+              gaplessPlayback: true,
+              frameBuilder: (_, Widget child, int? frame, __) =>
+                  frame == null ? placeholder : child,
+              errorBuilder: (_, __, ___) => fallback,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// A photo's own colours, softened, behind it where it doesn't reach.
 class _BlurredBackdrop extends StatelessWidget {
   final ImageProvider image;

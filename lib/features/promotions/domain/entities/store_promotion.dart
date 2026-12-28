@@ -4,9 +4,14 @@ import '../../../catalog/domain/entities/catalog_category.dart';
 
 /// A featured store's banner on Home. Tapping it opens the store in the app
 /// by [storeId] — never a URL from the response.
+///
+/// Or SSM's own marketing banner ([isSsmBanner]): an image with no store
+/// behind it, so there's nothing to open.
 class StorePromotion extends Equatable {
   final int id;
-  final int storeId;
+
+  /// Null only for SSM's own banner.
+  final int? storeId;
 
   /// Shown in place of the banner when there's none or it fails to load.
   final String? storeName;
@@ -26,13 +31,24 @@ class StorePromotion extends Equatable {
 
   const StorePromotion({
     required this.id,
-    required this.storeId,
+    required int this.storeId,
     this.storeName,
     this.bannerUrl,
     this.videoUrl,
     this.orderingMode,
     this.isPharmacy = false,
   });
+
+  const StorePromotion.ssmBanner({
+    required this.id,
+    required String this.bannerUrl,
+  }) : storeId = null,
+       storeName = null,
+       videoUrl = null,
+       orderingMode = null,
+       isPharmacy = false;
+
+  bool get isSsmBanner => storeId == null;
 
   bool get hasVideo => videoUrl != null;
 

@@ -41,6 +41,19 @@ Map<String, dynamic> _promotionJson() => <String, dynamic>{
   'video_url': 'https://cdn.example.com/store.mp4',
 };
 
+/// The documented SSM banner entry.
+Map<String, dynamic> _ssmBannerJson() => <String, dynamic>{
+  'id': 0,
+  'type': 'ssm_banner',
+  'store_id': null,
+  'store_path': null,
+  'store_url': null,
+  'store': null,
+  'mobile_banner_url': 'https://cdn.example.com/ssm.jpg',
+  'desktop_banner_url': null,
+  'video_url': null,
+};
+
 Map<String, dynamic> _page(List<dynamic> promotions) => <String, dynamic>{
   'total_size': promotions.length,
   'limit': 10,
@@ -154,7 +167,48 @@ void main() {
     });
 
     test('without ordering_mode the mode is unknown', () {
-      expect(PromotionModel.tryFromJson(_promotionJson())!.orderingMode, isNull);
+      expect(
+        PromotionModel.tryFromJson(_promotionJson())!.orderingMode,
+        isNull,
+      );
+    });
+
+    test('reads an SSM banner, which has no store', () {
+      final PromotionModel banner = PromotionModel.tryFromJson(
+        _ssmBannerJson(),
+      )!;
+
+      expect(banner.isSsmBanner, isTrue);
+      expect(
+        banner.props,
+        const StorePromotion.ssmBanner(
+          id: 0,
+          bannerUrl: 'https://cdn.example.com/ssm.jpg',
+        ).props,
+      );
+    });
+
+    test('skips an SSM banner without an image', () {
+      expect(
+        PromotionModel.tryFromJson(
+          _ssmBannerJson()..['mobile_banner_url'] = null,
+        ),
+        isNull,
+      );
+    });
+
+    test('type store is a store promotion', () {
+      final PromotionModel promotion = PromotionModel.tryFromJson(
+        _promotionJson()..['type'] = 'store',
+      )!;
+      expect((promotion.isSsmBanner, promotion.storeId), (false, 20));
+    });
+
+    test('without a type it is a store promotion', () {
+      expect(
+        PromotionModel.tryFromJson(_promotionJson())!.isSsmBanner,
+        isFalse,
+      );
     });
 
     test('skips a promotion without an id', () {
@@ -176,6 +230,16 @@ void main() {
         ]),
       );
       expect(promotions.map((PromotionModel p) => p.id), <int>[2, 1]);
+    });
+
+    test('keeps the SSM banner first, ahead of the stores', () {
+      final List<PromotionModel> promotions = PromotionModel.listFromJson(
+        _page(<dynamic>[_ssmBannerJson(), _promotionJson()]),
+      );
+      expect(promotions.map((PromotionModel p) => p.isSsmBanner), <bool>[
+        true,
+        false,
+      ]);
     });
 
     test('reads an empty list', () {
