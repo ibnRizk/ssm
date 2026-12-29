@@ -288,12 +288,12 @@ void main() {
       );
     });
 
-    test('ensures a zone before fetching page 1 of 10', () async {
+    test('ensures a zone before fetching page 1 of 50', () async {
       final Either<Failure, List<StorePromotion>> result = await repository
           .getFeaturedPromotions();
 
       expect(zone.calls, 1);
-      expect(consumer.lastQuery, <String, dynamic>{'limit': 10, 'page': 1});
+      expect(consumer.lastQuery, <String, dynamic>{'limit': 50, 'page': 1});
       expect(result.getOrElse(() => const <StorePromotion>[]), hasLength(1));
     });
 

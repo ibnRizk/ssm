@@ -302,7 +302,7 @@ void main() {
     await pumpSlider(tester);
     await answer(tester, Right(<StorePromotion>[_ssmBanner, _promotion(2)]));
 
-    await tester.pump(const Duration(seconds: 5));
+    await tester.pump(const Duration(seconds: 6));
     await tester.pump(const Duration(seconds: 1));
     await tester.tap(find.text('Store 2'));
     await tester.pump();
@@ -320,6 +320,68 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(tester.getCenter(find.text('Store 2')).dx, closeTo(startX, 1));
+  });
+
+  testWidgets('an SSM banner is still in place after 5 seconds', (
+    WidgetTester tester,
+  ) async {
+    await pumpSlider(tester);
+    await answer(tester, Right(<StorePromotion>[_ssmBanner, _promotion(2)]));
+    final double startX = tester.getCenter(find.byType(WholeBannerMedia)).dx;
+
+    await tester.pump(const Duration(milliseconds: 5900));
+    await tester.pump(const Duration(milliseconds: 50));
+
+    expect(tester.getCenter(find.byType(WholeBannerMedia).first).dx, startX);
+  });
+
+  testWidgets('an SSM banner moves on after 6 seconds', (
+    WidgetTester tester,
+  ) async {
+    await pumpSlider(tester);
+    await answer(tester, Right(<StorePromotion>[_ssmBanner, _promotion(2)]));
+
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(
+      tester.getCenter(find.text('Store 2')).dx,
+      inInclusiveRange(0, _designSize.width),
+    );
+  });
+
+  testWidgets('keeps rotating past the second banner', (
+    WidgetTester tester,
+  ) async {
+    await pumpSlider(tester);
+    await answer(
+      tester,
+      Right(<StorePromotion>[_promotion(1), _promotion(2), _promotion(3)]),
+    );
+    final double startX = tester.getCenter(find.text('Store 1')).dx;
+
+    for (int i = 0; i < 2; i++) {
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+    }
+
+    expect(tester.getCenter(find.text('Store 3')).dx, closeTo(startX, 1));
+  });
+
+  testWidgets('fits the dots of a full page of banners on a small phone', (
+    WidgetTester tester,
+  ) async {
+    await pumpSlider(tester, screen: const Size(320, 640));
+    await answer(
+      tester,
+      Right(<StorePromotion>[
+        for (int i = 1; i <= featuredPromotionsLimit; i++) _promotion(i),
+      ]),
+    );
+
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('does not auto-play when the OS reduces motion', (

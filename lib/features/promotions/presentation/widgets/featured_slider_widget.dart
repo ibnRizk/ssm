@@ -125,7 +125,10 @@ class _PromotionsCarousel extends StatefulWidget {
 }
 
 class _PromotionsCarouselState extends State<_PromotionsCarousel> {
-  static const Duration _interval = Duration(seconds: 5);
+  static const Duration _storeInterval = Duration(seconds: 5);
+
+  /// SSM's own banner stays a little longer than the stores'.
+  static const Duration _ssmInterval = Duration(seconds: 6);
   static const Duration _slide = Duration(milliseconds: 550);
 
   late final PageController _controller;
@@ -168,16 +171,28 @@ class _PromotionsCarouselState extends State<_PromotionsCarousel> {
     }
   }
 
-  void _restartTimer() {
+  void _restartTimer() => _scheduleAdvance(_current.value);
+
+  /// Moves on once the banner at [index] has had its time.
+  void _scheduleAdvance(int index) {
     _timer?.cancel();
     _timer = _autoPlayAllowed && !_dragging
-        ? Timer.periodic(_interval, (_) => _advance())
+        ? Timer(_intervalOf(widget.promotions[index]), _advance)
         : null;
   }
 
+  Duration _intervalOf(StorePromotion promotion) =>
+      promotion.storeId == null ? _ssmInterval : _storeInterval;
+
   void _advance() {
-    if (!_controller.hasClients) return;
-    _controller.nextPage(duration: _slide, curve: Curves.easeInOutCubic);
+    if (!_controller.hasClients) return _restartTimer();
+    final int next = _controller.page!.round() + 1;
+    _controller.animateToPage(
+      next,
+      duration: _slide,
+      curve: Curves.easeInOutCubic,
+    );
+    _scheduleAdvance(next % _count);
   }
 
   /// A swipe pauses auto-play; it resumes a full interval after the swipe.
@@ -245,10 +260,14 @@ class _PromotionsCarouselState extends State<_PromotionsCarousel> {
             ),
             if (_loops) ...<Widget>[
               SizedBox(height: _SliderLayout.dotsGap),
-              ValueListenableBuilder<int>(
-                valueListenable: _current,
-                builder: (_, int current, __) =>
-                    _PageDots(count: _count, current: current),
+              // Shrinks the dots when a zone has too many for one row.
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: ValueListenableBuilder<int>(
+                  valueListenable: _current,
+                  builder: (_, int current, __) =>
+                      _PageDots(count: _count, current: current),
+                ),
               ),
             ],
           ],

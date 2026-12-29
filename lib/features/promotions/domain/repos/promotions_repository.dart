@@ -14,4 +14,6 @@ abstract class PromotionsRepository {
   });
 }
 
-const int featuredPromotionsLimit = 10;
+/// Only the first page is shown, so it asks for enough to hold every banner a
+/// zone runs.
+const int featuredPromotionsLimit = 50;
