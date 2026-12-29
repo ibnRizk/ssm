@@ -12,6 +12,10 @@ sealed class DeliveryPointStatus extends Equatable {
   /// The checked point; null while locating or after a failure.
   DeliveryPoint? get point => null;
 
+  /// Where it's delivered, checked for a store or not; null while there's
+  /// no usable location.
+  DeliverySpot? get spot => point;
+
   @override
   List<Object?> get props => [];
 }
@@ -31,10 +35,26 @@ final class DeliveryPointReady extends DeliveryPointStatus {
   final DeliveryPoint point;
   final DeliveryPointSource source;
 
+  @override
+  DeliverySpot get spot => point;
+
   const DeliveryPointReady(this.point, this.source);
 
   @override
   List<Object?> get props => [point, source];
+}
+
+/// Located without a store to check it against — the server decides on
+/// coverage and price when the request is sent.
+final class DeliverySpotReady extends DeliveryPointStatus {
+  @override
+  final DeliverySpot spot;
+  final DeliveryPointSource source;
+
+  const DeliverySpotReady(this.spot, this.source);
+
+  @override
+  List<Object?> get props => [spot, source];
 }
 
 /// No usable location: the GPS couldn't be read (a [LocationFailure]), the

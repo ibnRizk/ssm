@@ -7,6 +7,7 @@ import '../../../../config/routes/app_routes.dart';
 import '../../../../core/error/failures.dart';
 import '../../../../core/maps/route_cubit.dart';
 import '../../../../core/maps/route_leg.dart';
+import '../../../../core/session/session_cubit.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_dimens.dart';
 import '../../../../core/theme/app_text_styles.dart';
@@ -15,9 +16,11 @@ import '../../../../core/utils/values/launch_url_method.dart';
 import '../../../../core/utils/values/strings.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_snack_bar.dart';
+import '../../../../core/widgets/courier_purchase_card.dart';
 import '../../../../core/widgets/delivery_otp_card.dart';
 import '../../../../core/widgets/error_text.dart';
 import '../../../../core/widgets/simple_app_bar.dart';
+import '../../../order_chat/presentation/widgets/order_chat_entry_card.dart';
 import '../../domain/entities/order_status.dart';
 import '../../domain/entities/order_tracking.dart';
 import '../cubit/order_tracking_cubit.dart';
@@ -140,6 +143,7 @@ class _TrackingContent extends StatelessWidget {
     final OrderTrackingCubit cubit = context.read<OrderTrackingCubit>();
     final String storeName =
         state.summary.storeName ?? Strings.orderTrackingStoreLabel;
+    final bool courierPurchase = state.isCourierPurchase;
     return RefreshIndicator(
       onRefresh: cubit.refresh,
       child: SingleChildScrollView(
@@ -154,8 +158,10 @@ class _TrackingContent extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
             OrderTrackingStatusBanner(
-              headline: state.status.headline,
-              description: state.status.description,
+              headline: state.status.headline(courierPurchase: courierPurchase),
+              description: state.status.description(
+                courierPurchase: courierPurchase,
+              ),
               orderId: state.summary.id,
               stale: state.stale,
               waiting: state.status.isLookingForCourier,
@@ -195,9 +201,20 @@ class _TrackingContent extends StatelessWidget {
               ),
             ],
             SizedBox(height: AppSpacing.lg.h),
-            OrderTrackingTimelineCard(steps: state.status.timeline(storeName)),
+            OrderTrackingTimelineCard(
+              steps: state.status.timeline(
+                storeName,
+                courierPurchase: courierPurchase,
+              ),
+            ),
             SizedBox(height: AppSpacing.lg.h),
             _Contact(state: state, storeName: storeName),
+            // Only stores chat; a pharmacy order has none behind it.
+            if (!courierPurchase) _ChatEntry(state: state),
+            if (courierPurchase) ...<Widget>[
+              SizedBox(height: AppSpacing.lg.h),
+              CourierPurchaseCard(deliveryFee: state.summary.deliveryCharge),
+            ],
             if (state.lines.isNotEmpty) ...<Widget>[
               SizedBox(height: AppSpacing.lg.h),
               OrderTrackingItemsCard(
@@ -275,6 +292,31 @@ class _PaidChip extends StatelessWidget {
   }
 }
 
+/// The chat with the store. It needs an account, so a guest's order goes
+/// without it.
+class _ChatEntry extends StatelessWidget {
+  final OrderTrackingLoaded state;
+
+  const _ChatEntry({required this.state});
+
+  @override
+  Widget build(BuildContext context) {
+    final bool signedIn = context.select<SessionCubit, bool>(
+      (SessionCubit session) => session.state.isSignedIn,
+    );
+    if (!signedIn) return const SizedBox.shrink();
+    final int orderId = state.summary.id;
+    return Padding(
+      padding: EdgeInsets.only(top: AppSpacing.sm.h),
+      child: OrderChatEntryCard(
+        orderId: orderId,
+        subtitle: state.status.chatHint,
+        onTap: () => context.push(AppRoutes.orderChatPath(orderId)),
+      ),
+    );
+  }
+}
+
 /// The courier while one is on the order (no phone is shared for them),
 /// otherwise the store.
 class _Contact extends StatelessWidget {
@@ -301,7 +343,7 @@ class _Contact extends StatelessWidget {
     final String? phone = state.summary.storePhone;
     return OrderTrackingContactCard(
       name: storeName,
-      subtitle: state.status.headline,
+      subtitle: state.status.headline(courierPurchase: state.isCourierPurchase),
       onCall: phone == null
           ? null
           : () => makePhoneCall(phoneNumber: phone, context: context),

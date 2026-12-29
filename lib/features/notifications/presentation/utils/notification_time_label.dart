@@ -18,16 +18,8 @@ String notificationTimeLabel(
     return Strings.notificationsTimeMinutes(age.inMinutes);
   }
 
-  final DateTime today = DateTime(
-    now.year,
-    now.month,
-    now.day,
-  );
-  final DateTime day = DateTime(
-    time.year,
-    time.month,
-    time.day,
-  );
+  final DateTime today = DateTime(now.year, now.month, now.day);
+  final DateTime day = DateTime(time.year, time.month, time.day);
   final int daysAgo = today.difference(day).inDays;
   if (daysAgo == 0) {
     return Strings.notificationsTimeHours(age.inHours);

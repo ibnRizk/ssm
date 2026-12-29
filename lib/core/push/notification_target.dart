@@ -4,6 +4,10 @@ import 'package:equatable/equatable.dart';
 /// `.rejected`, `.expired`).
 const String storeRequestTypePrefix = 'ssm.store_request.';
 
+/// The notification `type` of a new message from an order's store. Its
+/// entity is the order.
+const String orderMessageType = 'ssm.order.message';
+
 /// Where tapping a notification leads — from a push (any app state) or an
 /// inbox row. Resolved from the backend's `entity_type` / `entity_id`, and
 /// the notification `type` when the entity doesn't settle it.
@@ -43,6 +47,8 @@ sealed class NotificationTarget extends Equatable {
         };
 
     return switch (entity) {
+      'order' || 'orders' when id != null && kind == orderMessageType =>
+        OrderChatTarget(id),
       'order' || 'orders' when id != null => OrderTarget(id),
       // `c2c_parcel` / `SsmC2cParcel` — digits are stripped, hence `cc`.
       'ccparcel' ||
@@ -85,6 +91,16 @@ final class OrderTarget extends NotificationTarget {
   final int orderId;
 
   const OrderTarget(this.orderId);
+
+  @override
+  List<Object?> get props => [orderId];
+}
+
+/// The order's chat with its store.
+final class OrderChatTarget extends NotificationTarget {
+  final int orderId;
+
+  const OrderChatTarget(this.orderId);
 
   @override
   List<Object?> get props => [orderId];

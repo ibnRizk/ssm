@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
+import '../../../../core/media/widgets/full_screen_photo.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_dimens.dart';
 import '../../../../core/theme/app_text_styles.dart';
@@ -29,7 +30,7 @@ class PharmacyPrescriptionPreview extends StatelessWidget {
       builder: (BuildContext context, PrescriptionPreview preview) {
         final Widget content = switch (preview) {
           PrescriptionReady(:final bytes) => GestureDetector(
-            onTap: () => _openFull(context, preview),
+            onTap: () => showFullScreenPhoto(context, MemoryImage(bytes)),
             child: Image.memory(
               bytes,
               fit: BoxFit.cover,
@@ -72,34 +73,6 @@ class PharmacyPrescriptionPreview extends StatelessWidget {
           ],
         );
       },
-    );
-  }
-
-  static void _openFull(BuildContext context, PrescriptionReady preview) {
-    showDialog<void>(
-      context: context,
-      builder: (BuildContext context) => Dialog.fullscreen(
-        backgroundColor: Colors.black,
-        child: Stack(
-          children: <Widget>[
-            Positioned.fill(
-              child: InteractiveViewer(
-                maxScale: 5,
-                child: Center(child: Image.memory(preview.bytes)),
-              ),
-            ),
-            PositionedDirectional(
-              top: MediaQuery.paddingOf(context).top + 8,
-              end: 8,
-              child: IconButton(
-                tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
-                onPressed: () => Navigator.pop(context),
-                icon: const Icon(Icons.close_rounded, color: Colors.white),
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

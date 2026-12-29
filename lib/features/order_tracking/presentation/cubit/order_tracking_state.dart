@@ -75,6 +75,17 @@ final class OrderTrackingLoaded extends OrderTrackingState {
     stale: stale ?? this.stale,
   );
 
+  /// A pharmacy request's order: it has no lines, and its amount is the
+  /// delivery fee alone — the courier buys the medicine and is paid back
+  /// per the pharmacy's invoice.
+  bool get isCourierPurchase {
+    final double? amount = summary.orderAmount;
+    return lines.isEmpty &&
+        amount != null &&
+        amount > 0 &&
+        amount == summary.deliveryCharge;
+  }
+
   /// The store: the live view's pickup first, the order's store as a
   /// fallback.
   GeoPoint? get mapStore => tracking?.pickup ?? summary.storeLocation;

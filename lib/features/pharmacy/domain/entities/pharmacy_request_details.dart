@@ -5,19 +5,16 @@ import '../../../../core/utils/localized_text.dart';
 /// Where a pharmacy request stands. Read leniently from the backend's
 /// `status` — see `PharmacyRequestDetailsModel.statusFromWire`.
 enum PharmacyRequestStatus {
-  /// Sent; the pharmacy hasn't priced it yet.
+  /// Sent, but not an order yet.
   pending,
 
-  /// Priced — waiting for the customer to accept or reject the quote.
-  quoted,
-
-  /// The customer accepted; an order now carries it.
+  /// An order now carries it.
   accepted,
 
   /// The pharmacy declined the request.
   rejected,
 
-  /// The customer turned the quote down.
+  /// The customer turned the pharmacy's price down (older requests).
   declined,
 
   /// Cancelled or expired.
@@ -34,7 +31,9 @@ class PharmacyRequestDetails extends Equatable {
   final String? pharmacyName;
   final String? requestText;
 
-  /// What the pharmacy will deliver, e.g. "Panadol ×2".
+  /// What the pharmacy priced, e.g. "Panadol ×2". This, [pharmacyNote] and
+  /// [medicineAmount] are only on requests from before couriers bought the
+  /// medicine themselves.
   final String? medicineSummary;
   final String? pharmacyNote;
 
@@ -43,12 +42,13 @@ class PharmacyRequestDetails extends Equatable {
   final double? medicineAmount;
   final double? deliveryFee;
 
-  /// Medicine + delivery — the exact amount the order is created with.
+  /// The exact amount the order is created with — the delivery fee alone
+  /// when there's no [medicineAmount].
   final double? totalAmount;
   final String currency;
   final bool hasPrescription;
 
-  /// Set once the quote was accepted.
+  /// The order to track.
   final int? orderId;
   final DateTime? createdAt;
 
@@ -70,10 +70,6 @@ class PharmacyRequestDetails extends Equatable {
     this.createdAt,
   });
 
-  /// The quote is the customer's to accept or reject.
-  bool get awaitsCustomer =>
-      status == PharmacyRequestStatus.quoted && orderId == null;
-
   /// The server's total; else medicine + delivery when both are known.
   double? get total =>
       totalAmount ??
@@ -81,10 +77,6 @@ class PharmacyRequestDetails extends Equatable {
           ? medicineAmount! + deliveryFee!
           : null);
 
-  bool get isFinal => switch (status) {
-    PharmacyRequestStatus.pending || PharmacyRequestStatus.quoted => false,
-    _ => true,
-  };
 
   @override
   List<Object?> get props => [
@@ -106,13 +98,3 @@ class PharmacyRequestDetails extends Equatable {
   ];
 }
 
-/// The order an accepted quote became.
-class PharmacyQuoteAcceptance extends Equatable {
-  final int orderId;
-  final double? total;
-
-  const PharmacyQuoteAcceptance({required this.orderId, this.total});
-
-  @override
-  List<Object?> get props => [orderId, total];
-}

@@ -2,6 +2,7 @@ import 'package:dartz/dartz.dart';
 
 import '../../../../core/api/safe_api_call.dart';
 import '../../../../core/error/failures.dart';
+import '../../../../core/media/picked_photo.dart';
 import '../../domain/entities/pharmacy_request.dart';
 import '../../domain/entities/prescription_image.dart';
 import '../../domain/repos/pharmacy_repository.dart';
@@ -22,6 +23,6 @@ class PharmacyRepositoryImpl implements PharmacyRepository {
 
   @override
   Future<Either<Failure, PrescriptionImage?>> pickPrescription(
-    PrescriptionSource source,
+    PhotoSource source,
   ) => safeApiCall(() => picker.pick(source));
 }

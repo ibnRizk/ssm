@@ -10,9 +10,6 @@ abstract class PharmacyRequestsRemoteDataSource {
 
   Future<Uint8List> getPrescription(int requestId);
 
-  Future<PharmacyQuoteAcceptance> acceptQuote(int requestId);
-
-  Future<void> rejectQuote(int requestId);
 }
 
 class PharmacyRequestsRemoteDataSourceImpl
@@ -31,18 +28,4 @@ class PharmacyRequestsRemoteDataSourceImpl
   Future<Uint8List> getPrescription(int requestId) =>
       consumer.getBytes(ApiEndpoints.pharmacyRequestPrescription(requestId));
 
-  @override
-  Future<PharmacyQuoteAcceptance> acceptQuote(int requestId) async =>
-      PharmacyRequestDetailsModel.acceptanceFromJson(
-        await consumer.post(
-          ApiEndpoints.pharmacyRequestAcceptQuote(requestId),
-          body: const <String, dynamic>{},
-        ),
-      );
-
-  @override
-  Future<void> rejectQuote(int requestId) => consumer.post(
-    ApiEndpoints.pharmacyRequestRejectQuote(requestId),
-    body: const <String, dynamic>{},
-  );
 }

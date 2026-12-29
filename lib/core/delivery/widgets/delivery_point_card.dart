@@ -38,7 +38,8 @@ class DeliveryPointCard extends StatelessWidget {
     final AppColors c = context.colors;
     final bool locating = status is DeliveryPointLocating;
     final bool fromGps = switch (status) {
-      DeliveryPointReady(source: DeliveryPointSource.currentLocation) => true,
+      DeliveryPointReady(source: DeliveryPointSource.currentLocation) ||
+      DeliverySpotReady(source: DeliveryPointSource.currentLocation) => true,
       _ => false,
     };
     return Container(
@@ -80,9 +81,9 @@ class DeliveryPointCard extends StatelessWidget {
     if (recipient case final DeliveryRecipient r) {
       return '${r.name} · ${r.phone}';
     }
-    final DeliveryPoint? point = status.point;
-    final String? name = point?.contactPersonName;
-    final String? phone = point?.contactPersonNumber;
+    final DeliverySpot? spot = status.spot;
+    final String? name = spot?.contactPersonName;
+    final String? phone = spot?.contactPersonNumber;
     if (name == null) return Strings.deliveryReceiverYou;
     return phone == null ? name : '$name · $phone';
   }
@@ -120,9 +121,10 @@ class _Location extends StatelessWidget {
         null,
         null,
       ),
-      DeliveryPointReady(:final DeliveryPoint point, :final source) => (
+      DeliveryPointReady(:final DeliverySpot spot, :final source) ||
+      DeliverySpotReady(:final DeliverySpot spot, :final source) => (
         _Badge(icon: Icons.location_on, color: c.secondary),
-        point.address,
+        spot.address,
         switch (source) {
           DeliveryPointSource.currentLocation =>
             Strings.deliveryCurrentLocation,

@@ -30,6 +30,13 @@ class PushBannerCopy {
                 'تحديث على طلبك',
                 'يوجد تحديث جديد على الطلب رقم $orderId.',
               ),
+      OrderChatTarget(:final int orderId) =>
+        en
+            ? _Copy('New message', 'The store messaged you on order #$orderId.')
+            : _Copy(
+                'رسالة جديدة',
+                'أرسل لك المتجر رسالة على الطلب رقم $orderId.',
+              ),
       ParcelTarget() || ParcelsTarget() || C2cParcelTarget() =>
         en
             ? const _Copy('Parcel update', 'There is an update on your parcel.')

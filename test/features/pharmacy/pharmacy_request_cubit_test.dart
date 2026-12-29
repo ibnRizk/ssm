@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:dartz/dartz.dart';
@@ -12,17 +11,10 @@ import 'package:ssm/features/pharmacy/presentation/cubit/pharmacy_request_state.
 
 import '../../helpers/fake_realtime_repository.dart';
 
-const PharmacyRequestDetails _quoted = PharmacyRequestDetails(
-  id: 13,
-  status: PharmacyRequestStatus.quoted,
-  medicineAmount: 90,
-  deliveryFee: 33,
-  totalAmount: 123,
-);
-
-const PharmacyRequestDetails _accepted = PharmacyRequestDetails(
+const PharmacyRequestDetails _request = PharmacyRequestDetails(
   id: 13,
   status: PharmacyRequestStatus.accepted,
+  deliveryFee: 11.5,
   orderId: 100090,
 );
 
@@ -30,24 +22,13 @@ const PharmacyRequestDetails _accepted = PharmacyRequestDetails(
 class _FakeRepository implements PharmacyRequestsRepository {
   List<Either<Failure, PharmacyRequestDetails>> details =
       <Either<Failure, PharmacyRequestDetails>>[
-        const Right<Failure, PharmacyRequestDetails>(_quoted),
+        const Right<Failure, PharmacyRequestDetails>(_request),
       ];
   Either<Failure, Uint8List> prescription = Right<Failure, Uint8List>(
     Uint8List.fromList(<int>[1, 2, 3]),
   );
-  Either<Failure, PharmacyQuoteAcceptance> accept =
-      const Right<Failure, PharmacyQuoteAcceptance>(
-        PharmacyQuoteAcceptance(orderId: 100090, total: 123),
-      );
-  Either<Failure, Unit> reject = const Right<Failure, Unit>(unit);
-
-  /// When set, accept / reject wait for it.
-  Completer<void>? gate;
-
   int getCalls = 0;
   int prescriptionCalls = 0;
-  int acceptCalls = 0;
-  int rejectCalls = 0;
 
   @override
   Future<Either<Failure, PharmacyRequestDetails>> getRequest(int id) async {
@@ -61,20 +42,6 @@ class _FakeRepository implements PharmacyRequestsRepository {
   Future<Either<Failure, Uint8List>> getPrescription(int id) async {
     prescriptionCalls++;
     return prescription;
-  }
-
-  @override
-  Future<Either<Failure, PharmacyQuoteAcceptance>> acceptQuote(int id) async {
-    acceptCalls++;
-    await gate?.future;
-    return accept;
-  }
-
-  @override
-  Future<Either<Failure, Unit>> rejectQuote(int id) async {
-    rejectCalls++;
-    await gate?.future;
-    return reject;
   }
 }
 
@@ -98,11 +65,10 @@ void main() {
   PharmacyRequestLoaded loaded() => cubit.state as PharmacyRequestLoaded;
 
   group('load', () {
-    test('shows the request with its quote', () async {
+    test('shows the request', () async {
       await cubit.load();
 
-      expect(loaded().request, _quoted);
-      expect(loaded().request.awaitsCustomer, isTrue);
+      expect(loaded().request, _request);
     });
 
     test('a first-load failure is a retryable error', () async {
@@ -124,7 +90,7 @@ void main() {
 
       await cubit.refresh();
 
-      expect(loaded().request, _quoted);
+      expect(loaded().request, _request);
       expect(loaded().notice, isA<RefreshFailed>());
     });
   });
@@ -172,114 +138,6 @@ void main() {
       await cubit.loadPrescription();
 
       expect(loaded().prescription, isA<PrescriptionReady>());
-    });
-  });
-
-  group('accept', () {
-    test('announces the order it became, then refetches', () async {
-      repository.details = <Either<Failure, PharmacyRequestDetails>>[
-        const Right<Failure, PharmacyRequestDetails>(_quoted),
-        const Right<Failure, PharmacyRequestDetails>(_accepted),
-      ];
-      await cubit.load();
-      final List<PharmacyRequestNotice> notices = <PharmacyRequestNotice>[];
-      final StreamSubscription<PharmacyRequestState> sub = cubit.stream.listen((
-        PharmacyRequestState s,
-      ) {
-        if (s is PharmacyRequestLoaded && s.notice != null) {
-          notices.add(s.notice!);
-        }
-      });
-      addTearDown(sub.cancel);
-
-      await cubit.acceptQuote();
-
-      expect(repository.acceptCalls, 1);
-      expect(notices.single, isA<QuoteAccepted>());
-      expect((notices.single as QuoteAccepted).orderId, 100090);
-      expect(loaded().request, _accepted);
-      expect(loaded().answer, QuoteAnswer.none);
-    });
-
-    test('locks while it runs — a second tap sends nothing', () async {
-      await cubit.load();
-      repository.gate = Completer<void>();
-
-      unawaited(cubit.acceptQuote());
-      expect(loaded().answer, QuoteAnswer.accepting);
-      await cubit.acceptQuote();
-      await cubit.rejectQuote();
-
-      expect(repository.acceptCalls, 1);
-      expect(repository.rejectCalls, 0);
-      repository.gate!.complete();
-    });
-
-    test('is not offered once the quote was answered', () async {
-      repository.details = <Either<Failure, PharmacyRequestDetails>>[
-        const Right<Failure, PharmacyRequestDetails>(_accepted),
-      ];
-      await cubit.load();
-
-      await cubit.acceptQuote();
-
-      expect(repository.acceptCalls, 0);
-    });
-
-    test('422 pharmacy_quote_not_actionable: says so and refetches', () async {
-      repository
-        ..details = <Either<Failure, PharmacyRequestDetails>>[
-          const Right<Failure, PharmacyRequestDetails>(_quoted),
-          const Right<Failure, PharmacyRequestDetails>(
-            PharmacyRequestDetails(
-              id: 13,
-              status: PharmacyRequestStatus.cancelled,
-            ),
-          ),
-        ]
-        ..accept = const Left<Failure, PharmacyQuoteAcceptance>(
-          ServerFailure(code: pharmacyQuoteNotActionableCode),
-        );
-      await cubit.load();
-      final List<PharmacyRequestNotice> notices = <PharmacyRequestNotice>[];
-      final StreamSubscription<PharmacyRequestState> sub = cubit.stream.listen((
-        PharmacyRequestState s,
-      ) {
-        if (s is PharmacyRequestLoaded && s.notice != null) {
-          notices.add(s.notice!);
-        }
-      });
-      addTearDown(sub.cancel);
-
-      await cubit.acceptQuote();
-
-      final QuoteAnswerFailed failed = notices.single as QuoteAnswerFailed;
-      expect(failed.notActionable, isTrue);
-      expect(repository.getCalls, 2, reason: 'refetched');
-      expect(loaded().request.status, PharmacyRequestStatus.cancelled);
-      expect(loaded().answer, QuoteAnswer.none);
-    });
-
-    test('any other failure is reported as is, and still refetches', () async {
-      repository.accept = const Left<Failure, PharmacyQuoteAcceptance>(
-        NetworkFailure(),
-      );
-      await cubit.load();
-
-      await cubit.acceptQuote();
-
-      expect(repository.getCalls, 2);
-    });
-  });
-
-  group('reject', () {
-    test('announces the rejection and refetches', () async {
-      await cubit.load();
-
-      await cubit.rejectQuote();
-
-      expect(repository.rejectCalls, 1);
-      expect(repository.getCalls, 2);
     });
   });
 

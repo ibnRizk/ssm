@@ -5,6 +5,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_dimens.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/utils/values/strings.dart';
+import '../../domain/entities/pharmacy_request.dart';
 
 /// The tall multiline "what do you need" field. Takes an externally-owned
 /// [controller] — the screen creates and disposes it, this widget only
@@ -19,13 +20,16 @@ class PharmacyRequestField extends StatelessWidget {
     final AppColors c = context.colors;
     return TextField(
       controller: controller,
-      minLines: 6,
+      minLines: 4,
       maxLines: 10,
+      maxLength: PharmacyRequestDraft.maxTextLength,
       style: AppTextStyles.body(color: c.textPrimary),
       decoration: InputDecoration(
         filled: true,
         fillColor: c.surface,
         contentPadding: EdgeInsets.all(AppSpacing.md.r),
+        // The limit is generous — a counter would only add noise.
+        counterText: '',
         hintText: Strings.pharmacyRequestHint,
         hintStyle: AppTextStyles.body(color: c.textHint),
         border: OutlineInputBorder(

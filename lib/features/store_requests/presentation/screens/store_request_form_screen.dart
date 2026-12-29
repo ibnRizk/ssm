@@ -11,6 +11,7 @@ import '../../../../core/location/geo_point.dart';
 import '../../../../core/maps/map_place.dart';
 import '../../../../core/maps/widgets/map_pin_picker_sheet.dart';
 import '../../../../core/media/picked_photo.dart';
+import '../../../../core/media/widgets/photo_source_sheet.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_dimens.dart';
 import '../../../../core/theme/app_text_styles.dart';
@@ -225,26 +226,7 @@ class _Photos extends StatelessWidget {
     BuildContext context,
     StoreRequestFormCubit cubit,
   ) async {
-    final PhotoSource? source = await showModalBottomSheet<PhotoSource>(
-      context: context,
-      builder: (BuildContext context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            ListTile(
-              leading: const Icon(Icons.photo_camera_outlined),
-              title: Text(Strings.storeRequestTakePhoto),
-              onTap: () => Navigator.pop(context, PhotoSource.camera),
-            ),
-            ListTile(
-              leading: const Icon(Icons.photo_library_outlined),
-              title: Text(Strings.storeRequestChoosePhoto),
-              onTap: () => Navigator.pop(context, PhotoSource.gallery),
-            ),
-          ],
-        ),
-      ),
-    );
+    final PhotoSource? source = await showPhotoSourceSheet(context);
     if (source != null) await cubit.pickPhotos(source);
   }
 }

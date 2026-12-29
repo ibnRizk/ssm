@@ -9,8 +9,8 @@ import '../../../../core/utils/values/strings.dart';
 import '../../domain/entities/pharmacy_request_details.dart';
 import '../utils/pharmacy_request_labels.dart';
 
-/// The pharmacy's quote — what it will deliver, the medicine, the delivery
-/// fee and the total the order is created with. Nothing is added up here
+/// The price a pharmacy gave an older request, from before couriers bought
+/// the medicine themselves: medicine, delivery and total. Nothing is added up here
 /// beyond what the server leaves out.
 class PharmacyQuoteCard extends StatelessWidget {
   final PharmacyRequestDetails request;

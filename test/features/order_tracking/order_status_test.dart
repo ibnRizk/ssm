@@ -30,6 +30,29 @@ void main() {
     });
   });
 
+  test('an order the courier buys has no preparing stage', () {
+    expect(
+      OrderStatus.accepted.courierPurchaseStage,
+      OrderStage.courierToStore,
+    );
+    expect(
+      OrderStatus.outForDelivery.courierPurchaseStage,
+      OrderStage.courierToCustomer,
+    );
+  });
+
+  test('the chat is open from acceptance until the order is over', () {
+    expect(
+      OrderStatus.values.where((OrderStatus s) => !s.isChatOpen),
+      <OrderStatus>[
+        OrderStatus.pendingMerchant,
+        OrderStatus.delivered,
+        OrderStatus.rejected,
+        OrderStatus.cancelled,
+      ],
+    );
+  });
+
   group('OrderStatus.stage', () {
     test('maps the canonical flow onto the five customer steps', () {
       expect(

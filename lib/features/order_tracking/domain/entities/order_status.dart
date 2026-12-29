@@ -35,7 +35,8 @@ enum OrderStatus {
   /// courier could be assigned (the backend's state machine allows both).
   /// A merchant accepting at the same moment makes the server refuse with
   /// 403, which the screen reports.
-  bool get canBeCancelled => this == pendingMerchant || this == assignmentFailed;
+  bool get canBeCancelled =>
+      this == pendingMerchant || this == assignmentFailed;
 
   /// Where this status sits on the customer's timeline. Null for the
   /// terminal failures, which leave the timeline.
@@ -53,6 +54,11 @@ enum OrderStatus {
     rejected || cancelled => null,
   };
 
+  /// Same, for an order the courier buys himself (a pharmacy request): no
+  /// store prepares it, so it goes from placed straight to the courier.
+  OrderStage? get courierPurchaseStage =>
+      stage == OrderStage.preparing ? OrderStage.courierToStore : stage;
+
   bool get isFailed => stage == null;
 
   /// Ready, but no courier has taken it yet — dispatch is searching, or
@@ -62,6 +68,10 @@ enum OrderStatus {
 
   /// Nothing changes after these — polling stops.
   bool get isFinal => this == delivered || isFailed;
+
+  /// The store has taken the order and it isn't over: the customer and the
+  /// store may message each other.
+  bool get isChatOpen => this != pendingMerchant && !isFinal;
 
   /// The courier is on the way and completes the delivery with the
   /// customer's delivery OTP.

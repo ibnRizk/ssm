@@ -3,11 +3,12 @@ import 'dart:async';
 import 'package:dartz/dartz.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ssm/core/delivery/delivery_point.dart';
-import 'package:ssm/core/delivery/delivery_point_repository.dart';
 import 'package:ssm/core/delivery/delivery_point_status.dart';
 import 'package:ssm/core/error/failures.dart';
 import 'package:ssm/core/location/geo_point.dart';
 import 'package:ssm/core/location/location_repository.dart';
+import 'package:ssm/core/maps/map_place.dart';
+import 'package:ssm/core/media/picked_photo.dart';
 import 'package:ssm/features/catalog/domain/entities/catalog_page.dart';
 import 'package:ssm/features/catalog/domain/entities/store.dart';
 import 'package:ssm/features/pharmacy/domain/entities/pharmacy_request.dart';
@@ -17,6 +18,7 @@ import 'package:ssm/features/pharmacy/presentation/cubit/pharmacy_order_cubit.da
 import 'package:ssm/features/pharmacy/presentation/cubit/pharmacy_order_state.dart';
 
 import '../../helpers/fake_catalog_repository.dart';
+import '../../helpers/fake_maps_repository.dart';
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -48,44 +50,11 @@ class _FakeLocationRepository implements LocationRepository {
   }
 }
 
-class _FakeDeliveryPointRepository implements DeliveryPointRepository {
-  /// A non-null [failure] is returned instead of a successful point.
-  Failure? failure;
-
-  /// Set to hold the check until released.
-  Completer<void>? gate;
-
-  int checkCalls = 0;
-  int? lastStoreId;
-
-  @override
-  Future<Either<Failure, DeliveryPoint>> check({
-    required int storeId,
-    required GeoPoint point,
-  }) async {
-    checkCalls++;
-    lastStoreId = storeId;
-    await gate?.future;
-    if (failure != null) return Left<Failure, DeliveryPoint>(failure!);
-    return Right<Failure, DeliveryPoint>(
-      DeliveryPoint(
-        storeId: storeId,
-        address: 'Al Olaya, Riyadh',
-        location: point,
-        distanceKm: 2.0,
-        deliveryCharge: 15.0,
-        contactPersonName: 'Sara Customer',
-        contactPersonNumber: '+966512345678',
-      ),
-    );
-  }
-}
-
 class _FakePharmacyRepository implements PharmacyRepository {
   PharmacyRequestDraft? submitted;
   Either<Failure, PharmacyRequestReceipt> submitAnswer =
       const Right<Failure, PharmacyRequestReceipt>(
-        PharmacyRequestReceipt(id: 12, warning: 'Prices may change.'),
+        PharmacyRequestReceipt(id: 12, orderId: 100206),
       );
   Either<Failure, PrescriptionImage?> pickAnswer =
       const Right<Failure, PrescriptionImage?>(null);
@@ -100,7 +69,7 @@ class _FakePharmacyRepository implements PharmacyRepository {
 
   @override
   Future<Either<Failure, PrescriptionImage?>> pickPrescription(
-    PrescriptionSource source,
+    PhotoSource source,
   ) async => pickAnswer;
 }
 
@@ -114,7 +83,7 @@ Future<void> _settle() => Future<void>.delayed(Duration.zero);
 void main() {
   late FakeCatalogRepository catalog;
   late _FakeLocationRepository location;
-  late _FakeDeliveryPointRepository deliveryPoint;
+  late FakeMapsRepository maps;
   late _FakePharmacyRepository pharmacy;
   late PharmacyOrderCubit cubit;
   late List<PharmacyNotice> notices;
@@ -123,13 +92,13 @@ void main() {
   setUp(() {
     catalog = FakeCatalogRepository();
     location = _FakeLocationRepository();
-    deliveryPoint = _FakeDeliveryPointRepository();
+    maps = FakeMapsRepository();
     pharmacy = _FakePharmacyRepository();
     cubit = PharmacyOrderCubit(
       pharmacyRepository: pharmacy,
       catalogRepository: catalog,
-      deliveryPointRepository: deliveryPoint,
       locationRepository: location,
+      mapsRepository: maps,
     );
     notices = <PharmacyNotice>[];
     subscription = cubit.stream.listen((PharmacyOrderState state) {
@@ -142,19 +111,26 @@ void main() {
     await cubit.close();
   });
 
-  /// Loads pharmacies [4, 5]; GPS runs alongside and completes (no gate set).
+  /// Loads pharmacies [4, 5].
   Future<void> loadOptions() async {
     final Future<void> load = cubit.loadOptions();
     catalog.storeCalls.last.succeed(storesPage(<int>[4, 5], total: 2));
     await load;
   }
 
-  /// Loads pharmacies then selects [pharmacyId]; delivery becomes
-  /// [DeliveryPointReady] once the server check completes.
-  Future<void> loadAndSelect(int pharmacyId) async {
-    await loadOptions();
-    await cubit.selectPharmacy(pharmacyId);
+  /// The GPS fix, named by the map.
+  Future<void> locate() async {
+    final Future<void> located = cubit.useCurrentLocation();
+    await _settle();
+    maps.geocodeCalls.last.complete(
+      const Right<Failure, String>('Al Olaya, Riyadh'),
+    );
+    await located;
   }
+
+  Store pharmacyStore(int id) => (cubit.state.options as PharmacyOptionsLoaded)
+      .pharmacies
+      .firstWhere((Store store) => store.id == id);
 
   // -------------------------------------------------------------------------
   // loadOptions
@@ -169,181 +145,89 @@ void main() {
     expect(PharmacyOrderCubit.pharmacyCategoryId, 3);
   });
 
-  test(
-    'loadOptions reads GPS alongside pharmacies; delivery is None before pharmacy picked',
-    () async {
-      await loadOptions();
-
-      expect(cubit.state.options, isA<PharmacyOptionsLoaded>());
-      // GPS fix arrived but no pharmacy → spot held, delivery still None.
-      expect(cubit.state.delivery, isA<DeliveryPointNone>());
-    },
-  );
-
-  test('a failed options load is an error the screen can retry', () async {
+  test('a request can be sent when the pharmacies list failed', () async {
     final Future<void> load = cubit.loadOptions();
     catalog.storeCalls.single.fail(const NetworkFailure());
     await load;
+    await locate();
+
+    await cubit.submit('Vitamin D');
 
     expect(cubit.state.options, const PharmacyOptionsError(NetworkFailure()));
+    expect(pharmacy.submitted, isNotNull);
   });
 
   // -------------------------------------------------------------------------
   // GPS / location
   // -------------------------------------------------------------------------
 
-  test(
-    'GPS fix before pharmacy chosen leaves delivery DeliveryPointNone (spot held)',
-    () async {
-      await loadOptions();
+  test('the GPS fix is ready once the map names it', () async {
+    await locate();
 
-      // GPS fix is complete but pharmacyId is null → _check emits None.
-      expect(cubit.state.delivery, isA<DeliveryPointNone>());
-      expect(deliveryPoint.checkCalls, 0, reason: 'no pharmacy to check against');
-    },
-  );
-
-  test(
-    'selectPharmacy checks the held GPS spot → DeliveryPointReady(currentLocation)',
-    () async {
-      await loadOptions();
-
-      await cubit.selectPharmacy(4);
-
-      expect(cubit.state.delivery, isA<DeliveryPointReady>());
-      expect(
-        (cubit.state.delivery as DeliveryPointReady).source,
+    expect(
+      cubit.state.delivery,
+      const DeliverySpotReady(
+        DeliverySpot(address: 'Al Olaya, Riyadh', location: _gpsPoint),
         DeliveryPointSource.currentLocation,
-      );
-      expect(deliveryPoint.lastStoreId, 4);
-    },
-  );
+      ),
+    );
+  });
+
+  test('a spot the map cannot name goes by its coordinates', () async {
+    final Future<void> located = cubit.useCurrentLocation();
+    await _settle();
+    maps.geocodeCalls.single.complete(
+      const Left<Failure, String>(NetworkFailure()),
+    );
+    await located;
+
+    expect(cubit.state.delivery.spot?.address, '24.71, 46.68');
+  });
 
   test('GPS LocationFailure leaves delivery DeliveryPointFailed', () async {
     location.answer = const Left<Failure, GeoPoint>(
       LocationFailure(reason: LocationFailureReason.serviceDisabled),
     );
 
-    await loadOptions();
+    await cubit.useCurrentLocation();
 
     expect(cubit.state.delivery, isA<DeliveryPointFailed>());
   });
 
-  test(
-    'a pin outside the store zone produces DeliveryPointFailed.outOfZone',
-    () async {
-      deliveryPoint.failure = const ServerFailure(code: deliveryOutOfZoneCode);
-
-      await loadOptions();
-      await cubit.selectPharmacy(4);
-
-      final DeliveryPointFailed failed =
-          cubit.state.delivery as DeliveryPointFailed;
-      expect(failed.outOfZone, isTrue);
-    },
-  );
-
-  test('usePin delivers to a map pin with mapPin source', () async {
-    await loadAndSelect(4);
-
-    await cubit.usePin(_pinPoint);
-
-    expect(cubit.state.delivery, isA<DeliveryPointReady>());
-    expect(
-      (cubit.state.delivery as DeliveryPointReady).source,
-      DeliveryPointSource.mapPin,
+  test('a named map pin is used as it is, without a lookup', () async {
+    await cubit.usePin(
+      const ResolvedPlace(point: _pinPoint, address: 'Turbah Mall'),
     );
-  });
 
-  test(
-    'a stale GPS answer is dropped when a newer useCurrentLocation starts',
-    () async {
-      // Full setup: options loaded, GPS fix received, pharmacy checked.
-      await loadAndSelect(4);
-
-      // Gate the GPS for the next call.
-      final Completer<void> gpsGate = Completer<void>();
-      location.gate = gpsGate;
-      final Future<void> loc1 =
-          cubit.useCurrentLocation(); // seq bumped to N, gated
-
-      // Start a second location call while the first is pending.
-      location.gate = null; // let this one complete immediately
-      await cubit.useCurrentLocation(); // seq bumped to N+1, completes now
-
-      final DeliveryPointStatus afterLoc2 = cubit.state.delivery;
-      expect(afterLoc2, isA<DeliveryPointReady>());
-
-      // Complete the gated GPS — seq N < _locationSeq N+1 → result dropped.
-      gpsGate.complete();
-      await loc1;
-
-      expect(
-        cubit.state.delivery,
-        afterLoc2,
-        reason: 'stale check must not overwrite the newer result',
-      );
-    },
-  );
-
-  // -------------------------------------------------------------------------
-  // selectPharmacy
-  // -------------------------------------------------------------------------
-
-  test('switching pharmacy re-checks the held spot for the new store', () async {
-    await loadOptions();
-    await cubit.selectPharmacy(4);
-    final int checksBefore = deliveryPoint.checkCalls;
-
-    await cubit.selectPharmacy(5);
-
-    expect(deliveryPoint.checkCalls, checksBefore + 1);
-    expect(deliveryPoint.lastStoreId, 5);
-    expect(cubit.state.pharmacyId, 5);
-    expect(cubit.state.delivery, isA<DeliveryPointReady>());
-  });
-
-  test('a reload keeps pharmacy that still exists', () async {
-    await loadOptions();
-    await cubit.selectPharmacy(5);
-
-    await loadOptions(); // second load; GPS not re-read (_located = true)
-
-    expect(cubit.state.pharmacyId, 5);
-    expect(cubit.state.selectedPharmacy?.id, 5);
     expect(
       cubit.state.delivery,
-      isA<DeliveryPointReady>(),
-      reason: 'checked delivery survives reload when pharmacy stays in list',
+      const DeliverySpotReady(
+        DeliverySpot(address: 'Turbah Mall', location: _pinPoint),
+        DeliveryPointSource.mapPin,
+      ),
     );
+    expect(maps.geocodes, isEmpty);
+  });
+
+  test('a slow GPS answer does not replace a pin dropped since', () async {
+    final Completer<void> gps = Completer<void>();
+    location.gate = gps;
+    final Future<void> slow = cubit.useCurrentLocation();
+    await cubit.usePin(
+      const ResolvedPlace(point: _pinPoint, address: 'Turbah Mall'),
+    );
+
+    gps.complete();
+    await slow;
+
+    expect(cubit.state.delivery.spot?.location, _pinPoint);
   });
 
   // -------------------------------------------------------------------------
   // submit — validation
   // -------------------------------------------------------------------------
 
-  test('submit without a pharmacy reports noPharmacy', () async {
-    await loadOptions();
-
-    await cubit.submit('Vitamin D');
-    await _settle();
-
-    expect(
-      notices.single,
-      const PharmacyIncomplete(1, PharmacyRequestIssue.noPharmacy),
-    );
-    expect(pharmacy.submitted, isNull);
-  });
-
-  test('submit without a checked location reports noDeliveryLocation', () async {
-    // GPS fails → _spot never set → selectPharmacy won't trigger a check.
-    location.answer = const Left<Failure, GeoPoint>(
-      LocationFailure(reason: LocationFailureReason.serviceDisabled),
-    );
-
-    await loadOptions();
-    await cubit.selectPharmacy(4); // _spot is null, delivery is DeliveryPointFailed
-
+  test('submit without a location reports noDeliveryLocation', () async {
     await cubit.submit('Vitamin D');
     await _settle();
 
@@ -355,7 +239,7 @@ void main() {
   });
 
   test('needs a text or a photo to submit', () async {
-    await loadAndSelect(4);
+    await locate();
 
     await cubit.submit('   ');
     await _settle();
@@ -367,37 +251,63 @@ void main() {
   });
 
   // -------------------------------------------------------------------------
-  // submit — happy path and draft construction
+  // submit — draft construction
   // -------------------------------------------------------------------------
 
-  test(
-    'submit builds draft from checked point; point contact used when no recipient set',
-    () async {
-      await loadAndSelect(4);
+  test('no pharmacy is needed', () async {
+    await locate();
 
-      await cubit.submit('  Vitamin D  ');
+    await cubit.submit('  Vitamin D  ');
 
-      expect(
-        pharmacy.submitted,
-        const PharmacyRequestDraft(
-          pharmacyStoreId: 4,
-          requestText: 'Vitamin D',
-          deliveryAddress: 'Al Olaya, Riyadh',
-          location: _gpsPoint,
-          recipientName: 'Sara Customer',
-          recipientPhone: '+966512345678',
-        ),
-      );
-      expect(
-        cubit.state.receipt,
-        const PharmacyRequestReceipt(id: 12, warning: 'Prices may change.'),
-      );
-      expect(cubit.state.submitting, isFalse);
-    },
-  );
+    expect(
+      pharmacy.submitted,
+      const PharmacyRequestDraft(
+        requestText: 'Vitamin D',
+        deliveryAddress: 'Al Olaya, Riyadh',
+        location: _gpsPoint,
+      ),
+    );
+    expect(
+      cubit.state.receipt,
+      const PharmacyRequestReceipt(id: 12, orderId: 100206),
+    );
+    expect(cubit.state.submitting, isFalse);
+  });
 
-  test('submit uses explicit recipient override when set', () async {
-    await loadAndSelect(4);
+  test('a typed pharmacy name goes with the request', () async {
+    await locate();
+
+    await cubit.submit('Vitamin D', pharmacyName: ' Al Nahdi ');
+
+    expect(pharmacy.submitted?.pharmacyName, 'Al Nahdi');
+    expect(pharmacy.submitted?.pharmacyStoreId, isNull);
+  });
+
+  test('a pharmacy from the list wins over a typed name', () async {
+    await loadOptions();
+    await locate();
+    cubit.selectPharmacy(pharmacyStore(4));
+
+    await cubit.submit('Vitamin D', pharmacyName: 'Al Nahdi');
+
+    expect(pharmacy.submitted?.pharmacyStoreId, 4);
+    expect(pharmacy.submitted?.pharmacyName, isNull);
+  });
+
+  test('a removed pharmacy is not sent', () async {
+    await loadOptions();
+    await locate();
+    cubit
+      ..selectPharmacy(pharmacyStore(4))
+      ..selectPharmacy(null);
+
+    await cubit.submit('Vitamin D');
+
+    expect(pharmacy.submitted?.pharmacyStoreId, isNull);
+  });
+
+  test('submit names the recipient when someone else receives it', () async {
+    await locate();
     cubit.setRecipient(
       const DeliveryRecipient(name: 'Ali Hassan', phone: '+966500000001'),
     );
@@ -409,9 +319,9 @@ void main() {
   });
 
   test('a photo alone is enough to submit', () async {
-    await loadAndSelect(4);
+    await locate();
     pharmacy.pickAnswer = const Right<Failure, PrescriptionImage?>(_photo);
-    await cubit.pickPrescription(PrescriptionSource.gallery);
+    await cubit.pickPrescription(PhotoSource.gallery);
 
     await cubit.submit('');
 
@@ -419,22 +329,32 @@ void main() {
     expect(pharmacy.submitted?.requestText, isNull);
   });
 
-  test('a refused request keeps the form and reports why', () async {
-    await loadAndSelect(5);
-    pharmacy.submitAnswer = const Left<Failure, PharmacyRequestReceipt>(
-      ServerFailure(message: 'Not an active pharmacy'),
-    );
+  test('a sent request is not sent twice', () async {
+    await locate();
+    await cubit.submit('Vitamin D');
+    pharmacy.submitted = null;
 
     await cubit.submit('Vitamin D');
 
-    expect(cubit.state.receipt, isNull);
-    expect(cubit.state.pharmacyId, 5);
+    expect(pharmacy.submitted, isNull);
+  });
+
+  test('a refused request keeps the form and reports why', () async {
+    await locate();
+    pharmacy.submitAnswer = const Left<Failure, PharmacyRequestReceipt>(
+      ServerFailure(message: 'Outside every zone'),
+    );
+
+    await cubit.submit('Vitamin D');
     await _settle();
+
+    expect(cubit.state.receipt, isNull);
+    expect(cubit.state.delivery.spot, isNotNull);
     expect(
       notices.single,
       const PharmacyActionFailed(
         1,
-        ServerFailure(message: 'Not an active pharmacy'),
+        ServerFailure(message: 'Outside every zone'),
       ),
     );
   });
@@ -452,7 +372,7 @@ void main() {
       ),
     );
 
-    await cubit.pickPrescription(PrescriptionSource.camera);
+    await cubit.pickPrescription(PhotoSource.camera);
 
     expect(cubit.state.prescription, isNull);
     await _settle();
@@ -463,7 +383,7 @@ void main() {
   });
 
   test('a cancelled pick changes nothing', () async {
-    await cubit.pickPrescription(PrescriptionSource.gallery);
+    await cubit.pickPrescription(PhotoSource.gallery);
 
     expect(cubit.state.prescription, isNull);
     expect(cubit.state.picking, isFalse);
@@ -472,10 +392,11 @@ void main() {
   });
 
   test('a camera that will not open is reported', () async {
-    pharmacy.pickAnswer =
-        const Left<Failure, PrescriptionImage?>(MediaPickerFailure());
+    pharmacy.pickAnswer = const Left<Failure, PrescriptionImage?>(
+      MediaPickerFailure(),
+    );
 
-    await cubit.pickPrescription(PrescriptionSource.camera);
+    await cubit.pickPrescription(PhotoSource.camera);
     await _settle();
 
     expect(notices.single, const PharmacyActionFailed(1, MediaPickerFailure()));
@@ -483,7 +404,7 @@ void main() {
 
   test('removing the photo detaches it', () async {
     pharmacy.pickAnswer = const Right<Failure, PrescriptionImage?>(_photo);
-    await cubit.pickPrescription(PrescriptionSource.gallery);
+    await cubit.pickPrescription(PhotoSource.gallery);
 
     cubit.removePrescription();
 

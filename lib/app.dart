@@ -12,6 +12,7 @@ import 'core/session/session_cubit.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/theme_cubit.dart';
 import 'core/location/delivery_location_cubit.dart';
+import 'features/order_chat/presentation/cubit/order_chat_unread_cubit.dart';
 import 'injection_container.dart';
 
 /// Set this to your Figma frame size. Every `.w/.h/.sp/.r` is relative to it.
@@ -29,6 +30,9 @@ class _AppState extends State<App> {
 
   final DeliveryLocationCubit _deliveryLocation =
       ServiceLocator.instance<DeliveryLocationCubit>();
+
+  final OrderChatUnreadCubit _chatUnread =
+      ServiceLocator.instance<OrderChatUnreadCubit>();
 
   /// Back in the foreground, the catalog may need to follow the customer.
   late final AppLifecycleListener _lifecycle;
@@ -71,6 +75,8 @@ class _AppState extends State<App> {
             BlocProvider<SessionCubit>.value(value: sessionCubit),
             // Home's location selector and its error states read it.
             BlocProvider<DeliveryLocationCubit>.value(value: _deliveryLocation),
+            // Counts chat messages wherever the customer is in the app.
+            BlocProvider<OrderChatUnreadCubit>.value(value: _chatUnread),
           ],
           child: BlocBuilder<LocaleCubit, Locale?>(
             builder: (BuildContext context, Locale? locale) {

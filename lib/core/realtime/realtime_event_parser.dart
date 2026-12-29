@@ -38,6 +38,14 @@ RealtimeEvent? parseRealtimeEvent({
     case 'ssm.driver.location_updated':
       final int? orderId = _orderId(body, channelName);
       return orderId == null ? null : DriverLocationUpdated(orderId);
+    case 'ssm.order.message.created':
+      final dynamic message = body['message'];
+      final int? orderId = message is Map ? jsonInt(message['order_id']) : null;
+      if (message is! Map || orderId == null) return null;
+      return OrderMessageCreated(
+        orderId,
+        fromCustomer: jsonString(message['sender_type']) == 'customer',
+      );
     case 'ssm.notification.created':
       // The fields may sit at the top level or under `notification`.
       final dynamic nested = body['notification'];

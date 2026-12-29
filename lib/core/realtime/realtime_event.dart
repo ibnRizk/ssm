@@ -107,6 +107,21 @@ final class WarehouseParcelStatusChanged extends RealtimeEvent {
   List<Object?> get props => [parcelId, status, statusVersion];
 }
 
+/// `.ssm.order.message.created` on `private-customer.{id}` — a new message
+/// in an order's chat with its store. Not an [OrderRealtimeEvent]: the
+/// order itself didn't change.
+final class OrderMessageCreated extends RealtimeEvent {
+  final int orderId;
+
+  /// The customer's own message, e.g. sent from another device.
+  final bool fromCustomer;
+
+  const OrderMessageCreated(this.orderId, {required this.fromCustomer});
+
+  @override
+  List<Object?> get props => [orderId, fromCustomer];
+}
+
 /// `.ssm.notification.created`.
 final class NotificationCreated extends RealtimeEvent {
   /// The inbox's unread count after it, when the event carried it.

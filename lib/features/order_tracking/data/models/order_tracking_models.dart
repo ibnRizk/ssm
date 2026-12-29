@@ -23,7 +23,7 @@ abstract final class OrderTrackingModels {
       orderAmount: jsonDouble(json['order_amount']),
       deliveryCharge: jsonDouble(json['delivery_charge']),
       storeName: store is Map ? jsonString(store['name']) : null,
-      storePhone: store is Map ? jsonString(store['phone']) : null,
+      storePhone: store is Map ? _phone(store['phone']) : null,
       paymentStatus: jsonString(json['payment_status'])?.toLowerCase(),
       paymentMethod: jsonString(json['payment_method'])?.toLowerCase(),
       storeLocation: jsonGeoPoint(store),
@@ -31,10 +31,18 @@ abstract final class OrderTrackingModels {
     );
   }
 
+  /// The general pharmacy's phone is a "-" placeholder — nothing to call.
+  static String? _phone(dynamic value) {
+    final String? phone = jsonString(value);
+    return phone != null && phone.contains(RegExp(r'\d')) ? phone : null;
+  }
+
   /// `order/details`: a list of `{ quantity, price, item_details }`, where
   /// `item_details` may arrive JSON-encoded as a string. Unusable lines
-  /// are skipped.
+  /// are skipped. An order without items (a pharmacy request) may answer
+  /// the order itself instead: no lines.
   static List<OrderLine> linesFromJson(dynamic json) {
+    if (json is Map && jsonInt(json['id']) != null) return const <OrderLine>[];
     if (json is! List) throw const ServerException();
     return json
         .map(_lineFromJson)

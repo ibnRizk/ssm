@@ -47,6 +47,16 @@ void main() {
       );
     });
 
+    test('a "-" store phone is no phone', () {
+      expect(
+        OrderTrackingModels.summaryFromJson(<String, dynamic>{
+          'id': 100206,
+          'store': <String, dynamic>{'name': 'صيدلية عامة', 'phone': '-'},
+        }).storePhone,
+        isNull,
+      );
+    });
+
     test('throws ServerException without an id', () {
       expect(
         () => OrderTrackingModels.summaryFromJson(<String, dynamic>{}),
@@ -56,13 +66,12 @@ void main() {
 
     // The courier confirming the cash now marks the order paid.
     test('reads a delivered cash order as paid in cash', () {
-      final OrderSummary summary = OrderTrackingModels.summaryFromJson(
-        <String, dynamic>{
-          'id': 100089,
-          'payment_status': 'PAID',
-          'payment_method': 'cash_on_delivery',
-        },
-      );
+      final OrderSummary summary =
+          OrderTrackingModels.summaryFromJson(<String, dynamic>{
+            'id': 100089,
+            'payment_status': 'PAID',
+            'payment_method': 'cash_on_delivery',
+          });
 
       expect(summary.paymentStatus, 'paid');
       expect(summary.isPaid, isTrue);
@@ -87,6 +96,13 @@ void main() {
   });
 
   group('OrderTrackingModels.linesFromJson', () {
+    test('the order itself instead of a list means no lines', () {
+      expect(
+        OrderTrackingModels.linesFromJson(<String, dynamic>{'id': 100206}),
+        isEmpty,
+      );
+    });
+
     test('reads item_details as a map or as a JSON string', () {
       expect(
         OrderTrackingModels.linesFromJson(<dynamic>[

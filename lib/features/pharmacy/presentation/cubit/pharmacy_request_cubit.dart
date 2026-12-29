@@ -12,12 +12,11 @@ import '../../domain/entities/pharmacy_request_details.dart';
 import '../../domain/repos/pharmacy_requests_repository.dart';
 import 'pharmacy_request_state.dart';
 
-/// One pharmacy request — its quote, and the customer's answer. Screen-
-/// scoped (provided at the pharmacy-request route, per id).
+/// One sent pharmacy request. Screen-scoped (provided at the
+/// pharmacy-request route, per id).
 ///
-/// With [realtime], a new inbox notification about this request (the
-/// pharmacy priced or declined it) refetches it, as does a socket
-/// reconnect. REST stays the source of truth.
+/// With [realtime], a new inbox notification about this request refetches
+/// it, as does a socket reconnect. REST stays the source of truth.
 class PharmacyRequestCubit extends Cubit<PharmacyRequestState> {
   final int requestId;
   final PharmacyRequestsRepository repository;
@@ -123,62 +122,6 @@ class PharmacyRequestCubit extends Cubit<PharmacyRequestState> {
       ),
     );
   }
-
-  Future<void> acceptQuote() => _answer(QuoteAnswer.accepting);
-
-  Future<void> rejectQuote() => _answer(QuoteAnswer.rejecting);
-
-  /// Only while the quote awaits the customer, one answer at a time. A
-  /// refusal refetches, so the screen shows where the request really is.
-  Future<void> _answer(QuoteAnswer answer) async {
-    final PharmacyRequestState current = state;
-    if (current is! PharmacyRequestLoaded ||
-        current.isAnswering ||
-        !current.request.awaitsCustomer) {
-      return;
-    }
-    emit(current.copyWith(answer: answer));
-
-    final Either<Failure, PharmacyRequestNotice> outcome =
-        answer == QuoteAnswer.accepting
-        ? (await repository.acceptQuote(requestId)).map(
-            (PharmacyQuoteAcceptance a) => QuoteAccepted(++_seq, a.orderId),
-          )
-        : (await repository.rejectQuote(
-            requestId,
-          )).map((_) => QuoteRejected(++_seq));
-    if (isClosed) return;
-    final PharmacyRequestState latest = state;
-    if (latest is! PharmacyRequestLoaded) return;
-
-    await outcome.fold(
-      (Failure failure) async {
-        emit(
-          latest.copyWith(
-            answer: QuoteAnswer.none,
-            notice: QuoteAnswerFailed(
-              ++_seq,
-              failure,
-              notActionable: _isNotActionable(failure),
-            ),
-          ),
-        );
-        await refresh();
-      },
-      (PharmacyRequestNotice notice) async {
-        emit(latest.copyWith(answer: QuoteAnswer.none, notice: notice));
-        // The request moved on (accepted → ordered, or declined).
-        await refresh();
-      },
-    );
-  }
-
-  static bool _isNotActionable(Failure failure) => switch (failure) {
-    ServerFailure(:final code) ||
-    ForbiddenFailure(:final code) ||
-    ConflictFailure(:final code) => code == pharmacyQuoteNotActionableCode,
-    _ => false,
-  };
 
   @override
   Future<void> close() async {

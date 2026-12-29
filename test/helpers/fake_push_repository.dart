@@ -26,6 +26,14 @@ class FakePushRepository implements PushRepository {
   /// hadn't) happened yet at that moment.
   void Function()? onUnregister;
 
+  final Set<NotificationTarget> silenced = <NotificationTarget>{};
+
+  @override
+  void silence(NotificationTarget target) => silenced.add(target);
+
+  @override
+  void unsilence(NotificationTarget target) => silenced.remove(target);
+
   @override
   Future<void> initialize() async {}
 

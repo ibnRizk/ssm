@@ -139,6 +139,50 @@ void main() {
     expect(timers, isEmpty);
   });
 
+  test('an order without items (404 for its lines) still loads', () async {
+    repository.lines = const Left<Failure, List<OrderLine>>(NotFoundFailure());
+
+    await cubit.load();
+
+    expect(loaded().lines, isEmpty);
+  });
+
+  test('lines that failed to load are an error', () async {
+    repository.lines = const Left<Failure, List<OrderLine>>(NetworkFailure());
+
+    await cubit.load();
+
+    expect(cubit.state, const OrderTrackingError(NetworkFailure()));
+  });
+
+  group('isCourierPurchase', () {
+    OrderTrackingLoaded state(double amount, {bool withLines = false}) =>
+        OrderTrackingLoaded(
+          summary: OrderSummary(
+            id: 9,
+            orderAmount: amount,
+            deliveryCharge: 11.5,
+          ),
+          lines: <OrderLine>[
+            if (withLines)
+              const OrderLine(name: 'Burger', quantity: 1, unitPrice: 0),
+          ],
+          status: OrderStatus.dispatching,
+        );
+
+    test('an itemless order for just the delivery fee is one', () {
+      expect(state(11.5).isCourierPurchase, isTrue);
+    });
+
+    test('an itemless order for more than the fee is not', () {
+      expect(state(50).isCourierPurchase, isFalse);
+    });
+
+    test('an order with items is not', () {
+      expect(state(11.5, withLines: true).isCourierPurchase, isFalse);
+    });
+  });
+
   test('without live status, the legacy one stands in as stale', () async {
     repository.summary = const Right<Failure, OrderSummary>(
       OrderSummary(id: 9, legacyStatus: 'canceled'),

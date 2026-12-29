@@ -14,8 +14,10 @@ class PharmacyRequestForm {
   /// which the backend would validate as present-but-blank.
   Map<String, String> get fields {
     final String? text = draft.requestText?.trim();
+    final String? pharmacy = draft.pharmacyName?.trim();
     return <String, String>{
-      'pharmacy_store_id': '${draft.pharmacyStoreId}',
+      if (draft.pharmacyStoreId case final int id) 'pharmacy_store_id': '$id',
+      if (pharmacy != null && pharmacy.isNotEmpty) 'pharmacy_name': pharmacy,
       if (text != null && text.isNotEmpty) 'request_text': text,
       if (draft.recipientName case final String name) 'recipient_name': name,
       if (draft.recipientPhone case final String phone)

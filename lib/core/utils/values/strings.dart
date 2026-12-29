@@ -1823,9 +1823,6 @@ abstract class Strings {
   static const String _pharmacySelectTitle = 'pharmacy_select_title';
   static String get pharmacySelectTitle => _pharmacySelectTitle.tr;
 
-  static const String _pharmacySelectSubtitle = 'pharmacy_select_subtitle';
-  static String get pharmacySelectSubtitle => _pharmacySelectSubtitle.tr;
-
   static const String _pharmacyRequestLabel = 'pharmacy_request_label';
   static String get pharmacyRequestLabel => _pharmacyRequestLabel.tr;
 
@@ -1834,9 +1831,6 @@ abstract class Strings {
 
   static const String _pharmacyAttachmentLabel = 'pharmacy_attachment_label';
   static String get pharmacyAttachmentLabel => _pharmacyAttachmentLabel.tr;
-
-  static const String _pharmacyWarningNote = 'pharmacy_warning_note';
-  static String get pharmacyWarningNote => _pharmacyWarningNote.tr;
 
   static const String _pharmacySubmitButton = 'pharmacy_submit_button';
   static String get pharmacySubmitButton => _pharmacySubmitButton.tr;
@@ -1847,9 +1841,6 @@ abstract class Strings {
   static const String _pharmacyNoPharmacies = 'pharmacy_no_pharmacies';
   static String get pharmacyNoPharmacies => _pharmacyNoPharmacies.tr;
 
-  static const String _pharmacyIssueNoPharmacy = 'pharmacy_issue_no_pharmacy';
-  static String get pharmacyIssueNoPharmacy => _pharmacyIssueNoPharmacy.tr;
-
   static const String _pharmacyIssueNoContent = 'pharmacy_issue_no_content';
   static String get pharmacyIssueNoContent => _pharmacyIssueNoContent.tr;
 
@@ -1859,20 +1850,8 @@ abstract class Strings {
   static const String _pharmacyImageUnsupported = 'pharmacy_image_unsupported';
   static String get pharmacyImageUnsupported => _pharmacyImageUnsupported.tr;
 
-  static const String _pharmacyTakePhoto = 'pharmacy_take_photo';
-  static String get pharmacyTakePhoto => _pharmacyTakePhoto.tr;
-
-  static const String _pharmacyChoosePhoto = 'pharmacy_choose_photo';
-  static String get pharmacyChoosePhoto => _pharmacyChoosePhoto.tr;
-
   static const String _pharmacyRemovePhoto = 'pharmacy_remove_photo';
   static String get pharmacyRemovePhoto => _pharmacyRemovePhoto.tr;
-
-  static const String _pharmacySentTitle = 'pharmacy_sent_title';
-  static String get pharmacySentTitle => _pharmacySentTitle.tr;
-
-  static const String _pharmacySentViewRequest = 'pharmacy_sent_view_request';
-  static String get pharmacySentViewRequest => _pharmacySentViewRequest.tr;
 
   // --- Account ---
   static const String _accountTitle = 'account_title';
@@ -2145,11 +2124,6 @@ abstract class Strings {
   static String get pharmacyRequestStatusPending =>
       _pharmacyRequestStatusPending.tr;
 
-  static const String _pharmacyRequestStatusQuoted =
-      'pharmacy_request_status_quoted';
-  static String get pharmacyRequestStatusQuoted =>
-      _pharmacyRequestStatusQuoted.tr;
-
   static const String _pharmacyRequestStatusAccepted =
       'pharmacy_request_status_accepted';
   static String get pharmacyRequestStatusAccepted =>
@@ -2174,10 +2148,6 @@ abstract class Strings {
       'pharmacy_request_pending_body';
   static String get pharmacyRequestPendingBody =>
       _pharmacyRequestPendingBody.tr;
-
-  static const String _pharmacyRequestQuotedBody =
-      'pharmacy_request_quoted_body';
-  static String get pharmacyRequestQuotedBody => _pharmacyRequestQuotedBody.tr;
 
   static const String _pharmacyRequestAcceptedBody =
       'pharmacy_request_accepted_body';
@@ -2222,36 +2192,6 @@ abstract class Strings {
       'pharmacy_request_prescription_failed';
   static String get pharmacyRequestPrescriptionFailed =>
       _pharmacyRequestPrescriptionFailed.tr;
-
-  static const String _pharmacyRequestAccept = 'pharmacy_request_accept';
-  static String get pharmacyRequestAccept => _pharmacyRequestAccept.tr;
-
-  static const String _pharmacyRequestReject = 'pharmacy_request_reject';
-  static String get pharmacyRequestReject => _pharmacyRequestReject.tr;
-
-  static const String _pharmacyRequestRejectTitle =
-      'pharmacy_request_reject_title';
-  static String get pharmacyRequestRejectTitle =>
-      _pharmacyRequestRejectTitle.tr;
-
-  static const String _pharmacyRequestRejectBody =
-      'pharmacy_request_reject_body';
-  static String get pharmacyRequestRejectBody => _pharmacyRequestRejectBody.tr;
-
-  static const String _pharmacyRequestAcceptedToast =
-      'pharmacy_request_accepted_toast';
-  static String get pharmacyRequestAcceptedToast =>
-      _pharmacyRequestAcceptedToast.tr;
-
-  static const String _pharmacyRequestRejectedToast =
-      'pharmacy_request_rejected_toast';
-  static String get pharmacyRequestRejectedToast =>
-      _pharmacyRequestRejectedToast.tr;
-
-  static const String _pharmacyQuoteNotActionable =
-      'pharmacy_quote_not_actionable';
-  static String get pharmacyQuoteNotActionable =>
-      _pharmacyQuoteNotActionable.tr;
 
   static const String _ordersKindStore = 'orders_kind_store';
   static String get ordersKindStore => _ordersKindStore.tr;
@@ -2367,9 +2307,6 @@ abstract class Strings {
   static const String _pharmacyIssueNoLocation = 'pharmacy_issue_no_location';
   static String get pharmacyIssueNoLocation => _pharmacyIssueNoLocation.tr;
 
-  static const String _pharmacyChoosePharmacyFirst = 'pharmacy_choose_pharmacy_first';
-  static String get pharmacyChoosePharmacyFirst => _pharmacyChoosePharmacyFirst.tr;
-
   // --- Store requests ---
   static const String _storeRequestTitle = 'store_request_title';
   static String get storeRequestTitle => _storeRequestTitle.tr;
@@ -2388,12 +2325,6 @@ abstract class Strings {
 
   static const String _storeRequestAddPhoto = 'store_request_add_photo';
   static String get storeRequestAddPhoto => _storeRequestAddPhoto.tr;
-
-  static const String _storeRequestTakePhoto = 'store_request_take_photo';
-  static String get storeRequestTakePhoto => _storeRequestTakePhoto.tr;
-
-  static const String _storeRequestChoosePhoto = 'store_request_choose_photo';
-  static String get storeRequestChoosePhoto => _storeRequestChoosePhoto.tr;
 
   static const String _storeRequestDeliveryLabel = 'store_request_delivery_label';
   static String get storeRequestDeliveryLabel => _storeRequestDeliveryLabel.tr;
@@ -2534,4 +2465,192 @@ abstract class Strings {
 
   static const String _storeRequestsEmpty = 'store_requests_empty';
   static String get storeRequestsEmpty => _storeRequestsEmpty.tr;
+
+  // --- Product offers ---
+  static const String _offerPercentOff = 'offer_percent_off';
+  static String offerPercentOff(Object value) => _offerPercentOff.tr.replaceAll('{value}', '$value');
+
+  static const String _offerSaveAmount = 'offer_save_amount';
+  static String offerSaveAmount(Object amount) => _offerSaveAmount.tr.replaceAll('{amount}', '$amount');
+
+  static const String _offerEndsIn = 'offer_ends_in';
+  static String offerEndsIn(Object time) => _offerEndsIn.tr.replaceAll('{time}', '$time');
+
+  static const String _offerEndsOn = 'offer_ends_on';
+  static String offerEndsOn(Object date) => _offerEndsOn.tr.replaceAll('{date}', '$date');
+
+  static const String _offerPriceBefore = 'offer_price_before';
+  static String offerPriceBefore(Object price) => _offerPriceBefore.tr.replaceAll('{price}', '$price');
+
+  // --- Pharmacy: straight to the courier ---
+  static const String _optionalTag = 'optional_tag';
+  static String get optionalTag => _optionalTag.tr;
+
+  static const String _pharmacyStepWrite = 'pharmacy_step_write';
+  static String get pharmacyStepWrite => _pharmacyStepWrite.tr;
+
+  static const String _pharmacyStepCourier = 'pharmacy_step_courier';
+  static String get pharmacyStepCourier => _pharmacyStepCourier.tr;
+
+  static const String _pharmacyStepReceive = 'pharmacy_step_receive';
+  static String get pharmacyStepReceive => _pharmacyStepReceive.tr;
+
+  static const String _pharmacyAttachmentHint = 'pharmacy_attachment_hint';
+  static String get pharmacyAttachmentHint => _pharmacyAttachmentHint.tr;
+
+  static const String _pharmacyNameLabel = 'pharmacy_name_label';
+  static String get pharmacyNameLabel => _pharmacyNameLabel.tr;
+
+  static const String _pharmacyNameHint = 'pharmacy_name_hint';
+  static String get pharmacyNameHint => _pharmacyNameHint.tr;
+
+  static const String _pharmacyNameHelper = 'pharmacy_name_helper';
+  static String get pharmacyNameHelper => _pharmacyNameHelper.tr;
+
+  static const String _pharmacyFromList = 'pharmacy_from_list';
+  static String get pharmacyFromList => _pharmacyFromList.tr;
+
+  static const String _pharmacyClearChoice = 'pharmacy_clear_choice';
+  static String get pharmacyClearChoice => _pharmacyClearChoice.tr;
+
+  static const String _pharmacySentToast = 'pharmacy_sent_toast';
+  static String get pharmacySentToast => _pharmacySentToast.tr;
+
+  static const String _courierPurchaseTitle = 'courier_purchase_title';
+  static String get courierPurchaseTitle => _courierPurchaseTitle.tr;
+
+  static const String _courierPurchaseMedicineLabel = 'courier_purchase_medicine_label';
+  static String get courierPurchaseMedicineLabel => _courierPurchaseMedicineLabel.tr;
+
+  static const String _courierPurchaseMedicineValue = 'courier_purchase_medicine_value';
+  static String get courierPurchaseMedicineValue => _courierPurchaseMedicineValue.tr;
+
+  static const String _courierPurchaseFeeUnknown = 'courier_purchase_fee_unknown';
+  static String get courierPurchaseFeeUnknown => _courierPurchaseFeeUnknown.tr;
+
+  static const String _courierPurchaseNote = 'courier_purchase_note';
+  static String get courierPurchaseNote => _courierPurchaseNote.tr;
+
+  static const String _pharmacyTrackingSentTitle = 'pharmacy_tracking_sent_title';
+  static String get pharmacyTrackingSentTitle => _pharmacyTrackingSentTitle.tr;
+
+  static const String _pharmacyTrackingSentSubtitle = 'pharmacy_tracking_sent_subtitle';
+  static String get pharmacyTrackingSentSubtitle => _pharmacyTrackingSentSubtitle.tr;
+
+  static const String _pharmacyTrackingCourierTitle = 'pharmacy_tracking_courier_title';
+  static String get pharmacyTrackingCourierTitle => _pharmacyTrackingCourierTitle.tr;
+
+  static const String _pharmacyTrackingCourierSubtitle = 'pharmacy_tracking_courier_subtitle';
+  static String get pharmacyTrackingCourierSubtitle => _pharmacyTrackingCourierSubtitle.tr;
+
+  static const String _pharmacyTrackingToYouSubtitle = 'pharmacy_tracking_to_you_subtitle';
+  static String get pharmacyTrackingToYouSubtitle => _pharmacyTrackingToYouSubtitle.tr;
+
+  static const String _pharmacyTrackingDescription = 'pharmacy_tracking_description';
+  static String get pharmacyTrackingDescription => _pharmacyTrackingDescription.tr;
+
+  static const String _pharmacyTrackingRetryDescription = 'pharmacy_tracking_retry_description';
+  static String get pharmacyTrackingRetryDescription => _pharmacyTrackingRetryDescription.tr;
+
+  // --- Photos ---
+  static const String _photoTake = 'photo_take';
+  static String get photoTake => _photoTake.tr;
+
+  static const String _photoChoose = 'photo_choose';
+  static String get photoChoose => _photoChoose.tr;
+
+  // --- Pharmacy tracking ---
+  static const String _pharmacyTrackingSearchingTitle = 'pharmacy_tracking_searching_title';
+  static String get pharmacyTrackingSearchingTitle => _pharmacyTrackingSearchingTitle.tr;
+
+  static const String _pharmacyTrackingHeadingTitle = 'pharmacy_tracking_heading_title';
+  static String get pharmacyTrackingHeadingTitle => _pharmacyTrackingHeadingTitle.tr;
+
+  // --- Order chat (customer and store) ---
+  static const String _orderChatTitle = 'order_chat_title';
+  static String get orderChatTitle => _orderChatTitle.tr;
+
+  static const String _orderChatOrderNumber = 'order_chat_order_number';
+  static String orderChatOrderNumber(Object orderId) => _orderChatOrderNumber.tr.replaceAll('{orderId}', '$orderId');
+
+  static const String _orderChatEntryOpen = 'order_chat_entry_open';
+  static String get orderChatEntryOpen => _orderChatEntryOpen.tr;
+
+  static const String _orderChatEntryWaiting = 'order_chat_entry_waiting';
+  static String get orderChatEntryWaiting => _orderChatEntryWaiting.tr;
+
+  static const String _orderChatEntryClosed = 'order_chat_entry_closed';
+  static String get orderChatEntryClosed => _orderChatEntryClosed.tr;
+
+  static const String _orderChatUnread = 'order_chat_unread';
+  static String orderChatUnread(Object count) => _orderChatUnread.tr.replaceAll('{count}', '$count');
+
+  static const String _orderChatInputHint = 'order_chat_input_hint';
+  static String get orderChatInputHint => _orderChatInputHint.tr;
+
+  static const String _orderChatSend = 'order_chat_send';
+  static String get orderChatSend => _orderChatSend.tr;
+
+  static const String _orderChatAttach = 'order_chat_attach';
+  static String get orderChatAttach => _orderChatAttach.tr;
+
+  static const String _orderChatRemovePhoto = 'order_chat_remove_photo';
+  static String get orderChatRemovePhoto => _orderChatRemovePhoto.tr;
+
+  static const String _orderChatClosedTitle = 'order_chat_closed_title';
+  static String get orderChatClosedTitle => _orderChatClosedTitle.tr;
+
+  static const String _orderChatClosedBody = 'order_chat_closed_body';
+  static String get orderChatClosedBody => _orderChatClosedBody.tr;
+
+  static const String _orderChatEmptyTitle = 'order_chat_empty_title';
+  static String get orderChatEmptyTitle => _orderChatEmptyTitle.tr;
+
+  static const String _orderChatEmptyBody = 'order_chat_empty_body';
+  static String get orderChatEmptyBody => _orderChatEmptyBody.tr;
+
+  static const String _orderChatEmptyClosed = 'order_chat_empty_closed';
+  static String get orderChatEmptyClosed => _orderChatEmptyClosed.tr;
+
+  static const String _orderChatStarterReady = 'order_chat_starter_ready';
+  static String get orderChatStarterReady => _orderChatStarterReady.tr;
+
+  static const String _orderChatStarterChange = 'order_chat_starter_change';
+  static String get orderChatStarterChange => _orderChatStarterChange.tr;
+
+  static const String _orderChatStarterMissing = 'order_chat_starter_missing';
+  static String get orderChatStarterMissing => _orderChatStarterMissing.tr;
+
+  static const String _orderChatToday = 'order_chat_today';
+  static String get orderChatToday => _orderChatToday.tr;
+
+  static const String _orderChatYesterday = 'order_chat_yesterday';
+  static String get orderChatYesterday => _orderChatYesterday.tr;
+
+  static const String _orderChatSending = 'order_chat_sending';
+  static String get orderChatSending => _orderChatSending.tr;
+
+  static const String _orderChatNotSent = 'order_chat_not_sent';
+  static String get orderChatNotSent => _orderChatNotSent.tr;
+
+  static const String _orderChatDelete = 'order_chat_delete';
+  static String get orderChatDelete => _orderChatDelete.tr;
+
+  static const String _orderChatPhotoFailed = 'order_chat_photo_failed';
+  static String get orderChatPhotoFailed => _orderChatPhotoFailed.tr;
+
+  static const String _orderChatPhotoTooLarge = 'order_chat_photo_too_large';
+  static String get orderChatPhotoTooLarge => _orderChatPhotoTooLarge.tr;
+
+  static const String _orderChatPhotoUnsupported = 'order_chat_photo_unsupported';
+  static String get orderChatPhotoUnsupported => _orderChatPhotoUnsupported.tr;
+
+  static const String _orderChatLatest = 'order_chat_latest';
+  static String get orderChatLatest => _orderChatLatest.tr;
+
+  static const String _orderChatRead = 'order_chat_read';
+  static String get orderChatRead => _orderChatRead.tr;
+
+  static const String _orderChatSent = 'order_chat_sent';
+  static String get orderChatSent => _orderChatSent.tr;
 }

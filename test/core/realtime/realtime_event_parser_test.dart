@@ -341,4 +341,34 @@ void main() {
       expect(gate.admit(1, 2), isTrue);
     });
   });
+
+  group('ssm.order.message.created', () {
+    test('says which order, and that the store wrote it', () {
+      expect(
+        parseRealtimeEvent(
+          name: '.ssm.order.message.created',
+          channelName: 'private-customer.3',
+          data: <String, dynamic>{
+            'message': <String, dynamic>{
+              'id': 5,
+              'order_id': 9,
+              'sender_type': 'merchant',
+            },
+          },
+        ),
+        const OrderMessageCreated(9, fromCustomer: false),
+      );
+    });
+
+    test('is ignored without an order', () {
+      expect(
+        parseRealtimeEvent(
+          name: 'ssm.order.message.created',
+          channelName: 'private-customer.3',
+          data: <String, dynamic>{},
+        ),
+        isNull,
+      );
+    });
+  });
 }

@@ -26,6 +26,13 @@ class PushRepositoryImpl implements PushRepository {
   final StreamController<PushPayload> _foreground =
       StreamController<PushPayload>.broadcast();
   StreamSubscription<PushPayload>? _foregroundSub;
+  final Set<NotificationTarget> _silenced = <NotificationTarget>{};
+
+  @override
+  void silence(NotificationTarget target) => _silenced.add(target);
+
+  @override
+  void unsilence(NotificationTarget target) => _silenced.remove(target);
 
   @override
   Future<void> initialize() async {
@@ -37,13 +44,15 @@ class PushRepositoryImpl implements PushRepository {
       PushPayload payload,
     ) async {
       try {
-        await messaging.showBanner(
-          payload,
-          PushBannerCopy.forPayload(
+        if (!_silenced.contains(payload.target)) {
+          await messaging.showBanner(
             payload,
-            languageCode: preferences.getLanguageCode().name,
-          ),
-        );
+            PushBannerCopy.forPayload(
+              payload,
+              languageCode: preferences.getLanguageCode().name,
+            ),
+          );
+        }
       } catch (_) {
         // A banner that can't be drawn mustn't stop the badge updating.
       }

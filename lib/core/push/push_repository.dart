@@ -13,6 +13,12 @@ abstract class PushRepository {
   /// Call once from `main()`. Starts drawing banners for foreground pushes.
   Future<void> initialize();
 
+  /// No foreground banners for [target] while the customer is looking at it
+  /// (e.g. an open chat); its pushes still reach [foregroundMessages].
+  void silence(NotificationTarget target);
+
+  void unsilence(NotificationTarget target);
+
   /// Foreground pushes, after their banner was shown.
   Stream<PushPayload> get foregroundMessages;
 

@@ -2,11 +2,13 @@ import 'package:dartz/dartz.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/delivery/delivery_point.dart';
-import '../../../../core/delivery/delivery_point_repository.dart';
 import '../../../../core/delivery/delivery_point_status.dart';
 import '../../../../core/error/failures.dart';
 import '../../../../core/location/geo_point.dart';
 import '../../../../core/location/location_repository.dart';
+import '../../../../core/maps/map_place.dart';
+import '../../../../core/maps/maps_repository.dart';
+import '../../../../core/media/picked_photo.dart';
 import '../../../catalog/domain/entities/catalog_category.dart';
 import '../../../catalog/domain/entities/catalog_page.dart';
 import '../../../catalog/domain/entities/store.dart';
@@ -16,23 +18,24 @@ import '../../domain/entities/prescription_image.dart';
 import '../../domain/repos/pharmacy_repository.dart';
 import 'pharmacy_order_state.dart';
 
-/// Screen-scoped (one per pharmacy-order route). The request text lives in
-/// the screen's text field and is handed to [submit].
+/// Screen-scoped (one per pharmacy-order route). The request text and the
+/// typed pharmacy name live in the screen's fields and are handed to
+/// [submit].
 ///
 /// The medicine goes to a one-time location — the GPS fix, read as the
-/// screen opens, or a pin the customer drops — checked by the server for
-/// the chosen pharmacy (zone, address in words). Saved addresses are gone.
+/// screen opens, or a pin the customer drops. No pharmacy is needed: the
+/// server offers the request to the courier nearest that location.
 class PharmacyOrderCubit extends Cubit<PharmacyOrderState> {
   final PharmacyRepository pharmacyRepository;
   final CatalogRepository catalogRepository;
-  final DeliveryPointRepository deliveryPointRepository;
   final LocationRepository locationRepository;
+  final MapsRepository mapsRepository;
 
   PharmacyOrderCubit({
     required this.pharmacyRepository,
     required this.catalogRepository,
-    required this.deliveryPointRepository,
     required this.locationRepository,
+    required this.mapsRepository,
   }) : super(const PharmacyOrderState());
 
   /// The backend's store category for pharmacies; only its stores are
@@ -42,26 +45,19 @@ class PharmacyOrderCubit extends Cubit<PharmacyOrderState> {
   /// One generous page covers a zone; there's no paging in a picker sheet.
   static const int pharmaciesPageSize = 50;
 
+  /// How long the address in words may hold the location up.
+  static const Duration addressTimeout = Duration(seconds: 6);
+
   int _noticeSeq = 0;
 
-  /// Bumped per location attempt, so a slow answer for a spot (or a
-  /// pharmacy) the customer has since changed is dropped.
+  /// Bumped per location attempt, so a slow answer for a spot the customer
+  /// has since changed is dropped.
   int _locationSeq = 0;
 
-  /// The last spot asked for — checked again when the pharmacy changes.
-  (GeoPoint, DeliveryPointSource)? _spot;
-
-  /// Whether the GPS read for this screen has been started.
-  bool _located = false;
-
-  /// Fetches the pharmacies, and starts reading the location alongside.
-  /// Keeps the chosen pharmacy when it's still offered.
+  /// The list behind the optional "from the list" picker. The form works
+  /// without it.
   Future<void> loadOptions() async {
     emit(state.copyWith(options: const PharmacyOptionsLoading()));
-    final Future<void> locating = _located
-        ? Future<void>.value()
-        : useCurrentLocation();
-    _located = true;
     final Either<Failure, CatalogPage<Store>> stores = await catalogRepository
         .getCategoryStores(
           categoryId: pharmacyCategoryId,
@@ -69,37 +65,20 @@ class PharmacyOrderCubit extends Cubit<PharmacyOrderState> {
           pageSize: pharmaciesPageSize,
         );
     if (isClosed) return;
-    stores.fold(
-      (Failure failure) =>
-          emit(state.copyWith(options: PharmacyOptionsError(failure))),
-      (CatalogPage<Store> page) {
-        final List<Store> pharmacies = page.items;
-        final bool keep = pharmacies.any((Store s) => s.id == state.pharmacyId);
-        emit(
-          PharmacyOrderState(
-            options: PharmacyOptionsLoaded(pharmacies: pharmacies),
-            pharmacyId: keep ? state.pharmacyId : null,
-            delivery: keep ? state.delivery : _unchecked(state.delivery),
-            recipient: state.recipient,
-            prescription: state.prescription,
-            picking: state.picking,
-            submitting: state.submitting,
-            receipt: state.receipt,
-          ),
-        );
-      },
+    emit(
+      state.copyWith(
+        options: stores.fold(
+          PharmacyOptionsError.new,
+          (CatalogPage<Store> page) =>
+              PharmacyOptionsLoaded(pharmacies: page.items),
+        ),
+      ),
     );
-    await locating;
   }
 
-  /// A new pharmacy needs the location checked against its zone.
-  Future<void> selectPharmacy(int storeId) async {
-    if (storeId == state.pharmacyId) return;
-    emit(state.copyWith(pharmacyId: storeId));
-    if (_spot case (final GeoPoint point, final DeliveryPointSource source)) {
-      await _check(point, source);
-    }
-  }
+  /// Null goes back to any pharmacy.
+  void selectPharmacy(Store? pharmacy) =>
+      emit(state.copyWith(pharmacy: () => pharmacy));
 
   /// Deliver to where the device is now.
   Future<void> useCurrentLocation() async {
@@ -111,54 +90,56 @@ class PharmacyOrderCubit extends Cubit<PharmacyOrderState> {
     await fix.fold(
       (Failure failure) async =>
           emit(state.copyWith(delivery: DeliveryPointFailed(failure))),
-      (GeoPoint point) =>
-          _check(point, DeliveryPointSource.currentLocation, seq: seq),
+      (GeoPoint point) => _use(point, DeliveryPointSource.currentLocation, seq),
     );
   }
 
-  /// Deliver to a spot the customer dropped on the map.
-  Future<void> usePin(GeoPoint point) =>
-      _check(point, DeliveryPointSource.mapPin);
+  /// Deliver to a spot the customer dropped on the map, named already when
+  /// the map could.
+  Future<void> usePin(ResolvedPlace place) => _use(
+    place.point,
+    DeliveryPointSource.mapPin,
+    ++_locationSeq,
+    address: place.address,
+  );
 
   /// Someone else receives it; null for the customer themselves.
   void setRecipient(DeliveryRecipient? recipient) =>
       emit(state.copyWith(recipient: () => recipient));
 
-  Future<void> _check(
+  /// The server requires an address, so a spot that can't be named goes by
+  /// its coordinates.
+  Future<void> _use(
     GeoPoint point,
-    DeliveryPointSource source, {
-    int? seq,
+    DeliveryPointSource source,
+    int seq, {
+    String? address,
   }) async {
-    final int current = seq ?? ++_locationSeq;
-    _spot = (point, source);
-    final int? pharmacyId = state.pharmacyId;
-    // No pharmacy yet: the spot waits for one.
-    if (pharmacyId == null) {
-      emit(state.copyWith(delivery: const DeliveryPointNone()));
-      return;
+    String? named = address;
+    if (named == null) {
+      emit(state.copyWith(delivery: const DeliveryPointLocating()));
+      final Either<Failure, String> lookup = await mapsRepository
+          .addressAt(point)
+          .timeout(addressTimeout, onTimeout: () => const Left(NetworkFailure()));
+      if (isClosed || seq != _locationSeq) return;
+      named = lookup.fold((_) => null, (String found) => found);
     }
-    emit(state.copyWith(delivery: const DeliveryPointLocating()));
-    final Either<Failure, DeliveryPoint> result = await deliveryPointRepository
-        .check(storeId: pharmacyId, point: point);
-    if (isClosed || current != _locationSeq) return;
     emit(
       state.copyWith(
-        delivery: result.fold(
-          DeliveryPointFailed.new,
-          (DeliveryPoint checked) => DeliveryPointReady(checked, source),
+        delivery: DeliverySpotReady(
+          DeliverySpot(
+            address: named ?? '${point.latitude}, ${point.longitude}',
+            location: point,
+          ),
+          source,
         ),
       ),
     );
   }
 
-  /// A location checked for a pharmacy that's no longer offered doesn't
-  /// count; a GPS failure still does.
-  static DeliveryPointStatus _unchecked(DeliveryPointStatus status) =>
-      status is DeliveryPointReady ? const DeliveryPointNone() : status;
-
   /// Attaches a photo from [source]. One the backend would refuse (too
   /// large, wrong type) isn't attached; the customer is told why instead.
-  Future<void> pickPrescription(PrescriptionSource source) async {
+  Future<void> pickPrescription(PhotoSource source) async {
     if (state.picking || state.submitting) return;
     emit(state.copyWith(picking: true));
     final Either<Failure, PrescriptionImage?> result = await pharmacyRepository
@@ -195,25 +176,36 @@ class PharmacyOrderCubit extends Cubit<PharmacyOrderState> {
   }
 
   /// Sends the request, or says what's missing. Ignored while sending, and
-  /// once sent.
-  Future<void> submit(String requestText) async {
+  /// once sent. [pharmacyName] is what the customer typed; a pharmacy picked
+  /// from the list wins over it.
+  Future<void> submit(String requestText, {String pharmacyName = ''}) async {
     if (state.submitting || state.receipt != null) return;
-    final PharmacyRequestIssue? issue = _issue(requestText);
-    if (issue != null) {
-      emit(state.copyWith(notice: PharmacyIncomplete(++_noticeSeq, issue)));
+    final DeliverySpot? spot = state.delivery.spot;
+    final PharmacyRequestIssue? issue =
+        !PharmacyRequestDraft.hasContent(
+          requestText: requestText,
+          prescription: state.prescription,
+        )
+        ? PharmacyRequestIssue.noContent
+        : spot == null
+        ? PharmacyRequestIssue.noDeliveryLocation
+        : null;
+    if (spot == null || issue != null) {
+      emit(state.copyWith(notice: PharmacyIncomplete(++_noticeSeq, issue!)));
       return;
     }
-    final DeliveryPoint point = state.delivery.point!;
     final DeliveryRecipient? recipient = state.recipient;
     final String text = requestText.trim();
+    final String name = pharmacyName.trim();
     final PharmacyRequestDraft draft = PharmacyRequestDraft(
-      pharmacyStoreId: state.pharmacyId!,
+      pharmacyStoreId: state.pharmacy?.id,
+      pharmacyName: state.pharmacy != null || name.isEmpty ? null : name,
       requestText: text.isEmpty ? null : text,
       prescription: state.prescription,
-      recipientName: recipient?.name ?? point.contactPersonName,
-      recipientPhone: recipient?.phone ?? point.contactPersonNumber,
-      deliveryAddress: point.address,
-      location: point.location,
+      recipientName: recipient?.name,
+      recipientPhone: recipient?.phone,
+      deliveryAddress: spot.address,
+      location: spot.location,
     );
 
     emit(state.copyWith(submitting: true));
@@ -230,20 +222,5 @@ class PharmacyOrderCubit extends Cubit<PharmacyOrderState> {
             state.copyWith(submitting: false, receipt: receipt),
       ),
     );
-  }
-
-  PharmacyRequestIssue? _issue(String requestText) {
-    if (state.selectedPharmacy == null) return PharmacyRequestIssue.noPharmacy;
-    // Checked for this very pharmacy — another's zone says nothing.
-    if (state.delivery.point?.storeId != state.pharmacyId) {
-      return PharmacyRequestIssue.noDeliveryLocation;
-    }
-    if (!PharmacyRequestDraft.hasContent(
-      requestText: requestText,
-      prescription: state.prescription,
-    )) {
-      return PharmacyRequestIssue.noContent;
-    }
-    return null;
   }
 }

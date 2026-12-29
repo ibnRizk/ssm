@@ -7,15 +7,21 @@ import '../../../../core/theme/app_decorations.dart';
 import '../../../../core/theme/app_dimens.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/utils/money_format.dart';
+import '../../../../core/utils/values/strings.dart';
 import '../../../../core/widgets/app_network_image.dart';
 import '../../../cart/presentation/cubit/cart_cubit.dart';
 import '../../../cart/presentation/cubit/cart_state.dart';
 import '../../../catalog/domain/entities/store_item.dart';
+import '../../../catalog/presentation/widgets/offer_badge.dart';
+import '../../../catalog/presentation/widgets/offer_countdown.dart';
 
-/// A single menu item: image tile, name/description/price (with the list
-/// price struck through when discounted), and the orange "add to cart"
-/// button. The running total shows up in the floating cart bar.
-class RestaurantProductCard extends StatelessWidget {
+/// A single menu item: photo, name/description/price, and the orange "add
+/// to cart" button. While something is off, the photo carries the discount
+/// badge, the old price is struck through, and an offer with an end date
+/// counts down to it. The running total shows up in the floating cart bar.
+///
+/// Stateful only to fall back to the full price the moment an offer ends.
+class RestaurantProductCard extends StatefulWidget {
   final StoreItem item;
 
   /// The store whose menu this is — the item itself may not say, and the
@@ -29,30 +35,32 @@ class RestaurantProductCard extends StatelessWidget {
   });
 
   @override
+  State<RestaurantProductCard> createState() => _RestaurantProductCardState();
+}
+
+class _RestaurantProductCardState extends State<RestaurantProductCard> {
+  @override
   Widget build(BuildContext context) {
     final AppColors c = context.colors;
+    final StoreItem item = widget.item;
     final String? description = item.description;
+    final DateTime now = DateTime.now();
+    final double? before = item.priceBeforeAt(now);
+    final DateTime? endsAt = before == null ? null : item.offer?.endsAt;
     return Container(
       width: double.infinity,
       decoration: AppDecorations.card(c),
-      padding: EdgeInsets.all(AppSpacing.md.r),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: <Widget>[
-          AppNetworkImage(
-            url: item.imageUrl,
-            width: 64.r,
-            height: 64.r,
-            borderRadius: BorderRadius.circular(AppRadius.lg.r),
-            fallback: ColoredBox(
-              color: c.secondaryLight,
-              child: Icon(
-                Icons.fastfood_outlined,
-                color: c.secondary,
-                size: 28.r,
-              ),
+      // Drawn over the card, so it doesn't move the content.
+      foregroundDecoration: before == null
+          ? null
+          : BoxDecoration(
+              borderRadius: BorderRadius.circular(AppRadius.lg.r),
+              border: Border.all(color: c.secondary.withValues(alpha: 0.45)),
             ),
-          ),
+      padding: EdgeInsets.all(AppSpacing.sm.r),
+      child: Row(
+        children: <Widget>[
+          _Photo(item: item, discounted: before != null),
           SizedBox(width: AppSpacing.sm.w),
           Expanded(
             child: Column(
@@ -74,30 +82,101 @@ class RestaurantProductCard extends StatelessWidget {
                   ),
                 ],
                 SizedBox(height: AppSpacing.xs.h),
-                Row(
-                  children: <Widget>[
-                    Text(
-                      formatSar(item.finalPrice),
-                      style: AppTextStyles.titleSmall(color: c.textPrimary),
-                    ),
-                    if (item.hasDiscount) ...<Widget>[
-                      SizedBox(width: AppSpacing.xs.w),
-                      Text(
-                        formatSar(item.price),
-                        style: AppTextStyles.caption(
-                          color: c.textHint,
-                        ).copyWith(decoration: TextDecoration.lineThrough),
-                      ),
-                    ],
-                  ],
-                ),
+                _Price(price: item.priceAt(now), before: before),
+                if (endsAt != null) ...<Widget>[
+                  SizedBox(height: AppSpacing.xs.h),
+                  OfferCountdown(
+                    endsAt: endsAt,
+                    onEnded: () => setState(() {}),
+                  ),
+                ],
               ],
             ),
           ),
           SizedBox(width: AppSpacing.xs.w),
-          _AddButton(item: item, storeId: storeId),
+          _AddButton(item: item, storeId: widget.storeId),
         ],
       ),
+    );
+  }
+}
+
+class _Photo extends StatelessWidget {
+  final StoreItem item;
+  final bool discounted;
+
+  const _Photo({required this.item, required this.discounted});
+
+  @override
+  Widget build(BuildContext context) {
+    final AppColors c = context.colors;
+    final double discount = item.offer?.discount ?? item.discount;
+    return Stack(
+      children: <Widget>[
+        AppNetworkImage(
+          url: item.imageUrl,
+          width: 84.r,
+          height: 84.r,
+          borderRadius: BorderRadius.circular(AppRadius.md.r),
+          fallback: ColoredBox(
+            color: c.secondaryLight,
+            child: Icon(
+              Icons.fastfood_outlined,
+              color: c.secondary,
+              size: 32.r,
+            ),
+          ),
+        ),
+        if (discounted && discount > 0)
+          PositionedDirectional(
+            top: 4.r,
+            start: 4.r,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: 76.r),
+              child: FittedBox(
+                child: OfferBadge(
+                  discount: discount,
+                  type: item.offer?.discountType ?? item.discountType,
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// What it costs now, and — when that's less — what it cost [before].
+class _Price extends StatelessWidget {
+  final double price;
+  final double? before;
+
+  const _Price({required this.price, required this.before});
+
+  @override
+  Widget build(BuildContext context) {
+    final AppColors c = context.colors;
+    final double? before = this.before;
+    return Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: AppSpacing.xs.w,
+      children: <Widget>[
+        Text(
+          formatSar(price),
+          style: before == null
+              ? AppTextStyles.titleSmall(color: c.textPrimary)
+              : AppTextStyles.title(color: c.secondaryDark),
+        ),
+        if (before != null)
+          Text(
+            formatSar(before),
+            semanticsLabel: Strings.offerPriceBefore(formatSar(before)),
+            style: AppTextStyles.caption(color: c.textHint).copyWith(
+              decoration: TextDecoration.lineThrough,
+              decorationColor: c.textHint,
+            ),
+          ),
+      ],
     );
   }
 }
@@ -122,7 +201,7 @@ class _AddButton extends StatelessWidget {
                 CartItemRequest(
                   itemId: item.id,
                   storeId: item.storeId ?? storeId,
-                  unitPrice: item.finalPrice,
+                  unitPrice: item.priceAt(DateTime.now()),
                 ),
               ),
         child: Container(

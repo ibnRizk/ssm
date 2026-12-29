@@ -21,14 +21,4 @@ class PharmacyRequestsRepositoryImpl implements PharmacyRequestsRepository {
   Future<Either<Failure, Uint8List>> getPrescription(int requestId) =>
       safeApiCall(() => remote.getPrescription(requestId));
 
-  @override
-  Future<Either<Failure, PharmacyQuoteAcceptance>> acceptQuote(int requestId) =>
-      safeApiCall(() => remote.acceptQuote(requestId));
-
-  @override
-  Future<Either<Failure, Unit>> rejectQuote(int requestId) =>
-      safeApiCall(() async {
-        await remote.rejectQuote(requestId);
-        return unit;
-      });
 }

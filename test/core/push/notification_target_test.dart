@@ -189,4 +189,28 @@ void main() {
       );
     });
   });
+
+  group('ssm.order.message', () {
+    test("opens the order's chat", () {
+      expect(
+        NotificationTarget.resolve(
+          type: 'ssm.order.message',
+          entityType: 'order',
+          entityId: '9',
+        ),
+        const OrderChatTarget(9),
+      );
+    });
+
+    test('any other order notification still opens the order', () {
+      expect(
+        NotificationTarget.resolve(
+          type: 'ssm.order.delivered',
+          entityType: 'order',
+          entityId: '9',
+        ),
+        const OrderTarget(9),
+      );
+    });
+  });
 }

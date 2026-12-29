@@ -65,8 +65,9 @@ abstract class ApiEndpoints {
     '$_v1/customer/orders/',
   ];
 
+  /// An order's chat needs an account, though it sits under a guest path.
   static bool isGuestScoped(String path) =>
-      _guestScopedPrefixes.any(path.startsWith);
+      _guestScopedPrefixes.any(path.startsWith) && !path.contains('/messages');
 
   // --- Customer ---
   static const String customerInfo = '$_v1/customer/info';
@@ -74,6 +75,17 @@ abstract class ApiEndpoints {
 
   /// Refused with HTTP 203 (`on-going`) while an order is in progress.
   static const String removeAccount = '$_v1/customer/remove-account';
+
+  // --- Order chat with the store ---
+  /// GET with `after_id` / `before_id` / `limit` (1-100); POST multipart
+  /// `body` and/or `image`, 30 a minute. Writing to a closed chat is a 409
+  /// `chat_closed`.
+  static String orderMessages(int orderId) =>
+      '$_v1/customer/orders/$orderId/messages';
+
+  /// The photo's bytes; needs the bearer token.
+  static String orderMessageImage(int orderId, int messageId) =>
+      '${orderMessages(orderId)}/$messageId/image';
 
   // --- Push (one device per customer) ---
   /// A PUT with `cm_firebase_token` in the body, after sign-in.
@@ -224,13 +236,6 @@ abstract class ApiEndpoints {
   static String pharmacyRequestPrescription(int requestId) =>
       '${pharmacyRequest(requestId)}/prescription';
 
-  /// Only while quoted; anything else is a 422
-  /// `pharmacy_quote_not_actionable`. Accepting answers the new order's
-  /// `order_id` and `total`.
-  static String pharmacyRequestAcceptQuote(int requestId) =>
-      '${pharmacyRequest(requestId)}/accept-quote';
-  static String pharmacyRequestRejectQuote(int requestId) =>
-      '${pharmacyRequest(requestId)}/reject-quote';
 
   // --- Store requests (categories with `ordering_mode = request`) ---
   /// POST multipart (photos as `images[]`, `Idempotency-Key` header);

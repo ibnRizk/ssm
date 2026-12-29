@@ -10,10 +10,12 @@ import '../../domain/entities/prescription_image.dart';
 /// through picking, submitting and failures, so those are fields of it.
 class PharmacyOrderState extends Equatable {
   final PharmacyOptions options;
-  final int? pharmacyId;
 
-  /// Where the medicine goes — a fresh GPS fix or map pin, checked for the
-  /// chosen pharmacy. [DeliveryPointNone] until a pharmacy is chosen.
+  /// Picked from the list; null for any other — then the name the customer
+  /// typed, if any, goes with the request.
+  final Store? pharmacy;
+
+  /// Where the medicine goes — a fresh GPS fix or map pin.
   final DeliveryPointStatus delivery;
 
   /// Someone else receives it; null for the customer.
@@ -32,7 +34,7 @@ class PharmacyOrderState extends Equatable {
 
   const PharmacyOrderState({
     this.options = const PharmacyOptionsLoading(),
-    this.pharmacyId,
+    this.pharmacy,
     this.delivery = const DeliveryPointNone(),
     this.recipient,
     this.prescription,
@@ -42,17 +44,11 @@ class PharmacyOrderState extends Equatable {
     this.notice,
   });
 
-  Store? get selectedPharmacy => switch (options) {
-    PharmacyOptionsLoaded(:final pharmacies) =>
-      pharmacies.where((Store s) => s.id == pharmacyId).firstOrNull,
-    _ => null,
-  };
-
-  /// Nullable fields are replaced as given; pass them explicitly to keep
-  /// them (see the cubit), since `null` also means "clear".
+  /// [pharmacy] and [recipient] take a function, so null can clear them.
+  /// [notice] is dropped unless a new one is passed.
   PharmacyOrderState copyWith({
     PharmacyOptions? options,
-    int? pharmacyId,
+    Store? Function()? pharmacy,
     DeliveryPointStatus? delivery,
     DeliveryRecipient? Function()? recipient,
     PrescriptionImage? prescription,
@@ -63,7 +59,7 @@ class PharmacyOrderState extends Equatable {
     PharmacyNotice? notice,
   }) => PharmacyOrderState(
     options: options ?? this.options,
-    pharmacyId: pharmacyId ?? this.pharmacyId,
+    pharmacy: pharmacy == null ? this.pharmacy : pharmacy(),
     delivery: delivery ?? this.delivery,
     recipient: recipient == null ? this.recipient : recipient(),
     prescription: clearPrescription ? null : prescription ?? this.prescription,
@@ -76,7 +72,7 @@ class PharmacyOrderState extends Equatable {
   @override
   List<Object?> get props => [
     options,
-    pharmacyId,
+    pharmacy,
     delivery,
     recipient,
     prescription,

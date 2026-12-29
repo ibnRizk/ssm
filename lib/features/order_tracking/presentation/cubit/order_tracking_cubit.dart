@@ -56,6 +56,7 @@ class OrderTrackingCubit extends Cubit<OrderTrackingState> {
     OrderRealtimeEvent(orderId: final int id) => id == orderId,
     RealtimeReconnected() => true,
     NotificationCreated() ||
+    OrderMessageCreated() ||
     ParcelRealtimeEvent() ||
     WarehouseParcelStatusChanged() => false,
   };
@@ -66,7 +67,8 @@ class OrderTrackingCubit extends Cubit<OrderTrackingState> {
 
   /// The summary, lines and live status, concurrently. Without the order
   /// itself there's nothing to show; without the live status, the legacy
-  /// one stands in and polling catches up.
+  /// one stands in and polling catches up. An order without items (a
+  /// pharmacy request) answers 404 for its lines: it has none.
   Future<void> load() async {
     emit(const OrderTrackingLoading());
     final (
@@ -81,7 +83,10 @@ class OrderTrackingCubit extends Cubit<OrderTrackingState> {
     if (isClosed) return;
 
     final Either<Failure, (OrderSummary, List<OrderLine>)> order = summary
-        .flatMap((OrderSummary s) => lines.map((List<OrderLine> l) => (s, l)));
+        .flatMap(
+          (OrderSummary s) =>
+              _noneIfMissing(lines).map((List<OrderLine> l) => (s, l)),
+        );
     if (order case Left<Failure, (OrderSummary, List<OrderLine>)>(
       :final Failure value,
     )) {
@@ -107,6 +112,15 @@ class OrderTrackingCubit extends Cubit<OrderTrackingState> {
     if (isClosed) return;
     _afterStatusChange();
   }
+
+  static Either<Failure, List<OrderLine>> _noneIfMissing(
+    Either<Failure, List<OrderLine>> lines,
+  ) => lines.fold(
+    (Failure failure) => failure is NotFoundFailure
+        ? const Right<Failure, List<OrderLine>>(<OrderLine>[])
+        : Left<Failure, List<OrderLine>>(failure),
+    Right.new,
+  );
 
   /// Re-reads the live status — the poll, and pull-to-refresh. Skipped
   /// while one is already in flight.

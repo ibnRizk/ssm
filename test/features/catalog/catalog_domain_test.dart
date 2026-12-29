@@ -31,9 +31,44 @@ void main() {
       expect(_item(discount: 150, type: DiscountType.percent).finalPrice, 0);
     });
 
-    test('hasDiscount is false without one', () {
-      expect(_item().hasDiscount, isFalse);
-      expect(_item(discount: 5).hasDiscount, isTrue);
+    test('a plain discount strikes through the list price', () {
+      final DateTime now = DateTime(2026);
+      expect(_item().priceBeforeAt(now), isNull);
+      expect(_item(discount: 5).priceBeforeAt(now), 40);
+      expect(_item(discount: 5).priceAt(now), 35);
+    });
+  });
+
+  group('StoreItem with an offer', () {
+    final DateTime end = DateTime(2026, 12, 31);
+    StoreItem offered({DateTime? endsAt}) => StoreItem(
+      id: 1,
+      name: 'Meal',
+      price: 9.5,
+      discount: 20,
+      discountType: DiscountType.percent,
+      offer: ItemOffer(
+        discount: 20,
+        discountType: DiscountType.percent,
+        priceBefore: 9.5,
+        priceAfter: 7.6,
+        endsAt: endsAt,
+      ),
+    );
+
+    test("costs the offer's own price while it runs", () {
+      final DateTime before = end.subtract(const Duration(seconds: 1));
+      expect(offered(endsAt: end).priceAt(before), 7.6);
+      expect(offered(endsAt: end).priceBeforeAt(before), 9.5);
+    });
+
+    test('is back to the full price the moment it ends', () {
+      expect(offered(endsAt: end).priceAt(end), 9.5);
+      expect(offered(endsAt: end).priceBeforeAt(end), isNull);
+    });
+
+    test('never ends without an end date', () {
+      expect(offered().priceAt(DateTime(2100)), 7.6);
     });
   });
 

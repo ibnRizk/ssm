@@ -175,6 +175,35 @@ void main() {
     expect(b, hasLength(1));
   });
 
+  test('a silenced target gets no banner, but listeners still hear', () async {
+    await repository.initialize();
+    final List<PushPayload> heard = <PushPayload>[];
+    repository.foregroundMessages.listen(heard.add);
+    repository.silence(const OrderTarget(42));
+
+    messaging.foreground.add(
+      const PushPayload(entityType: 'order', entityId: '42'),
+    );
+    await pumpEventQueue();
+
+    expect(messaging.banners, isEmpty);
+    expect(heard, hasLength(1));
+  });
+
+  test('banners come back once the target is unsilenced', () async {
+    await repository.initialize();
+    repository
+      ..silence(const OrderTarget(42))
+      ..unsilence(const OrderTarget(42));
+
+    messaging.foreground.add(
+      const PushPayload(entityType: 'order', entityId: '42'),
+    );
+    await pumpEventQueue();
+
+    expect(messaging.banners, hasLength(1));
+  });
+
   test('taps and the launch push resolve to targets', () async {
     final List<NotificationTarget> taps = <NotificationTarget>[];
     repository.taps.listen(taps.add);

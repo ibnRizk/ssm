@@ -430,6 +430,52 @@ void main() {
       );
     });
 
+    group('offer', () {
+      ItemOffer? offerOf(Object? offer) => StoreItemModel.tryFromJson(
+        <String, dynamic>{'id': 3, 'name': 'Meal', 'price': 9.5, 'offer': offer},
+      )!.offer;
+      const Map<String, dynamic> active = <String, dynamic>{
+        'discount': 20,
+        'discount_type': 'percent',
+        'price_before_discount': 9.5,
+        'price_after_discount': 7.6,
+        'starts_at': null,
+        'ends_at': '2026-12-31T23:59:00+00:00',
+        'status': 'active',
+      };
+
+      test('reads a running offer', () {
+        expect(
+          offerOf(active),
+          ItemOffer(
+            discount: 20,
+            discountType: DiscountType.percent,
+            priceBefore: 9.5,
+            priceAfter: 7.6,
+            endsAt: DateTime.utc(2026, 12, 31, 23, 59).toLocal(),
+          ),
+        );
+      });
+
+      test('is null when the server sends none', () {
+        expect(offerOf(null), isNull);
+      });
+
+      test('is null when it is not active', () {
+        expect(
+          offerOf(<String, dynamic>{...active, 'status': 'expired'}),
+          isNull,
+        );
+      });
+
+      test('is null when it does not lower the price', () {
+        expect(
+          offerOf(<String, dynamic>{...active, 'price_after_discount': 9.5}),
+          isNull,
+        );
+      });
+    });
+
     test('skips a product without a price', () {
       final CatalogPage<StoreItem> page = StoreItemModel.pageFromJson(
         <String, dynamic>{

@@ -81,6 +81,7 @@ class NotificationHubCubit extends Cubit<NotificationHubState> {
       case RealtimeReconnected():
         refreshUnreadCount();
       case OrderRealtimeEvent() ||
+          OrderMessageCreated() ||
           ParcelRealtimeEvent() ||
           WarehouseParcelStatusChanged():
         break;

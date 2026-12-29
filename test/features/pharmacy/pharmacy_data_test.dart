@@ -6,6 +6,7 @@ import 'package:ssm/core/api/api_endpoints.dart';
 import 'package:ssm/core/error/exceptions.dart';
 import 'package:ssm/core/error/failures.dart';
 import 'package:ssm/core/location/geo_point.dart';
+import 'package:ssm/core/media/picked_photo.dart';
 import 'package:ssm/features/pharmacy/data/datasources/pharmacy_remote_data_source.dart';
 import 'package:ssm/features/pharmacy/data/datasources/prescription_picker_data_source.dart';
 import 'package:ssm/features/pharmacy/data/models/pharmacy_request_receipt_model.dart';
@@ -13,14 +14,13 @@ import 'package:ssm/features/pharmacy/data/models/requests/pharmacy_request_form
 import 'package:ssm/features/pharmacy/data/repos/pharmacy_repository_impl.dart';
 import 'package:ssm/features/pharmacy/domain/entities/pharmacy_request.dart';
 import 'package:ssm/features/pharmacy/domain/entities/prescription_image.dart';
-import 'package:ssm/features/pharmacy/domain/repos/pharmacy_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../helpers/fake_dio_consumer.dart';
 
 class _UnusedPicker implements PrescriptionPickerDataSource {
   @override
-  Future<PrescriptionImage?> pick(PrescriptionSource source) =>
+  Future<PrescriptionImage?> pick(PhotoSource source) =>
       throw UnimplementedError();
 }
 
@@ -133,6 +133,19 @@ void main() {
       );
     });
 
+    test('a typed pharmacy name is sent without a store id', () {
+      final Map<String, String> fields = PharmacyRequestForm(
+        const PharmacyRequestDraft(
+          pharmacyName: ' العزبي ',
+          deliveryAddress: 'Olaya St 12, Riyadh',
+          location: GeoPoint(latitude: 24.71, longitude: 46.68),
+        ),
+      ).fields;
+
+      expect(fields, containsPair('pharmacy_name', 'العزبي'));
+      expect(fields.keys, isNot(contains('pharmacy_store_id')));
+    });
+
     test('never includes customer_address_id', () {
       expect(
         PharmacyRequestForm(_draft()).fields.keys,
@@ -164,24 +177,35 @@ void main() {
   });
 
   group('PharmacyRequestReceiptModel.fromJson', () {
-    test('reads the request id and the price disclaimer', () {
-      final PharmacyRequestReceipt receipt =
-          PharmacyRequestReceiptModel.fromJson(<String, dynamic>{
-            'pharmacy_request': <String, dynamic>{
-              'id': 12,
-              'has_prescription': true,
-            },
-            'warning': 'Prices may change based on availability.',
-          });
+    test('reads the request id and the order it became', () {
+      expect(
+        PharmacyRequestReceiptModel.fromJson(<String, dynamic>{
+          'pharmacy_request': <String, dynamic>{
+            'id': 47,
+            'status': 'converted',
+            'pharmacy_name': 'العزبي',
+            'delivery_fee': 11.5,
+            'order_id': 100206,
+            'total_amount': 11.5,
+          },
+        }),
+        const PharmacyRequestReceiptModel(id: 47, orderId: 100206),
+      );
+    });
 
-      expect(receipt.id, 12);
-      expect(receipt.warning, 'Prices may change based on availability.');
+    test('a request without an order yet is still a receipt', () {
+      expect(
+        PharmacyRequestReceiptModel.fromJson(<String, dynamic>{
+          'pharmacy_request': <String, dynamic>{'id': 47, 'order_id': null},
+        }).orderId,
+        isNull,
+      );
     });
 
     test('throws ServerException without the request id', () {
       expect(
         () => PharmacyRequestReceiptModel.fromJson(<String, dynamic>{
-          'warning': 'x',
+          'order_id': 1,
         }),
         throwsA(isA<ServerException>()),
       );
@@ -195,8 +219,7 @@ void main() {
     setUp(() {
       consumer = FakeDioConsumer(
         response: <String, dynamic>{
-          'pharmacy_request': <String, dynamic>{'id': 12},
-          'warning': 'Prices may change.',
+          'pharmacy_request': <String, dynamic>{'id': 12, 'order_id': 7},
         },
       );
       repository = PharmacyRepositoryImpl(
@@ -212,7 +235,7 @@ void main() {
       expect(
         result,
         const Right<Failure, PharmacyRequestReceipt>(
-          PharmacyRequestReceiptModel(id: 12, warning: 'Prices may change.'),
+          PharmacyRequestReceiptModel(id: 12, orderId: 7),
         ),
       );
       expect(consumer.lastPath, ApiEndpoints.pharmacyRequests);

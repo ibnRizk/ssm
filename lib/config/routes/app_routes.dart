@@ -27,6 +27,9 @@ import '../../features/home/presentation/screens/home_screen.dart';
 import '../../features/loyalty/presentation/cubit/loyalty_cubit.dart';
 import '../../features/loyalty/presentation/screens/loyalty_screen.dart';
 import '../../features/order_tracking/presentation/cubit/order_tracking_cubit.dart';
+import '../../features/order_chat/presentation/cubit/order_chat_cubit.dart';
+import '../../features/order_chat/presentation/cubit/order_chat_images_cubit.dart';
+import '../../features/order_chat/presentation/screens/order_chat_screen.dart';
 import '../../features/order_tracking/presentation/screens/order_tracking_screen.dart';
 import '../../features/notifications/presentation/cubit/notification_hub_cubit.dart';
 import '../../features/notifications/presentation/cubit/notifications_cubit.dart';
@@ -107,6 +110,10 @@ abstract class AppRoutes {
       '/order-tracking/:orderId';
   static String orderTrackingPath(int orderId) =>
       '/order-tracking/$orderId';
+
+  /// The order's chat with its store.
+  static const String orderChat = '/order-chat/:orderId';
+  static String orderChatPath(int orderId) => '/order-chat/$orderId';
   static const String loyalty = '/loyalty';
   static const String restaurants = '/home/restaurants';
   static String categoryStoresPath(int categoryId) =>
@@ -151,6 +158,7 @@ abstract class AppRoutes {
   static const String orderConfirmationName =
       'orderConfirmation';
   static const String orderTrackingName = 'orderTracking';
+  static const String orderChatName = 'orderChat';
   static const String loyaltyName = 'loyalty';
   static const String restaurantsName = 'restaurants';
   static const String categoryStoresName = 'categoryStores';
@@ -340,7 +348,7 @@ abstract class AppRoutes {
                     path: 'pharmacy',
                     name: pharmacyOrderName,
                     // `extra`: the pharmacy tapped (a [Store]), chosen
-                    // up front; absent, the customer picks one.
+                    // up front; absent, any pharmacy will do.
                     builder: (_, GoRouterState state) {
                       final Object? store = state.extra;
                       return BlocProvider<PharmacyOrderCubit>(
@@ -349,9 +357,10 @@ abstract class AppRoutes {
                               ServiceLocator.instance<
                                   PharmacyOrderCubit
                                 >()
-                                ..loadOptions();
+                                ..loadOptions()
+                                ..useCurrentLocation();
                           if (store is Store) {
-                            cubit.selectPharmacy(store.id);
+                            cubit.selectPharmacy(store);
                           }
                           return cubit;
                         },
@@ -628,6 +637,37 @@ abstract class AppRoutes {
               ),
             ],
             child: const OrderTrackingScreen(),
+          );
+        },
+      ),
+
+      // Pushed from the tracking screen, or by a message notification.
+      GoRoute(
+        path: orderChat,
+        name: orderChatName,
+        builder: (_, GoRouterState state) {
+          final int? orderId = int.tryParse(
+            state.pathParameters['orderId'] ?? '',
+          );
+          if (orderId == null) {
+            return Scaffold(
+              body: Center(child: Text('No route found for ${state.uri}')),
+            );
+          }
+          return MultiBlocProvider(
+            providers: <BlocProvider<dynamic>>[
+              BlocProvider<OrderChatCubit>(
+                create: (_) =>
+                    ServiceLocator.instance<OrderChatCubit>(param1: orderId)
+                      ..load(),
+              ),
+              BlocProvider<OrderChatImagesCubit>(
+                create: (_) => ServiceLocator.instance<OrderChatImagesCubit>(
+                  param1: orderId,
+                ),
+              ),
+            ],
+            child: const OrderChatScreen(),
           );
         },
       ),

@@ -15,7 +15,7 @@ import '../../helpers/fake_dio_consumer.dart';
 
 void main() {
   group('PharmacyRequestDetailsModel.fromJson', () {
-    test('reads a quoted request, total_amount included', () {
+    test('reads an older, priced request, total_amount included', () {
       final PharmacyRequestDetails request =
           PharmacyRequestDetailsModel.fromJson(<String, dynamic>{
             'pharmacy_request': <String, dynamic>{
@@ -36,7 +36,7 @@ void main() {
           });
 
       expect(request.id, 13);
-      expect(request.status, PharmacyRequestStatus.quoted);
+      expect(request.status, PharmacyRequestStatus.pending);
       expect(request.statusLabel!.resolve('en'), 'تم التسعير');
       expect(request.medicineSummary, 'Panadol x2');
       expect(request.medicineAmount, 90);
@@ -44,7 +44,6 @@ void main() {
       expect(request.total, 123);
       expect(request.hasPrescription, isTrue);
       expect(request.pharmacyName, 'Al Dawaa');
-      expect(request.awaitsCustomer, isTrue);
       expect(request.createdAt, DateTime.utc(2026, 11, 16, 20).toLocal());
     });
 
@@ -73,26 +72,42 @@ void main() {
           });
 
       expect(request.status, PharmacyRequestStatus.accepted);
-      expect(request.awaitsCustomer, isFalse);
     });
 
-    test('an unknown status never offers an answer', () {
+    test('an unknown status reads as pending', () {
+      expect(
+        PharmacyRequestDetailsModel.fromJson(<String, dynamic>{
+          'id': 1,
+          'status': 'something_new',
+        }).status,
+        PharmacyRequestStatus.pending,
+      );
+    });
+
+    test('a request sent straight to the courier has its order to track', () {
       final PharmacyRequestDetails request =
           PharmacyRequestDetailsModel.fromJson(<String, dynamic>{
-            'id': 1,
-            'status': 'something_new',
-            'medicine_amount': 10,
+            'pharmacy_request': <String, dynamic>{
+              'id': 47,
+              'status': 'converted',
+              'pharmacy': <String, dynamic>{'id': 3, 'name': 'صيدلية عامة'},
+              'delivery_fee': 11.5,
+              'order_id': 100206,
+              'total_amount': 11.5,
+            },
           });
 
-      expect(request.status, PharmacyRequestStatus.pending);
-      expect(request.awaitsCustomer, isFalse);
+      expect(request.status, PharmacyRequestStatus.accepted);
+      expect(request.orderId, 100206);
+      expect(request.medicineAmount, isNull);
+      expect(request.pharmacyName, 'صيدلية عامة');
     });
 
     test('maps each status family', () {
       const Map<String, PharmacyRequestStatus> wire =
           <String, PharmacyRequestStatus>{
             'pending': PharmacyRequestStatus.pending,
-            'priced': PharmacyRequestStatus.quoted,
+            'converted': PharmacyRequestStatus.accepted,
             'quote_accepted': PharmacyRequestStatus.accepted,
             'rejected': PharmacyRequestStatus.rejected,
             'customer_rejected': PharmacyRequestStatus.declined,
@@ -122,36 +137,6 @@ void main() {
       expect(
         () => PharmacyRequestDetailsModel.fromJson(<String, dynamic>{
           'pharmacy_request': <String, dynamic>{'status': 'quoted'},
-        }),
-        throwsA(isA<ServerException>()),
-      );
-    });
-  });
-
-  group('PharmacyRequestDetailsModel.acceptanceFromJson', () {
-    test('reads the new order id and total', () {
-      expect(
-        PharmacyRequestDetailsModel.acceptanceFromJson(<String, dynamic>{
-          'order_id': '100090',
-          'total': '123',
-        }),
-        const PharmacyQuoteAcceptance(orderId: 100090, total: 123),
-      );
-    });
-
-    test('accepts the order nested under order', () {
-      expect(
-        PharmacyRequestDetailsModel.acceptanceFromJson(<String, dynamic>{
-          'order': <String, dynamic>{'id': 7, 'order_amount': 50},
-        }),
-        const PharmacyQuoteAcceptance(orderId: 7, total: 50),
-      );
-    });
-
-    test('throws ServerException without an order id', () {
-      expect(
-        () => PharmacyRequestDetailsModel.acceptanceFromJson(<String, dynamic>{
-          'total': 1,
         }),
         throwsA(isA<ServerException>()),
       );
@@ -189,55 +174,6 @@ void main() {
       expect(consumer.lastVerb, 'GET_BYTES');
       expect(consumer.lastPath, ApiEndpoints.pharmacyRequestPrescription(13));
       expect(result.getOrElse(() => Uint8List(0)), hasLength(4));
-    });
-
-    test('accept posts to accept-quote and answers the order', () async {
-      consumer.response = <String, dynamic>{'order_id': 100090, 'total': 123};
-
-      final Either<Failure, PharmacyQuoteAcceptance> result = await repository
-          .acceptQuote(13);
-
-      expect(consumer.lastVerb, 'POST');
-      expect(
-        consumer.lastPath,
-        '/api/v1/customer/pharmacy-requests/13/accept-quote',
-      );
-      expect(
-        result,
-        const Right<Failure, PharmacyQuoteAcceptance>(
-          PharmacyQuoteAcceptance(orderId: 100090, total: 123),
-        ),
-      );
-    });
-
-    test('reject posts to reject-quote', () async {
-      consumer.response = <String, dynamic>{'message': 'ok'};
-
-      final Either<Failure, Unit> result = await repository.rejectQuote(13);
-
-      expect(
-        consumer.lastPath,
-        '/api/v1/customer/pharmacy-requests/13/reject-quote',
-      );
-      expect(result, const Right<Failure, Unit>(unit));
-    });
-
-    test('a 422 pharmacy_quote_not_actionable keeps its code', () async {
-      consumer.error = const ServerException(
-        message: 'Not actionable',
-        code: pharmacyQuoteNotActionableCode,
-      );
-
-      final Either<Failure, PharmacyQuoteAcceptance> result = await repository
-          .acceptQuote(13);
-
-      expect(
-        result.fold((Failure f) => f, (_) => null),
-        const ServerFailure(
-          message: 'Not actionable',
-          code: pharmacyQuoteNotActionableCode,
-        ),
-      );
     });
 
     test("another customer's request is a NotFoundFailure", () async {

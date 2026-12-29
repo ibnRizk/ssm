@@ -7,7 +7,6 @@ import '../cubit/pharmacy_order_state.dart';
 extension PharmacyNoticeMessage on PharmacyNotice {
   String get message => switch (this) {
     PharmacyIncomplete(:final issue) => switch (issue) {
-      PharmacyRequestIssue.noPharmacy => Strings.pharmacyIssueNoPharmacy,
       PharmacyRequestIssue.noDeliveryLocation =>
         Strings.pharmacyIssueNoLocation,
       PharmacyRequestIssue.noContent => Strings.pharmacyIssueNoContent,
@@ -17,7 +16,7 @@ extension PharmacyNoticeMessage on PharmacyNotice {
       PrescriptionImageIssue.unsupportedType =>
         Strings.pharmacyImageUnsupported,
     },
-    // 422s (e.g. "not a pharmacy") carry the backend's localized message.
+    // 422s (e.g. outside every zone) carry the backend's localized message.
     PharmacyActionFailed(:final failure) => failure.userMessage,
   };
 }

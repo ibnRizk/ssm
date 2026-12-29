@@ -9,7 +9,6 @@ import '../../domain/entities/pharmacy_request_details.dart';
 extension PharmacyRequestStatusLabels on PharmacyRequestStatus {
   String get label => switch (this) {
     PharmacyRequestStatus.pending => Strings.pharmacyRequestStatusPending,
-    PharmacyRequestStatus.quoted => Strings.pharmacyRequestStatusQuoted,
     PharmacyRequestStatus.accepted => Strings.pharmacyRequestStatusAccepted,
     PharmacyRequestStatus.rejected => Strings.pharmacyRequestStatusRejected,
     PharmacyRequestStatus.declined => Strings.pharmacyRequestStatusDeclined,
@@ -19,7 +18,6 @@ extension PharmacyRequestStatusLabels on PharmacyRequestStatus {
   /// What happens next, under the status.
   String get description => switch (this) {
     PharmacyRequestStatus.pending => Strings.pharmacyRequestPendingBody,
-    PharmacyRequestStatus.quoted => Strings.pharmacyRequestQuotedBody,
     PharmacyRequestStatus.accepted => Strings.pharmacyRequestAcceptedBody,
     PharmacyRequestStatus.rejected => Strings.pharmacyRequestRejectedBody,
     PharmacyRequestStatus.declined => Strings.pharmacyRequestDeclinedBody,
@@ -28,7 +26,6 @@ extension PharmacyRequestStatusLabels on PharmacyRequestStatus {
 
   IconData get icon => switch (this) {
     PharmacyRequestStatus.pending => Icons.hourglass_top_rounded,
-    PharmacyRequestStatus.quoted => Icons.request_quote_rounded,
     PharmacyRequestStatus.accepted => Icons.check_circle_rounded,
     PharmacyRequestStatus.rejected ||
     PharmacyRequestStatus.declined ||
@@ -38,7 +35,6 @@ extension PharmacyRequestStatusLabels on PharmacyRequestStatus {
   /// (background, foreground).
   (Color, Color) colors(AppColors c) => switch (this) {
     PharmacyRequestStatus.pending => (c.secondaryLight, c.secondary),
-    PharmacyRequestStatus.quoted => (c.warningLight, c.warning),
     PharmacyRequestStatus.accepted => (c.successLight, c.success),
     PharmacyRequestStatus.rejected ||
     PharmacyRequestStatus.declined ||

@@ -19,6 +19,10 @@ void openNotificationTarget(
   switch (target) {
     case OrderTarget(:final int orderId):
       router.push(AppRoutes.orderTrackingPath(orderId));
+    case OrderChatTarget(:final int orderId):
+      final String chat = AppRoutes.orderChatPath(orderId);
+      // Already reading it: a second copy on top would only confuse Back.
+      if (router.state.uri.path != chat) router.push(chat);
     case C2cParcelTarget(:final int parcelId):
       router.push(AppRoutes.c2cParcelPath(parcelId));
     // The details live inside the Parcels tab (its cubit is provided
@@ -41,6 +45,7 @@ void openNotificationTarget(
 /// The icon a notification row shows for its target.
 IconData notificationTargetIcon(NotificationTarget target) => switch (target) {
   OrderTarget() => Icons.receipt_long_rounded,
+  OrderChatTarget() => Icons.chat_rounded,
   ParcelTarget() ||
   ParcelsTarget() ||
   C2cParcelTarget() => Icons.inventory_2_rounded,

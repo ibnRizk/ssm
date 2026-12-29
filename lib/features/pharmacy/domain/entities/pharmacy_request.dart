@@ -4,13 +4,22 @@ import '../../../../core/location/geo_point.dart';
 import 'prescription_image.dart';
 
 /// Why a pharmacy request can't be sent yet.
-enum PharmacyRequestIssue { noPharmacy, noDeliveryLocation, noContent }
+enum PharmacyRequestIssue { noDeliveryLocation, noContent }
 
-/// A request for a pharmacy to quote and deliver what the customer needs.
-/// It goes to a one-time location (saved addresses were removed); the
-/// recipient is the customer unless someone else was named.
+/// What the customer needs from a pharmacy. The server turns it into an
+/// order right away and offers it to the courier nearest [location], who
+/// buys it — there's no quote to wait for. The recipient is the customer
+/// unless someone else was named.
 class PharmacyRequestDraft extends Equatable {
-  final int pharmacyStoreId;
+  /// The longest [requestText] the server takes.
+  static const int maxTextLength = 2000;
+
+  /// A pharmacy picked from the list; null for any other.
+  final int? pharmacyStoreId;
+
+  /// The pharmacy as the customer wrote it. Null lets the courier go to the
+  /// nearest one.
+  final String? pharmacyName;
 
   /// Trimmed; null when the customer only attached a prescription.
   final String? requestText;
@@ -27,9 +36,10 @@ class PharmacyRequestDraft extends Equatable {
   final GeoPoint location;
 
   const PharmacyRequestDraft({
-    required this.pharmacyStoreId,
     required this.deliveryAddress,
     required this.location,
+    this.pharmacyStoreId,
+    this.pharmacyName,
     this.recipientName,
     this.recipientPhone,
     this.requestText,
@@ -45,6 +55,7 @@ class PharmacyRequestDraft extends Equatable {
   @override
   List<Object?> get props => [
     pharmacyStoreId,
+    pharmacyName,
     requestText,
     prescription,
     recipientName,
@@ -58,12 +69,12 @@ class PharmacyRequestDraft extends Equatable {
 class PharmacyRequestReceipt extends Equatable {
   final int id;
 
-  /// The price disclaimer the backend sends back — the quoted price may
-  /// change with what the pharmacy actually has. Null if it sent none.
-  final String? warning;
+  /// The order it became, to track. Null only if the server hasn't turned
+  /// it into one yet.
+  final int? orderId;
 
-  const PharmacyRequestReceipt({required this.id, this.warning});
+  const PharmacyRequestReceipt({required this.id, this.orderId});
 
   @override
-  List<Object?> get props => [id, warning];
+  List<Object?> get props => [id, orderId];
 }

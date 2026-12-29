@@ -12,7 +12,7 @@ import 'presentation/cubit/pharmacy_request_cubit.dart';
 /// Per-feature registration. See `home_injection.dart` for the convention.
 ///
 /// [PharmacyOrderCubit] is screen-scoped — provided at the pharmacy route
-/// in `AppRoutes`. It also browses the catalog (for pharmacies) and checks
+/// in `AppRoutes`. It also browses the catalog (for pharmacies) and reads
 /// the delivery location (core), registered elsewhere.
 Future<void> initPharmacyFeatureInjection() async {
   /// Cubits
@@ -20,8 +20,8 @@ Future<void> initPharmacyFeatureInjection() async {
     () => PharmacyOrderCubit(
       pharmacyRepository: ServiceLocator.instance(),
       catalogRepository: ServiceLocator.instance(),
-      deliveryPointRepository: ServiceLocator.instance(),
       locationRepository: ServiceLocator.instance(),
+      mapsRepository: ServiceLocator.instance(),
     ),
   );
 

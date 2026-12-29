@@ -40,7 +40,7 @@ class PharmacyAttachmentBox extends StatelessWidget {
       child: DashedBorderBox(
         borderColor: c.secondary,
         backgroundColor: c.secondaryLight,
-        padding: EdgeInsets.symmetric(vertical: AppSpacing.xl.h),
+        padding: EdgeInsets.symmetric(vertical: AppSpacing.md.h),
         child: Center(
           child: picking
               ? SizedBox.square(
@@ -50,14 +50,21 @@ class PharmacyAttachmentBox extends StatelessWidget {
                     color: c.secondary,
                   ),
                 )
-              : Row(
-                  mainAxisSize: MainAxisSize.min,
+              : Column(
                   children: <Widget>[
-                    Icon(Icons.attach_file, color: c.secondary, size: 18.r),
-                    SizedBox(width: AppSpacing.xs.w),
+                    Icon(
+                      Icons.add_a_photo_outlined,
+                      color: c.secondary,
+                      size: 28.r,
+                    ),
+                    SizedBox(height: AppSpacing.xs.h),
                     Text(
                       Strings.pharmacyAttachmentLabel,
-                      style: AppTextStyles.body(color: c.secondary),
+                      style: AppTextStyles.titleSmall(color: c.textPrimary),
+                    ),
+                    Text(
+                      Strings.pharmacyAttachmentHint,
+                      style: AppTextStyles.caption(color: c.textSecondary),
                     ),
                   ],
                 ),

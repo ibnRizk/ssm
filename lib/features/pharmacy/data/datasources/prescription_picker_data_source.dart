@@ -2,14 +2,14 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../../../core/error/exceptions.dart';
+import '../../../../core/media/picked_photo.dart';
 import '../../domain/entities/prescription_image.dart';
-import '../../domain/repos/pharmacy_repository.dart';
 
 /// The device camera and photo gallery.
 abstract class PrescriptionPickerDataSource {
   /// Null when the customer cancelled. Throws [MediaPickerException] when
   /// the camera or gallery couldn't be opened.
-  Future<PrescriptionImage?> pick(PrescriptionSource source);
+  Future<PrescriptionImage?> pick(PhotoSource source);
 }
 
 class PrescriptionPickerDataSourceImpl implements PrescriptionPickerDataSource {
@@ -25,13 +25,13 @@ class PrescriptionPickerDataSourceImpl implements PrescriptionPickerDataSource {
   static const int _quality = 85;
 
   @override
-  Future<PrescriptionImage?> pick(PrescriptionSource source) async {
+  Future<PrescriptionImage?> pick(PhotoSource source) async {
     final XFile? file;
     try {
       file = await picker.pickImage(
         source: switch (source) {
-          PrescriptionSource.camera => ImageSource.camera,
-          PrescriptionSource.gallery => ImageSource.gallery,
+          PhotoSource.camera => ImageSource.camera,
+          PhotoSource.gallery => ImageSource.gallery,
         },
         maxWidth: _maxDimension,
         maxHeight: _maxDimension,

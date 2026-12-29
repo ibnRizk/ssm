@@ -11,8 +11,8 @@ import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/utils/failure_message.dart';
 import '../../../../core/utils/values/strings.dart';
 import '../../../../core/widgets/app_button.dart';
-import '../../../../core/widgets/app_outlined_button.dart';
 import '../../../../core/widgets/app_snack_bar.dart';
+import '../../../../core/widgets/courier_purchase_card.dart';
 import '../../../../core/widgets/error_text.dart';
 import '../../../../core/widgets/simple_app_bar.dart';
 import '../../domain/entities/pharmacy_request_details.dart';
@@ -22,9 +22,9 @@ import '../utils/pharmacy_request_labels.dart';
 import '../widgets/pharmacy_prescription_preview.dart';
 import '../widgets/pharmacy_quote_card.dart';
 
-/// One pharmacy request: where it stands, what was asked, the pharmacy's
-/// quote, and — while the quote awaits the customer — Accept / Reject.
-/// Pushed from "My Orders" or a notification, outside the shell.
+/// One pharmacy request: where it stands, the order to track, what was
+/// asked and what it costs. Read-only — there's nothing to approve. Pushed
+/// from "My Orders" or a notification, outside the shell.
 class PharmacyRequestScreen extends StatelessWidget {
   const PharmacyRequestScreen({super.key});
 
@@ -100,14 +100,14 @@ class _Content extends StatelessWidget {
                   ],
                   SizedBox(height: AppSpacing.lg.h),
                   _RequestCard(request: request),
-                  if (request.medicineAmount != null ||
-                      request.total != null) ...<Widget>[
+                  if (request.medicineAmount != null) ...<Widget>[
                     SizedBox(height: AppSpacing.lg.h),
                     PharmacyQuoteCard(request: request),
-                  ],
-                  if (request.awaitsCustomer) ...<Widget>[
+                  ] else if (request.deliveryFee case final double fee) ...<
+                    Widget
+                  >[
                     SizedBox(height: AppSpacing.lg.h),
-                    const _QuoteActions(),
+                    CourierPurchaseCard(deliveryFee: fee),
                   ],
                 ],
               );
@@ -213,73 +213,7 @@ class _RequestCard extends StatelessWidget {
   }
 }
 
-/// Accept & order / Reject. Both lock while either answer is on its way.
-class _QuoteActions extends StatelessWidget {
-  const _QuoteActions();
-
-  @override
-  Widget build(BuildContext context) {
-    final AppColors c = context.colors;
-    return BlocSelector<
-      PharmacyRequestCubit,
-      PharmacyRequestState,
-      QuoteAnswer
-    >(
-      selector: (PharmacyRequestState state) =>
-          state is PharmacyRequestLoaded ? state.answer : QuoteAnswer.none,
-      builder: (BuildContext context, QuoteAnswer answer) {
-        final bool busy = answer != QuoteAnswer.none;
-        final PharmacyRequestCubit cubit = context.read<PharmacyRequestCubit>();
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            AppButton(
-              btnText: Strings.pharmacyRequestAccept,
-              isLoading: answer == QuoteAnswer.accepting,
-              onPressed: busy ? null : cubit.acceptQuote,
-            ),
-            SizedBox(height: AppSpacing.sm.h),
-            AppOutlinedButton(
-              text: answer == QuoteAnswer.rejecting
-                  ? Strings.loading
-                  : Strings.pharmacyRequestReject,
-              textColor: c.error,
-              borderColor: c.error,
-              onPressed: busy ? null : () => _confirmReject(context, cubit),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  static Future<void> _confirmReject(
-    BuildContext context,
-    PharmacyRequestCubit cubit,
-  ) async {
-    final bool? confirmed = await showDialog<bool>(
-      context: context,
-      builder: (BuildContext context) => AlertDialog(
-        title: Text(Strings.pharmacyRequestRejectTitle),
-        content: Text(Strings.pharmacyRequestRejectBody),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(Strings.cancel),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(Strings.pharmacyRequestReject),
-          ),
-        ],
-      ),
-    );
-    if (confirmed ?? false) await cubit.rejectQuote();
-  }
-}
-
-/// Snack bars for the one-shot notices; an accepted quote opens its order.
-/// Never rebuilds [child].
+/// Snack bar for a failed refresh. Never rebuilds [child].
 class _NoticeListener extends StatelessWidget {
   final Widget child;
 
@@ -294,40 +228,13 @@ class _NoticeListener extends StatelessWidget {
               current.notice != null &&
               (previous is! PharmacyRequestLoaded ||
                   previous.notice != current.notice),
-      listener: (BuildContext context, PharmacyRequestState state) {
-        final PharmacyRequestNotice notice =
-            (state as PharmacyRequestLoaded).notice!;
-        switch (notice) {
-          case QuoteAccepted(:final int orderId):
-            showAppSnackBar(
-              context: context,
-              message: Strings.pharmacyRequestAcceptedToast,
-              type: ToastType.success,
-            );
-            // Back from tracking returns to where the request was opened.
-            context.pushReplacement(AppRoutes.orderTrackingPath(orderId));
-          case QuoteRejected():
-            showAppSnackBar(
-              context: context,
-              message: Strings.pharmacyRequestRejectedToast,
-              type: ToastType.info,
-            );
-          case QuoteAnswerFailed(:final failure, :final bool notActionable):
-            showAppSnackBar(
-              context: context,
-              message: notActionable
-                  ? Strings.pharmacyQuoteNotActionable
-                  : failure.userMessage,
-              type: ToastType.error,
-            );
-          case RefreshFailed(:final failure):
-            showAppSnackBar(
-              context: context,
-              message: failure.userMessage,
-              type: ToastType.error,
-            );
-        }
-      },
+      listener: (BuildContext context, PharmacyRequestState state) =>
+          showAppSnackBar(
+            context: context,
+            message:
+                (state as PharmacyRequestLoaded).notice!.failure.userMessage,
+            type: ToastType.error,
+          ),
       child: child,
     );
   }

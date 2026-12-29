@@ -19,12 +19,6 @@ import '../../helpers/test_strings.dart';
 
 class _FakeRepository implements PharmacyRequestsRepository {
   PharmacyRequestDetails request;
-  Either<Failure, Unit> reject = const Right<Failure, Unit>(unit);
-  Either<Failure, PharmacyQuoteAcceptance> accept =
-      const Right<Failure, PharmacyQuoteAcceptance>(
-        PharmacyQuoteAcceptance(orderId: 1),
-      );
-  int rejectCalls = 0;
 
   _FakeRepository(this.request);
 
@@ -35,16 +29,6 @@ class _FakeRepository implements PharmacyRequestsRepository {
   @override
   Future<Either<Failure, Uint8List>> getPrescription(int id) async =>
       const Left<Failure, Uint8List>(NetworkFailure());
-
-  @override
-  Future<Either<Failure, PharmacyQuoteAcceptance>> acceptQuote(int id) async =>
-      accept;
-
-  @override
-  Future<Either<Failure, Unit>> rejectQuote(int id) async {
-    rejectCalls++;
-    return reject;
-  }
 }
 
 void main() {
@@ -84,7 +68,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('a quoted request shows the total before accepting', (
+  testWidgets('shows the order to track, with the fee for delivery only', (
     WidgetTester tester,
   ) async {
     await pump(
@@ -92,23 +76,20 @@ void main() {
       _FakeRepository(
         const PharmacyRequestDetails(
           id: 13,
-          status: PharmacyRequestStatus.quoted,
-          medicineSummary: 'Panadol x2',
-          medicineAmount: 90,
-          deliveryFee: 33,
-          totalAmount: 123,
+          status: PharmacyRequestStatus.accepted,
+          deliveryFee: 11.5,
+          totalAmount: 11.5,
+          orderId: 100206,
         ),
       ),
     );
 
-    expect(find.text(Strings.pharmacyRequestTitle(13)), findsOneWidget);
-    expect(find.text('Panadol x2'), findsOneWidget);
-    expect(find.textContaining('123'), findsOneWidget);
-    expect(find.text(Strings.pharmacyRequestAccept), findsOneWidget);
-    expect(find.text(Strings.pharmacyRequestReject), findsOneWidget);
+    expect(find.text(Strings.ordersTrackButton), findsOneWidget);
+    expect(find.textContaining('11.5'), findsOneWidget);
+    expect(find.text(Strings.courierPurchaseMedicineValue), findsOneWidget);
   });
 
-  testWidgets('no Accept / Reject once the quote is answered', (
+  testWidgets('an older, priced request keeps its price details', (
     WidgetTester tester,
   ) async {
     await pump(
@@ -117,60 +98,18 @@ void main() {
         const PharmacyRequestDetails(
           id: 13,
           status: PharmacyRequestStatus.declined,
+          medicineSummary: 'Panadol x2',
           medicineAmount: 90,
+          deliveryFee: 33,
+          totalAmount: 123,
         ),
       ),
     );
 
     expect(find.text(Strings.pharmacyRequestStatusDeclined), findsOneWidget);
-    expect(find.text(Strings.pharmacyRequestAccept), findsNothing);
-  });
-
-  testWidgets('rejecting asks first, then reports it', (
-    WidgetTester tester,
-  ) async {
-    final _FakeRepository repository = _FakeRepository(
-      const PharmacyRequestDetails(
-        id: 13,
-        status: PharmacyRequestStatus.quoted,
-        medicineAmount: 90,
-      ),
-    );
-    await pump(tester, repository);
-
-    await tester.tap(find.text(Strings.pharmacyRequestReject));
-    await tester.pumpAndSettle();
-    expect(find.text(Strings.pharmacyRequestRejectTitle), findsOneWidget);
-    expect(repository.rejectCalls, 0);
-
-    // The dialog's own Reject button.
-    await tester.tap(find.text(Strings.pharmacyRequestReject).last);
-    await tester.pumpAndSettle();
-
-    expect(repository.rejectCalls, 1);
-    expect(find.text(Strings.pharmacyRequestRejectedToast), findsOneWidget);
-  });
-
-  testWidgets('a quote that changed meanwhile is explained', (
-    WidgetTester tester,
-  ) async {
-    final _FakeRepository repository =
-        _FakeRepository(
-            const PharmacyRequestDetails(
-              id: 13,
-              status: PharmacyRequestStatus.quoted,
-              medicineAmount: 90,
-            ),
-          )
-          ..accept = const Left<Failure, PharmacyQuoteAcceptance>(
-            ServerFailure(code: pharmacyQuoteNotActionableCode),
-          );
-    await pump(tester, repository);
-
-    await tester.tap(find.text(Strings.pharmacyRequestAccept));
-    await tester.pumpAndSettle();
-
-    expect(find.text(Strings.pharmacyQuoteNotActionable), findsOneWidget);
+    expect(find.text('Panadol x2'), findsOneWidget);
+    expect(find.textContaining('123'), findsOneWidget);
+    expect(find.text(Strings.courierPurchaseTitle), findsNothing);
   });
 
   testWidgets('the pharmacy reason shows on a declined request', (
