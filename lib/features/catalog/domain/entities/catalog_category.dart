@@ -37,11 +37,14 @@ class CatalogCategory extends Equatable {
     this.orderingMode = CategoryOrderingMode.catalog,
   });
 
-  /// The backend's store type for pharmacies — only for listing them in
-  /// the pharmacy request's picker (`GET /categories/stores/3` stays live
-  /// even when the category is hidden from the app). Never route by it:
-  /// a store's `ordering_mode` / `is_pharmacy` decide what opens.
+  /// The backend's store type for pharmacies (`GET /categories/stores/3`
+  /// stays live even when the category is hidden from the app).
   static const int pharmacyId = 3;
+
+  /// Opens the pharmacy request itself, not a store list: no pharmacy has
+  /// to be picked, or even exist in the zone. This is about the category
+  /// only — for a store, its `ordering_mode` / `is_pharmacy` decide.
+  bool get isPharmacy => id == pharmacyId;
 
   bool get takesRequests => orderingMode == CategoryOrderingMode.request;
 

@@ -4,6 +4,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../config/routes/app_routes.dart';
+import '../../../../core/session/ensure_signed_in.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_decorations.dart';
 import '../../../../core/theme/app_dimens.dart';
@@ -79,13 +80,7 @@ class HomeCategoriesSection extends StatelessWidget {
                           label: category.nameFor(languageCode),
                           imageUrl: category.imageUrl,
                           icon: categoryIcon(category),
-                          // Every category lists its stores; each store
-                          // then opens a request or its catalog by its
-                          // own `ordering_mode` (see `openStore`).
-                          onTap: () => context.push(
-                            AppRoutes.categoryStoresPath(category.id),
-                            extra: category,
-                          ),
+                          onTap: () => _openCategory(context, category),
                         ),
                       ),
                   ],
@@ -96,6 +91,22 @@ class HomeCategoriesSection extends StatelessWidget {
         ),
       ],
     );
+  }
+
+  /// Pharmacy opens its request form (a request needs the customer's
+  /// token, so a guest signs in first). Any other category lists its
+  /// stores; each store then opens a request or its catalog by its own
+  /// `ordering_mode` (see `openStore`).
+  Future<void> _openCategory(
+    BuildContext context,
+    CatalogCategory category,
+  ) async {
+    if (!category.isPharmacy) {
+      context.push(AppRoutes.categoryStoresPath(category.id), extra: category);
+      return;
+    }
+    if (!await ensureSignedIn(context) || !context.mounted) return;
+    context.push(AppRoutes.pharmacyOrder);
   }
 }
 
