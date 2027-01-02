@@ -26,11 +26,8 @@ class SubscriptionsRepositoryImpl implements SubscriptionsRepository {
       safeApiCall(remote.getCurrentSubscription);
 
   @override
-  Future<Either<Failure, Unit>> createPurchaseIntent(int planId) =>
-      safeApiCall(() async {
-        await remote.createPurchaseIntent(planId);
-        return unit;
-      });
+  Future<Either<Failure, int?>> createPurchaseIntent(int planId) =>
+      safeApiCall(() => remote.createPurchaseIntent(planId));
 
   @override
   Future<Either<Failure, List<SubscriptionPlan>>> getParcelPlans(int zoneId) =>

@@ -5,6 +5,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_dimens.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/utils/values/strings.dart';
+import '../../domain/entities/c2c_parcel.dart';
 import '../../domain/entities/c2c_parcel_status.dart';
 import '../utils/c2c_parcel_labels.dart';
 
@@ -16,17 +17,25 @@ class C2cStatusBanner extends StatelessWidget {
   final C2cViewerRole role;
   final int? etaMinutes;
 
+  /// See [C2cParcelDetails.awaitsOnlinePayment]: the server keeps such a
+  /// parcel "priced", which doesn't tell the customer what it waits for.
+  final bool awaitingPayment;
+
   const C2cStatusBanner({
     super.key,
     required this.status,
     required this.reference,
     required this.role,
     this.etaMinutes,
+    this.awaitingPayment = false,
   });
 
   @override
   Widget build(BuildContext context) {
     final AppColors c = context.colors;
+    final C2cParcelStatus status = awaitingPayment
+        ? C2cParcelStatus.pendingPayment
+        : this.status;
     final (
       Color background,
       Color foreground,

@@ -168,6 +168,66 @@ void main() {
 
   tearDown(() => cubit.close());
 
+  group('paying online', () {
+    test('a paid quote opens the order it became', () async {
+      await cubit.load();
+      final Future<void> accepted = expectLater(
+        cubit.stream,
+        emitsThrough(
+          isA<StoreRequestLoaded>().having(
+            (StoreRequestLoaded s) => s.notice,
+            'notice',
+            isA<StoreQuoteAccepted>().having(
+              (StoreQuoteAccepted n) => n.orderId,
+              'orderId',
+              100,
+            ),
+          ),
+        ),
+      );
+
+      await cubit.onPaymentEnded(unconfirmed: false, orderId: 100);
+
+      await accepted;
+    });
+
+    test('it is never accepted by the app', () async {
+      await cubit.load();
+
+      await cubit.onPaymentEnded(unconfirmed: false, orderId: 100);
+
+      expect(repository.acceptCalls, 0);
+    });
+
+    test('the request is re-read, whatever the answer', () async {
+      await cubit.load();
+
+      await cubit.onPaymentEnded(unconfirmed: true);
+
+      expect(repository.getCalls, 2);
+    });
+
+    test('unconfirmed, the quote cannot also be accepted for cash', () async {
+      await cubit.load();
+      await cubit.onPaymentEnded(unconfirmed: true);
+
+      await cubit.acceptQuote();
+      await cubit.rejectQuote();
+
+      expect(repository.acceptCalls + repository.rejectCalls, 0);
+    });
+
+    test('known to be unpaid, it can be', () async {
+      await cubit.load();
+      await cubit.onPaymentEnded(unconfirmed: true);
+      await cubit.onPaymentEnded(unconfirmed: false);
+
+      await cubit.acceptQuote();
+
+      expect(repository.acceptCalls, 1);
+    });
+  });
+
   // -------------------------------------------------------------------------
   // load
   // -------------------------------------------------------------------------

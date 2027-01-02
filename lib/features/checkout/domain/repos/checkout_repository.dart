@@ -51,8 +51,9 @@ abstract class CheckoutRepository {
   /// [ServerFailure] carrying the server's message.
   Future<Either<Failure, OrderQuote>> getQuote(QuoteRequest request);
 
-  /// Places the cart as a cash-on-delivery delivery order. Business-rule
-  /// refusals come back as [ForbiddenFailure] — see [OrderRefusalCode].
+  /// Places the cart as a delivery order, cash or to be paid online (see
+  /// [OrderRequest.paymentMethod]). Business-rule refusals come back as
+  /// [ForbiddenFailure] — see [OrderRefusalCode].
   ///
   /// [idempotencyKey] identifies this checkout attempt: sent again with the
   /// same request after a lost answer, the server replays the first result

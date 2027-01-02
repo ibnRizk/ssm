@@ -110,6 +110,35 @@ void main() {
 
   Future<void> withPhoto() => cubit.pickPhotos(C2cPhotoSource.gallery);
 
+  group('payment method', () {
+    setUp(() => repository.onCreate = (_, _) async => const Right(_created));
+
+    test('online goes out with the parcel', () async {
+      await withPhoto();
+      cubit.setPaymentMethod(C2cPaymentMethod.online);
+
+      await cubit.submit(_form);
+
+      expect(
+        repository.creates.single.$1.paymentMethod,
+        C2cPaymentMethod.online,
+      );
+    });
+
+    test('a parcel with nothing to pay goes out as cash', () async {
+      cubit = build(_quote(total: 0));
+      await withPhoto();
+      cubit.setPaymentMethod(C2cPaymentMethod.online);
+
+      await cubit.submit(_form);
+
+      expect(
+        repository.creates.single.$1.paymentMethod,
+        C2cPaymentMethod.cashBySender,
+      );
+    });
+  });
+
   group('photos', () {
     test('adds the picked photos', () async {
       await withPhoto();

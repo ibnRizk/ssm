@@ -142,7 +142,26 @@ class StoreRequestCubit extends Cubit<StoreRequestState> {
     );
   }
 
+  /// Accepts for cash on delivery. To pay online the quote must *not* be
+  /// accepted: the server accepts it by itself once it's paid.
   Future<void> acceptQuote() => _act(StoreRequestAction.accepting);
+
+  /// The online payment ended. [orderId] is the order a paid quote became.
+  /// Otherwise the request is re-read — it may be paid all the same.
+  Future<void> onPaymentEnded({
+    required bool unconfirmed,
+    int? orderId,
+  }) async {
+    final StoreRequestState current = state;
+    if (isClosed || current is! StoreRequestLoaded) return;
+    emit(
+      current.copyWith(
+        paymentUnconfirmed: unconfirmed,
+        notice: orderId == null ? null : StoreQuoteAccepted(++_seq, orderId),
+      ),
+    );
+    await refresh();
+  }
 
   /// [reason] is optional; blank counts as none.
   Future<void> rejectQuote({String? reason}) =>
@@ -157,6 +176,8 @@ class StoreRequestCubit extends Cubit<StoreRequestState> {
     if (current is! StoreRequestLoaded || current.isBusy) return;
     final StoreRequestDetails request = current.request;
     final bool allowed = switch (action) {
+      StoreRequestAction.accepting ||
+      StoreRequestAction.rejecting when current.paymentUnconfirmed => false,
       StoreRequestAction.accepting ||
       StoreRequestAction.rejecting => request.awaitsCustomer,
       StoreRequestAction.cancelling => request.canCancel,

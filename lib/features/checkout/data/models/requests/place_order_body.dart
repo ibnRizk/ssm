@@ -1,14 +1,18 @@
+import '../../../../../core/payments/order_payment.dart';
 import '../../../domain/entities/order_request.dart';
 import 'quote_order_body.dart';
 
-/// The `POST /customer/order/place` body. Only cash on delivery is enabled.
+/// The `POST /customer/order/place` body.
 class PlaceOrderBody {
   final OrderRequest request;
 
   const PlaceOrderBody(this.request);
 
   static const String orderType = 'delivery';
-  static const String paymentMethod = 'cash_on_delivery';
+  String get paymentMethod => switch (request.paymentMethod) {
+    OrderPaymentMethod.cashOnDelivery => OrderPaymentWire.cashOnDelivery,
+    OrderPaymentMethod.online => OrderPaymentWire.online,
+  };
 
   /// Every delivery goes to a one-time location — saved addresses are gone.
   static const String addressType = 'current_location';

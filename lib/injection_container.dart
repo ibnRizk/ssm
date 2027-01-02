@@ -63,6 +63,7 @@ import 'features/order_chat/order_chat_injection.dart';
 import 'features/order_tracking/order_tracking_injection.dart';
 import 'features/orders/orders_injection.dart';
 import 'features/parcels/parcels_injection.dart';
+import 'features/payments/payments_injection.dart';
 import 'features/pharmacy/pharmacy_injection.dart';
 import 'features/promotions/promotions_injection.dart';
 import 'features/loyalty/loyalty_injection.dart';
@@ -115,6 +116,7 @@ abstract class ServiceLocator {
     await initLoyaltyFeatureInjection();
     await initCatalogFeatureInjection();
     await initCartFeatureInjection();
+    await initPaymentsFeatureInjection();
     await initCheckoutFeatureInjection();
     await initOrderTrackingFeatureInjection();
     await initOrderChatFeatureInjection();

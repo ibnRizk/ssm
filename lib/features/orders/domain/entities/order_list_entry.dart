@@ -56,6 +56,9 @@ class OrderListEntry extends Equatable {
   final List<OrderItemSummary> items;
   final int? itemCount;
 
+  /// To be paid online and not yet — the store hasn't got it.
+  final bool awaitsPayment;
+
   const OrderListEntry({
     required this.id,
     required this.status,
@@ -66,6 +69,7 @@ class OrderListEntry extends Equatable {
     this.storeKind = OrderStoreKind.other,
     this.items = const <OrderItemSummary>[],
     this.itemCount,
+    this.awaitsPayment = false,
   });
 
   @override
@@ -79,6 +83,7 @@ class OrderListEntry extends Equatable {
     storeKind,
     items,
     itemCount,
+    awaitsPayment,
   ];
 }
 

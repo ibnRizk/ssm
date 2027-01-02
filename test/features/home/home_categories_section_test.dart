@@ -15,7 +15,6 @@ import 'package:ssm/features/home/presentation/cubit/home_cubit.dart';
 import 'package:ssm/features/home/presentation/cubit/home_state.dart';
 import 'package:ssm/features/home/presentation/widgets/home_categories_section.dart';
 import 'package:ssm/injection_container.dart';
-
 import '../../helpers/fake_catalog_repository.dart';
 import '../../helpers/fake_session_repository.dart';
 import '../../helpers/fake_zone_repository.dart';

@@ -15,7 +15,11 @@ import '../../../../core/utils/values/strings.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_snack_bar.dart';
 import '../../../../core/widgets/labeled_field.dart';
+import '../../../../core/widgets/radio_option_tile.dart';
 import '../../../../core/widgets/simple_app_bar.dart';
+import '../../../payments/domain/entities/online_payment.dart';
+import '../../../payments/presentation/cubit/payment_availability_cubit.dart';
+import '../../../payments/presentation/utils/open_payment.dart';
 import '../../domain/entities/c2c_parcel_draft.dart';
 import '../../domain/entities/c2c_parcel_quote.dart';
 import '../../domain/entities/c2c_parcel_status.dart';
@@ -455,82 +459,47 @@ class _PaymentSelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final AppColors c = context.colors;
+    final bool onlineOffered = context
+        .watch<PaymentAvailabilityCubit>()
+        .state;
     return BlocSelector<
       CreateParcelCubit,
       CreateParcelState,
-      C2cPaymentMethod
+      (C2cPaymentMethod, bool)
     >(
       selector: (CreateParcelState state) =>
-          state.paymentMethod,
+          (state.effectivePaymentMethod, state.canPayOnline),
       builder:
           (
             BuildContext context,
-            C2cPaymentMethod selected,
+            (C2cPaymentMethod, bool) slice,
           ) => Column(
             children: <Widget>[
               for (final C2cPaymentMethod method
                   in C2cPaymentMethod.values)
-                Padding(
-                  padding: EdgeInsets.only(
-                    bottom: AppSpacing.xs.h,
-                  ),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(
-                      AppRadius.md.r,
+                if (method != C2cPaymentMethod.online ||
+                    (onlineOffered && slice.$2))
+                  Padding(
+                    padding: EdgeInsets.only(
+                      bottom: AppSpacing.xs.h,
                     ),
-                    onTap: () => context
-                        .read<CreateParcelCubit>()
-                        .setPaymentMethod(method),
-                    child: Container(
-                      padding: EdgeInsets.all(
-                        AppSpacing.sm.r,
-                      ),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(
-                          AppRadius.md.r,
-                        ),
-                        border: Border.all(
-                          color: method == selected
-                              ? c.secondary
-                              : c.border,
-                          width: method == selected ? 2 : 1,
-                        ),
-                      ),
-                      child: Row(
-                        children: <Widget>[
-                          Icon(
-                            method == selected
-                                ? Icons.radio_button_checked
-                                : Icons
-                                      .radio_button_unchecked,
-                            color: method == selected
-                                ? c.secondary
-                                : c.textHint,
-                            size: 20.r,
-                          ),
-                          SizedBox(width: AppSpacing.sm.w),
-                          Expanded(
-                            child: Text(
-                              method.label,
-                              style: AppTextStyles.body(
-                                color: c.textPrimary,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
+                    child: RadioOptionTile(
+                      title: method.label,
+                      selected: method == slice.$1,
+                      onTap: () => context
+                          .read<CreateParcelCubit>()
+                          .setPaymentMethod(method),
                     ),
                   ),
-                ),
             ],
           ),
     );
   }
 }
 
-/// Snack bars and the price-changed dialog; on success, the new parcel's
-/// tracking screen replaces this flow. Never rebuilds [child].
+/// Snack bars and the price-changed dialog; on success, the payment when
+/// it's online, then the new parcel's tracking screen replaces this flow.
+/// Never rebuilds [child].
 class _CreateFeedbackListener extends StatelessWidget {
   final Widget child;
 
@@ -614,21 +583,34 @@ class _CreateFeedbackListener extends StatelessWidget {
               (
                 BuildContext context,
                 CreateParcelState state,
-              ) {
-                showAppSnackBar(
-                  context: context,
-                  message: Strings.createParcelCreated,
-                  type: ToastType.success,
-                );
+              ) async {
+                final int parcelId = state.created!.id;
+                if (state.effectivePaymentMethod ==
+                    C2cPaymentMethod.online) {
+                  // Whatever happens to it, the parcel exists: its
+                  // tracking offers "Pay now" while it's unpaid.
+                  await openPayment(
+                    context,
+                    PaymentRequest(
+                      subject: PaymentSubject.parcel,
+                      id: parcelId,
+                    ),
+                  );
+                  if (!context.mounted) return;
+                } else {
+                  showAppSnackBar(
+                    context: context,
+                    message: Strings.createParcelCreated,
+                    type: ToastType.success,
+                  );
+                }
                 // Back is the Parcels tab, not the finished form.
                 final GoRouter router = GoRouter.of(
                   context,
                 );
                 router.go(AppRoutes.parcels);
                 router.push(
-                  AppRoutes.c2cParcelPath(
-                    state.created!.id,
-                  ),
+                  AppRoutes.c2cParcelPath(parcelId),
                 );
               },
         ),

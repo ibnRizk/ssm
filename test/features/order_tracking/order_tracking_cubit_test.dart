@@ -121,6 +121,69 @@ void main() {
     await _settle();
   }
 
+  group('paid online', () {
+    const OrderSummary unpaid = OrderSummary(
+      id: 9,
+      legacyStatus: 'pending',
+      paymentMethod: 'digital_payment',
+      paymentStatus: 'unpaid',
+    );
+    const OrderSummary paid = OrderSummary(
+      id: 9,
+      legacyStatus: 'pending',
+      paymentMethod: 'digital_payment',
+      paymentStatus: 'paid',
+    );
+
+    setUp(() {
+      repository
+        ..summary = const Right<Failure, OrderSummary>(unpaid)
+        ..tracking = _tracking(null);
+    });
+
+    test('an unpaid order awaits its payment', () async {
+      await cubit.load();
+
+      expect(loaded().awaitsPayment, isTrue);
+    });
+
+    test('a poll notices the payment arriving', () async {
+      await cubit.load();
+      repository.summary = const Right<Failure, OrderSummary>(paid);
+
+      await poll();
+
+      expect(loaded().awaitsPayment, isFalse);
+      expect(loaded().summary.isPaidOnline, isTrue);
+    });
+
+    test('also when the store accepted before the next poll', () async {
+      await cubit.load();
+      repository
+        ..summary = const Right<Failure, OrderSummary>(paid)
+        ..tracking = _tracking(OrderStatus.preparing);
+
+      await poll();
+
+      expect(loaded().summary.isPaidOnline, isTrue);
+    });
+
+    test('an order cancelled for not paying no longer asks for it', () async {
+      repository.summary = const Right<Failure, OrderSummary>(
+        OrderSummary(
+          id: 9,
+          legacyStatus: 'failed',
+          paymentMethod: 'digital_payment',
+          paymentStatus: 'unpaid',
+        ),
+      );
+
+      await cubit.load();
+
+      expect(loaded().awaitsPayment, isFalse);
+    });
+  });
+
   test('loads the order, its lines and live status, then polls', () async {
     await cubit.load();
 

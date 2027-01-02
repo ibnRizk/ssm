@@ -46,8 +46,8 @@ class _FakeRepository implements SubscriptionsRepository {
       Completer<Either<Failure, ActiveSubscription?>>();
   final Map<int, Completer<Either<Failure, List<SubscriptionPlan>>>> plans =
       <int, Completer<Either<Failure, List<SubscriptionPlan>>>>{};
-  Completer<Either<Failure, Unit>> purchase =
-      Completer<Either<Failure, Unit>>();
+  Completer<Either<Failure, int?>> purchase =
+      Completer<Either<Failure, int?>>();
 
   int zonesCalls = 0;
   int currentCalls = 0;
@@ -79,7 +79,7 @@ class _FakeRepository implements SubscriptionsRepository {
   }
 
   @override
-  Future<Either<Failure, Unit>> createPurchaseIntent(int planId) {
+  Future<Either<Failure, int?>> createPurchaseIntent(int planId) {
     purchaseRequests.add(planId);
     return purchase.future;
   }
@@ -469,7 +469,7 @@ void main() {
       final Future<void> subscribe = cubit.subscribe(_golden.id);
       expect(loaded().purchase, const PurchaseInProgress(40));
 
-      repository.purchase.complete(const Right<Failure, Unit>(unit));
+      repository.purchase.complete(const Right<Failure, int?>(77));
       await subscribe;
 
       expect(repository.purchaseRequests, <int>[40]);
@@ -481,7 +481,7 @@ void main() {
 
       final Future<void> subscribe = cubit.subscribe(999);
       repository.purchase.complete(
-        const Left<Failure, Unit>(ServerFailure(message: 'Plan not found')),
+        const Left<Failure, int?>(ServerFailure(message: 'Plan not found')),
       );
       await subscribe;
 
@@ -496,7 +496,7 @@ void main() {
 
       final Future<void> first = cubit.subscribe(_monthly.id);
       await cubit.subscribe(_golden.id);
-      repository.purchase.complete(const Right<Failure, Unit>(unit));
+      repository.purchase.complete(const Right<Failure, int?>(77));
       await first;
 
       expect(repository.purchaseRequests, <int>[10]);
@@ -507,5 +507,94 @@ void main() {
 
       expect(repository.purchaseRequests, isEmpty);
     });
+  });
+
+  group('paying online', () {
+    /// Subscribes to [_golden] online; the server answers subscription 77.
+    Future<void> subscribeOnline() async {
+      await loadTurbah();
+      repository.purchase.complete(const Right<Failure, int?>(77));
+      await cubit.subscribe(_golden.id, payOnline: true);
+    }
+
+    /// Lets the reload that follows a payment finish.
+    Future<void> end({required bool paid, required bool settled}) async {
+      repository.resetInit();
+      repository.answerInit();
+      await cubit.onPaymentEnded(77, paid: paid, settled: settled);
+    }
+
+    test('a created subscription asks for its payment', () async {
+      await subscribeOnline();
+
+      expect(loaded().purchase, const PurchaseAwaitingPayment(1, 77));
+    });
+
+    test('without an id to pay for, it waits for the admin', () async {
+      await loadTurbah();
+      repository.purchase.complete(const Right<Failure, int?>(null));
+
+      await cubit.subscribe(_golden.id, payOnline: true);
+
+      expect(loaded().purchase, const PurchasePendingApproval(40));
+    });
+
+    test('trying again pays for the same subscription', () async {
+      await subscribeOnline();
+      await end(paid: false, settled: false);
+
+      await cubit.subscribe(_golden.id, payOnline: true);
+
+      expect(repository.purchaseRequests, <int>[40]);
+      expect(loaded().purchase, const PurchaseAwaitingPayment(2, 77));
+    });
+
+    test('once settled, the next purchase is a new subscription', () async {
+      await subscribeOnline();
+      await end(paid: true, settled: true);
+
+      await cubit.subscribe(_golden.id, payOnline: true);
+
+      expect(repository.purchaseRequests, <int>[40, 40]);
+    });
+
+    test('a confirmed payment is reported', () async {
+      await subscribeOnline();
+
+      await end(paid: true, settled: true);
+
+      expect(loaded().purchase, const PurchasePaid());
+    });
+
+    test('a payment that did not go through is not', () async {
+      await subscribeOnline();
+
+      await end(paid: false, settled: false);
+
+      expect(loaded().purchase, const PurchaseIdle());
+    });
+
+    test('the current subscription is re-read afterwards', () async {
+      await subscribeOnline();
+      final int before = repository.currentCalls;
+
+      await end(paid: false, settled: false);
+
+      expect(repository.currentCalls, before + 1);
+    });
+  });
+
+  test('a refresh that began during a purchase keeps its outcome', () async {
+    await loadTurbah();
+    final Future<void> subscribe = cubit.subscribe(_golden.id);
+    repository.resetInit();
+    final Future<void> refresh = cubit.load();
+    repository.purchase.complete(const Right<Failure, int?>(77));
+    await subscribe;
+
+    repository.answerInit();
+    await refresh;
+
+    expect(loaded().purchase, const PurchasePendingApproval(40));
   });
 }

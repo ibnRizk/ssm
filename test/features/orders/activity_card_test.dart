@@ -40,6 +40,24 @@ void main() {
       expect(item.statusText, 'On its way');
     });
 
+    test('an order still to be paid online says so, over the label', () {
+      const ActivityItem item = ActivityItem(
+        kind: ActivityKind.order,
+        id: 1,
+        statusLabel: LocalizedText.translated(<String, String>{
+          'ar': 'قيد الانتظار',
+          'en': 'Pending',
+        }),
+        order: OrderListEntry(
+          id: 1,
+          status: OrderListStatus.pending,
+          awaitsPayment: true,
+        ),
+      );
+
+      expect(item.statusText, Strings.paymentAwaitingTitle);
+    });
+
     test('a store order without one uses its own status', () {
       final ActivityItem item = ActivityItem.fromOrder(
         const OrderListEntry(id: 1, status: OrderListStatus.delivered),

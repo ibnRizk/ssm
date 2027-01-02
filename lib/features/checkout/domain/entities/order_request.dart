@@ -19,8 +19,16 @@ enum CheckoutIssue {
   unavailableItems,
 }
 
-/// A cash-on-delivery order for the customer's cart, delivered to a
-/// one-time location. The server builds the order from the cart and
+enum OrderPaymentMethod {
+  cashOnDelivery,
+
+  /// Through Moyasar, right after placing: the store gets the order only
+  /// once it's paid.
+  online,
+}
+
+/// An order for the customer's cart, delivered to a one-time location. The
+/// server builds the order from the cart and
 /// recomputes prices, tax and the delivery fee, so [orderAmount] only
 /// satisfies validation.
 class OrderRequest extends Equatable {
@@ -38,6 +46,7 @@ class OrderRequest extends Equatable {
 
   /// The delivery location's zone; the order is scoped to it when known.
   final int? zoneId;
+  final OrderPaymentMethod paymentMethod;
 
   const OrderRequest({
     required this.storeId,
@@ -48,6 +57,7 @@ class OrderRequest extends Equatable {
     this.contactPersonName,
     this.contactPersonNumber,
     this.zoneId,
+    this.paymentMethod = OrderPaymentMethod.cashOnDelivery,
   });
 
   @override
@@ -60,6 +70,7 @@ class OrderRequest extends Equatable {
     contactPersonName,
     contactPersonNumber,
     zoneId,
+    paymentMethod,
   ];
 }
 

@@ -276,6 +276,14 @@ class C2cParcelDetails extends Equatable {
 
   bool get isSender => viewerRole == C2cViewerRole.sender;
 
+  /// To be paid online and not yet: it stays priced, without a driver,
+  /// until the sender pays.
+  bool get awaitsOnlinePayment =>
+      isSender &&
+      paymentMethod == C2cPaymentMethod.online &&
+      (status == C2cParcelStatus.quoted ||
+          status == C2cParcelStatus.pendingPayment);
+
   // --- Sender-only details (hidden from a recipient, per the API guide) ---
 
   String? get description => isSender ? item.description : null;

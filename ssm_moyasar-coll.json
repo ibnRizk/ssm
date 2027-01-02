@@ -1,0 +1,1004 @@
+{
+  "info": {
+    "name": "SSM - Moyasar online payments (2027-01-02)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Online payment with Moyasar for: order, store_request, parcel, subscription.\n\nFlow: prepare the thing -> POST customer/payments/moyasar -> open payment_url -> Moyasar sends the customer back to `callback?status=...&payment_id=...` -> GET customer/payments/moyasar/{payment_id} to confirm.\n\nThe amount is always calculated on the server. A payment counts only after the server confirms it with Moyasar.\nTest cards (test keys only): see Moyasar docs 'Testing cards'.\nErrors: 422 not_payable, 503 online_payment_unavailable (disabled in admin), 502 gateway_error."
+  },
+  "item": [
+    {
+      "name": "1. Regular order",
+      "item": [
+        {
+          "name": "1. Add item to cart",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customer_token}}"
+              },
+              {
+                "key": "zoneId",
+                "value": "[{{zone_id}}]"
+              },
+              {
+                "key": "moduleId",
+                "value": "{{module_id}}"
+              },
+              {
+                "key": "X-localization",
+                "value": "ar"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/customer/cart/add",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "customer",
+                "cart",
+                "add"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"item_id\": \"{{catalog_item_id}}\",\n  \"model\": \"Item\",\n  \"quantity\": 1,\n  \"price\": 10,\n  \"variation\": [],\n  \"add_on_ids\": [],\n  \"add_on_qtys\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('no server error', () => pm.expect(pm.response.code).to.be.below(500));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2. Place order with payment_method=digital_payment",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customer_token}}"
+              },
+              {
+                "key": "zoneId",
+                "value": "[{{zone_id}}]"
+              },
+              {
+                "key": "moduleId",
+                "value": "{{module_id}}"
+              },
+              {
+                "key": "X-localization",
+                "value": "ar"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/customer/order/place",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "customer",
+                "order",
+                "place"
+              ]
+            },
+            "description": "The order is created as pending and is NOT visible to the merchant until it is paid.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"order_amount\": 10,\n  \"payment_method\": \"digital_payment\",\n  \"order_type\": \"delivery\",\n  \"store_id\": \"{{store_id}}\",\n  \"distance\": 1,\n  \"address\": \"Test address\",\n  \"latitude\": \"{{customer_lat}}\",\n  \"longitude\": \"{{customer_lng}}\",\n  \"contact_person_name\": \"Test\",\n  \"contact_person_number\": \"+966500000000\",\n  \"address_type\": \"home\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('no server error', () => pm.expect(pm.response.code).to.be.below(500));",
+                  "if (pm.response.json().order_id) pm.environment.set('order_id', pm.response.json().order_id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Moyasar payment link (order)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customer_token}}"
+              },
+              {
+                "key": "zoneId",
+                "value": "[{{zone_id}}]"
+              },
+              {
+                "key": "moduleId",
+                "value": "{{module_id}}"
+              },
+              {
+                "key": "X-localization",
+                "value": "ar"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/customer/payments/moyasar",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "customer",
+                "payments",
+                "moyasar"
+              ]
+            },
+            "description": "Returns payment_url. Open it in a WebView. The amount is calculated on the server.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"order\",\n  \"id\": \"{{order_id}}\",\n  \"callback\": \"ssmapp://payment\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('no server error', () => pm.expect(pm.response.code).to.be.below(500));",
+                  "if (pm.response.code === 201) { const j = pm.response.json(); pm.environment.set('payment_id', j.payment_id); pm.environment.set('payment_url', j.payment_url); console.log('Open this link to pay:', j.payment_url); }",
+                  "pm.test('201 with payment_url', () => { pm.expect(pm.response.code).to.eql(201); pm.expect(pm.response.json().payment_url).to.be.a('string'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Check payment status",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customer_token}}"
+              },
+              {
+                "key": "zoneId",
+                "value": "[{{zone_id}}]"
+              },
+              {
+                "key": "moduleId",
+                "value": "{{module_id}}"
+              },
+              {
+                "key": "X-localization",
+                "value": "ar"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/customer/payments/moyasar/{{payment_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "customer",
+                "payments",
+                "moyasar",
+                "{{payment_id}}"
+              ]
+            },
+            "description": "Call after the customer returns from Moyasar. The server asks Moyasar itself. status: pending | paid | failed."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('no server error', () => pm.expect(pm.response.code).to.be.below(500));",
+                  "pm.test('has status', () => pm.expect(['pending','paid','failed']).to.include(pm.response.json().status));",
+                  "if (pm.response.json().order_id) pm.environment.set('order_id', pm.response.json().order_id);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2. Store request (after the merchant quotes)",
+      "item": [
+        {
+          "name": "Get Moyasar payment link (store_request)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customer_token}}"
+              },
+              {
+                "key": "zoneId",
+                "value": "[{{zone_id}}]"
+              },
+              {
+                "key": "moduleId",
+                "value": "{{module_id}}"
+              },
+              {
+                "key": "X-localization",
+                "value": "ar"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/customer/payments/moyasar",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "customer",
+                "payments",
+                "moyasar"
+              ]
+            },
+            "description": "Use while the store request is `quoted`. Do NOT call accept-quote: after payment the server accepts the quote and creates the order (order_id comes back in the status response).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"store_request\",\n  \"id\": \"{{store_request_id}}\",\n  \"callback\": \"ssmapp://payment\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('no server error', () => pm.expect(pm.response.code).to.be.below(500));",
+                  "if (pm.response.code === 201) { const j = pm.response.json(); pm.environment.set('payment_id', j.payment_id); pm.environment.set('payment_url', j.payment_url); console.log('Open this link to pay:', j.payment_url); }",
+                  "pm.test('201 with payment_url', () => { pm.expect(pm.response.code).to.eql(201); pm.expect(pm.response.json().payment_url).to.be.a('string'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Check payment status",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customer_token}}"
+              },
+              {
+                "key": "zoneId",
+                "value": "[{{zone_id}}]"
+              },
+              {
+                "key": "moduleId",
+                "value": "{{module_id}}"
+              },
+              {
+                "key": "X-localization",
+                "value": "ar"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/customer/payments/moyasar/{{payment_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "customer",
+                "payments",
+                "moyasar",
+                "{{payment_id}}"
+              ]
+            },
+            "description": "Call after the customer returns from Moyasar. The server asks Moyasar itself. status: pending | paid | failed."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('no server error', () => pm.expect(pm.response.code).to.be.below(500));",
+                  "pm.test('has status', () => pm.expect(['pending','paid','failed']).to.include(pm.response.json().status));",
+                  "if (pm.response.json().order_id) pm.environment.set('order_id', pm.response.json().order_id);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3. C2C parcel",
+      "item": [
+        {
+          "name": "1. Create parcel with payment_method=online",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customer_token}}"
+              },
+              {
+                "key": "zoneId",
+                "value": "[{{zone_id}}]"
+              },
+              {
+                "key": "moduleId",
+                "value": "{{module_id}}"
+              },
+              {
+                "key": "X-localization",
+                "value": "ar"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/customer/c2c-parcels",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "customer",
+                "c2c-parcels"
+              ]
+            },
+            "description": "The parcel stays `quoted` (no driver) until paid.",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "title",
+                  "value": "Documents",
+                  "type": "text"
+                },
+                {
+                  "key": "category",
+                  "value": "documents",
+                  "type": "text"
+                },
+                {
+                  "key": "weight_kg",
+                  "value": "1",
+                  "type": "text"
+                },
+                {
+                  "key": "sender_name",
+                  "value": "Test",
+                  "type": "text"
+                },
+                {
+                  "key": "sender_phone",
+                  "value": "0500000001",
+                  "type": "text"
+                },
+                {
+                  "key": "sender_address",
+                  "value": "Pickup",
+                  "type": "text"
+                },
+                {
+                  "key": "sender_latitude",
+                  "value": "{{customer_lat}}",
+                  "type": "text"
+                },
+                {
+                  "key": "sender_longitude",
+                  "value": "{{customer_lng}}",
+                  "type": "text"
+                },
+                {
+                  "key": "recipient_name",
+                  "value": "R",
+                  "type": "text"
+                },
+                {
+                  "key": "recipient_phone",
+                  "value": "0500000002",
+                  "type": "text"
+                },
+                {
+                  "key": "recipient_address",
+                  "value": "Drop",
+                  "type": "text"
+                },
+                {
+                  "key": "recipient_latitude",
+                  "value": "{{customer_lat}}",
+                  "type": "text"
+                },
+                {
+                  "key": "recipient_longitude",
+                  "value": "{{customer_lng}}",
+                  "type": "text"
+                },
+                {
+                  "key": "payment_method",
+                  "value": "online",
+                  "type": "text"
+                },
+                {
+                  "key": "prohibited_items_acknowledged",
+                  "value": "1",
+                  "type": "text"
+                },
+                {
+                  "key": "images[]",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('no server error', () => pm.expect(pm.response.code).to.be.below(500));",
+                  "if (pm.response.json().data) pm.environment.set('parcel_id', pm.response.json().data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Moyasar payment link (parcel)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customer_token}}"
+              },
+              {
+                "key": "zoneId",
+                "value": "[{{zone_id}}]"
+              },
+              {
+                "key": "moduleId",
+                "value": "{{module_id}}"
+              },
+              {
+                "key": "X-localization",
+                "value": "ar"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/customer/payments/moyasar",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "customer",
+                "payments",
+                "moyasar"
+              ]
+            },
+            "description": "After payment the parcel enters driver dispatch; the driver sees collect_cash = none.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"parcel\",\n  \"id\": \"{{parcel_id}}\",\n  \"callback\": \"ssmapp://payment\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('no server error', () => pm.expect(pm.response.code).to.be.below(500));",
+                  "if (pm.response.code === 201) { const j = pm.response.json(); pm.environment.set('payment_id', j.payment_id); pm.environment.set('payment_url', j.payment_url); console.log('Open this link to pay:', j.payment_url); }",
+                  "pm.test('201 with payment_url', () => { pm.expect(pm.response.code).to.eql(201); pm.expect(pm.response.json().payment_url).to.be.a('string'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Check payment status",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customer_token}}"
+              },
+              {
+                "key": "zoneId",
+                "value": "[{{zone_id}}]"
+              },
+              {
+                "key": "moduleId",
+                "value": "{{module_id}}"
+              },
+              {
+                "key": "X-localization",
+                "value": "ar"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/customer/payments/moyasar/{{payment_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "customer",
+                "payments",
+                "moyasar",
+                "{{payment_id}}"
+              ]
+            },
+            "description": "Call after the customer returns from Moyasar. The server asks Moyasar itself. status: pending | paid | failed."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('no server error', () => pm.expect(pm.response.code).to.be.below(500));",
+                  "pm.test('has status', () => pm.expect(['pending','paid','failed']).to.include(pm.response.json().status));",
+                  "if (pm.response.json().order_id) pm.environment.set('order_id', pm.response.json().order_id);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "4. Delivery subscription",
+      "item": [
+        {
+          "name": "1. Create subscription purchase intent",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customer_token}}"
+              },
+              {
+                "key": "zoneId",
+                "value": "[{{zone_id}}]"
+              },
+              {
+                "key": "moduleId",
+                "value": "{{module_id}}"
+              },
+              {
+                "key": "X-localization",
+                "value": "ar"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/customer/subscriptions/purchase-intent",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "customer",
+                "subscriptions",
+                "purchase-intent"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"plan_id\": \"{{subscription_plan_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('no server error', () => pm.expect(pm.response.code).to.be.below(500));",
+                  "if (pm.response.json().data) pm.environment.set('subscription_id', pm.response.json().data.subscription_id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Moyasar payment link (subscription)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customer_token}}"
+              },
+              {
+                "key": "zoneId",
+                "value": "[{{zone_id}}]"
+              },
+              {
+                "key": "moduleId",
+                "value": "{{module_id}}"
+              },
+              {
+                "key": "X-localization",
+                "value": "ar"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/customer/payments/moyasar",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "customer",
+                "payments",
+                "moyasar"
+              ]
+            },
+            "description": "After payment the subscription becomes active.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"subscription\",\n  \"id\": \"{{subscription_id}}\",\n  \"callback\": \"ssmapp://payment\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('no server error', () => pm.expect(pm.response.code).to.be.below(500));",
+                  "if (pm.response.code === 201) { const j = pm.response.json(); pm.environment.set('payment_id', j.payment_id); pm.environment.set('payment_url', j.payment_url); console.log('Open this link to pay:', j.payment_url); }",
+                  "pm.test('201 with payment_url', () => { pm.expect(pm.response.code).to.eql(201); pm.expect(pm.response.json().payment_url).to.be.a('string'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Check payment status",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customer_token}}"
+              },
+              {
+                "key": "zoneId",
+                "value": "[{{zone_id}}]"
+              },
+              {
+                "key": "moduleId",
+                "value": "{{module_id}}"
+              },
+              {
+                "key": "X-localization",
+                "value": "ar"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/customer/payments/moyasar/{{payment_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "customer",
+                "payments",
+                "moyasar",
+                "{{payment_id}}"
+              ]
+            },
+            "description": "Call after the customer returns from Moyasar. The server asks Moyasar itself. status: pending | paid | failed."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('no server error', () => pm.expect(pm.response.code).to.be.below(500));",
+                  "pm.test('has status', () => pm.expect(['pending','paid','failed']).to.include(pm.response.json().status));",
+                  "if (pm.response.json().order_id) pm.environment.set('order_id', pm.response.json().order_id);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "5. Errors",
+      "item": [
+        {
+          "name": "Not payable (already paid / someone else's / cash order) -> 422",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customer_token}}"
+              },
+              {
+                "key": "zoneId",
+                "value": "[{{zone_id}}]"
+              },
+              {
+                "key": "moduleId",
+                "value": "{{module_id}}"
+              },
+              {
+                "key": "X-localization",
+                "value": "ar"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/customer/payments/moyasar",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "customer",
+                "payments",
+                "moyasar"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"order\",\n  \"id\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('no server error', () => pm.expect(pm.response.code).to.be.below(500));",
+                  "pm.test('422 not_payable', () => pm.expect(pm.response.code).to.eql(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Invalid type -> 422",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{customer_token}}"
+              },
+              {
+                "key": "zoneId",
+                "value": "[{{zone_id}}]"
+              },
+              {
+                "key": "moduleId",
+                "value": "{{module_id}}"
+              },
+              {
+                "key": "X-localization",
+                "value": "ar"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/customer/payments/moyasar",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "customer",
+                "payments",
+                "moyasar"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"wallet\",\n  \"id\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('no server error', () => pm.expect(pm.response.code).to.be.below(500));",
+                  "pm.test('422', () => pm.expect(pm.response.code).to.eql(422));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "subscription_id",
+      "value": ""
+    },
+    {
+      "key": "parcel_id",
+      "value": ""
+    },
+    {
+      "key": "order_id",
+      "value": ""
+    },
+    {
+      "key": "catalog_item_id",
+      "value": ""
+    },
+    {
+      "key": "store_id",
+      "value": ""
+    },
+    {
+      "key": "module_id",
+      "value": "1"
+    },
+    {
+      "key": "zone_id",
+      "value": "7"
+    },
+    {
+      "key": "customer_token",
+      "value": ""
+    },
+    {
+      "key": "base_url",
+      "value": "https://api.ssm-sa.com/api/v1"
+    },
+    {
+      "key": "customer_lat",
+      "value": "31.0400"
+    },
+    {
+      "key": "customer_lng",
+      "value": "31.3800"
+    },
+    {
+      "key": "store_request_id",
+      "value": ""
+    },
+    {
+      "key": "subscription_plan_id",
+      "value": ""
+    },
+    {
+      "key": "payment_id",
+      "value": ""
+    }
+  ]
+}

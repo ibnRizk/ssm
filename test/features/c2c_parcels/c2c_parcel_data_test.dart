@@ -105,6 +105,33 @@ C2cParcelDraft _draft({List<C2cParcelPhoto>? photos}) => C2cParcelDraft(
 );
 
 void main() {
+  group('a parcel paid online', () {
+    C2cParcelDetails parcel(String status, {String role = 'sender'}) =>
+        C2cParcelModels.detailsFromJson(<String, dynamic>{
+          'id': 12,
+          'viewer_role': role,
+          'status': status,
+          'payment_method': 'online',
+        });
+
+    test('is read as online, not as cash', () {
+      expect(parcel('quoted').paymentMethod, C2cPaymentMethod.online);
+    });
+
+    test('waits for its payment while it is only priced', () {
+      expect(parcel('quoted').awaitsOnlinePayment, isTrue);
+      expect(parcel('dispatching').awaitsOnlinePayment, isFalse);
+      expect(parcel('cancelled').awaitsOnlinePayment, isFalse);
+    });
+
+    test('is never asked of the recipient', () {
+      expect(
+        parcel('quoted', role: 'recipient').awaitsOnlinePayment,
+        isFalse,
+      );
+    });
+  });
+
   group('C2cParcelModels.detailsFromJson', () {
     test('reads the sender view', () {
       final C2cParcelDetails parcel = C2cParcelModels.detailsFromJson(

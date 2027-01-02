@@ -16,6 +16,9 @@ class CheckoutState extends Equatable {
   /// The server's price breakdown for the current cart and location. The
   /// order can only be placed once it's [CheckoutQuoteReady].
   final CheckoutQuote quote;
+
+  /// What the customer picked; see [paysOnline] for what applies.
+  final OrderPaymentMethod paymentMethod;
   final bool placing;
 
   /// Set once the order is placed — the screen moves on to tracking.
@@ -28,6 +31,7 @@ class CheckoutState extends Equatable {
     this.delivery = const DeliveryPointLocating(),
     this.recipient,
     this.quote = const CheckoutQuotePending(),
+    this.paymentMethod = OrderPaymentMethod.cashOnDelivery,
     this.placing = false,
     this.placedOrder,
     this.notice,
@@ -36,12 +40,22 @@ class CheckoutState extends Equatable {
   /// The checked location; null while locating or after a failure.
   DeliveryPoint? get deliveryPoint => delivery.point;
 
+  /// A free order has nothing to pay online.
+  bool get canPayOnline => switch (quote) {
+    CheckoutQuoteReady(:final OrderQuote quote) => quote.total > 0,
+    _ => true,
+  };
+
+  bool get paysOnline =>
+      paymentMethod == OrderPaymentMethod.online && canPayOnline;
+
   /// Every change clears [notice] unless a new one is passed.
   /// [recipient] is a function so it can be cleared back to null.
   CheckoutState copyWith({
     DeliveryPointStatus? delivery,
     DeliveryRecipient? Function()? recipient,
     CheckoutQuote? quote,
+    OrderPaymentMethod? paymentMethod,
     bool? placing,
     PlacedOrder? placedOrder,
     CheckoutNotice? notice,
@@ -49,6 +63,7 @@ class CheckoutState extends Equatable {
     delivery: delivery ?? this.delivery,
     recipient: recipient == null ? this.recipient : recipient(),
     quote: quote ?? this.quote,
+    paymentMethod: paymentMethod ?? this.paymentMethod,
     placing: placing ?? this.placing,
     placedOrder: placedOrder ?? this.placedOrder,
     notice: notice,
@@ -59,6 +74,7 @@ class CheckoutState extends Equatable {
     delivery,
     recipient,
     quote,
+    paymentMethod,
     placing,
     placedOrder,
     notice,
@@ -140,8 +156,11 @@ final class CheckoutIncomplete extends CheckoutNotice {
 final class CheckoutFailed extends CheckoutNotice {
   final Failure failure;
 
-  const CheckoutFailed(super.seq, this.failure);
+  /// The refused order was to be paid online — cash limits don't explain it.
+  final bool online;
+
+  const CheckoutFailed(super.seq, this.failure, {this.online = false});
 
   @override
-  List<Object?> get props => [seq, failure];
+  List<Object?> get props => [seq, failure, online];
 }

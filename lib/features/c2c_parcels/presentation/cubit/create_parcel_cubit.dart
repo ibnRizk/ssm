@@ -241,7 +241,7 @@ class CreateParcelCubit extends Cubit<CreateParcelState> {
         ),
         declaredValue: form.declaredValue,
         pickupInstructions: form.driverNotes,
-        paymentMethod: state.paymentMethod,
+        paymentMethod: state.effectivePaymentMethod,
         photos: state.photos,
         prohibitedItemsAcknowledged: form.prohibitedItemsAcknowledged,
         quoteToken: state.quote.quoteToken,

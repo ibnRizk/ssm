@@ -20,6 +20,9 @@ import '../../../../core/widgets/simple_app_bar.dart';
 import '../../../cart/domain/entities/cart.dart';
 import '../../../cart/presentation/cubit/cart_cubit.dart';
 import '../../../cart/presentation/cubit/cart_state.dart';
+import '../../../payments/domain/entities/online_payment.dart';
+import '../../../payments/presentation/cubit/payment_availability_cubit.dart';
+import '../../../payments/presentation/utils/open_payment.dart';
 import '../../domain/entities/order_quote.dart';
 import '../../domain/entities/order_request.dart';
 import '../../domain/repos/checkout_repository.dart';
@@ -71,7 +74,7 @@ class OrderConfirmationScreen extends StatelessWidget {
                   Strings
                       .orderConfirmationPaymentSectionTitle,
                 ),
-                const OrderConfirmationPaymentCard(),
+                const _PaymentSection(),
                 SizedBox(height: AppSpacing.lg.h),
                 _SectionTitle(
                   Strings
@@ -205,6 +208,24 @@ class _DeliverySection extends StatelessWidget {
   }
 }
 
+class _PaymentSection extends StatelessWidget {
+  const _PaymentSection();
+
+  @override
+  Widget build(BuildContext context) {
+    final bool offered = context.watch<PaymentAvailabilityCubit>().state;
+    return BlocSelector<CheckoutCubit, CheckoutState, (bool, bool)>(
+      selector: (CheckoutState state) => (state.canPayOnline, state.paysOnline),
+      builder: (BuildContext context, (bool, bool) slice) =>
+          OrderConfirmationPaymentCard(
+            onlineOffered: offered && slice.$1,
+            online: slice.$2,
+            onChanged: context.read<CheckoutCubit>().setPaymentMethod,
+          ),
+    );
+  }
+}
+
 class _PlaceOrderButton extends StatelessWidget {
   const _PlaceOrderButton();
 
@@ -219,6 +240,9 @@ class _PlaceOrderButton extends StatelessWidget {
       (CheckoutCubit cubit) =>
           cubit.state.quote is CheckoutQuoteReady,
     );
+    final bool online = context.select<CheckoutCubit, bool>(
+      (CheckoutCubit cubit) => cubit.state.paysOnline,
+    );
     // Only a settled cart can be ordered: none still loading, no line
     // mid-change.
     final bool cartReady = context.select<CartCubit, bool>(
@@ -232,7 +256,9 @@ class _PlaceOrderButton extends StatelessWidget {
       },
     );
     return AppButton(
-      btnText: Strings.orderConfirmationConfirmButton,
+      btnText: online
+          ? Strings.orderConfirmationConfirmOnlineButton
+          : Strings.orderConfirmationConfirmButton,
       isLoading: placing,
       onPressed: cartReady && quoted
           ? () {
@@ -252,7 +278,8 @@ class _PlaceOrderButton extends StatelessWidget {
 
 /// Feeds the cart to the [CheckoutCubit] for quoting — now, and whenever it
 /// settles into new content. Snackbars for notices; on a placed order, the
-/// confirmed total, then Home with tracking on top.
+/// payment (or, for cash, the confirmed total), then Home with tracking on
+/// top.
 class _CheckoutFeedbackListener extends StatefulWidget {
   final Widget child;
 
@@ -344,6 +371,10 @@ class _CheckoutFeedbackListenerState
               (BuildContext context, CheckoutState state) {
                 final PlacedOrder order =
                     state.placedOrder!;
+                if (state.paysOnline) {
+                  _payOnline(context, order.id);
+                  return;
+                }
                 final String? total = _confirmedTotal(
                   state,
                 );
@@ -356,17 +387,28 @@ class _CheckoutFeedbackListenerState
                         ),
                   type: ToastType.success,
                 );
-                GoRouter.of(context)
-                  ..go(AppRoutes.home)
-                  ..push(
-                    AppRoutes.orderTrackingPath(order.id),
-                  );
+                _openTracking(context, order.id);
               },
         ),
       ],
       child: widget.child,
     );
   }
+
+  /// The order exists now whatever happens to the payment, so this always
+  /// ends on its tracking — which offers "Pay now" while it's unpaid.
+  static Future<void> _payOnline(BuildContext context, int orderId) async {
+    await openPayment(
+      context,
+      PaymentRequest(subject: PaymentSubject.order, id: orderId),
+    );
+    if (context.mounted) _openTracking(context, orderId);
+  }
+
+  static void _openTracking(BuildContext context, int orderId) =>
+      GoRouter.of(context)
+        ..go(AppRoutes.home)
+        ..push(AppRoutes.orderTrackingPath(orderId));
 
   static Future<void> _showStoreUnavailable(
     BuildContext context,

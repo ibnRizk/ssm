@@ -84,6 +84,22 @@ void main() {
       });
     });
 
+    test('an online order is "digital_payment"', () {
+      const OrderRequest online = OrderRequest(
+        storeId: 7,
+        orderAmount: 42.5,
+        distanceKm: 3,
+        deliveryAddress: 'Olaya St 12, Riyadh',
+        location: GeoPoint(latitude: 24.71, longitude: 46.68),
+        paymentMethod: OrderPaymentMethod.online,
+      );
+
+      expect(
+        const PlaceOrderBody(online).toJson()['payment_method'],
+        'digital_payment',
+      );
+    });
+
     test('omits contact keys when both are null', () {
       const OrderRequest noContact = OrderRequest(
         storeId: 7,

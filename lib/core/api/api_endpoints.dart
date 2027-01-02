@@ -17,6 +17,10 @@ abstract class ApiEndpoints {
   // --- App config (public) ---
   static const String customerConfig = '$_v1/config/customer';
 
+  /// The platform's business settings; `digital_payment` is the admin's
+  /// online-payment switch.
+  static const String businessConfig = '$_v1/config';
+
   // --- Maps (public server-side proxies to Google) ---
   // They answer Google's own body — an error included, with HTTP 200 —
   // so a usable result is judged by its content, not the status. Until
@@ -258,6 +262,15 @@ abstract class ApiEndpoints {
   /// Only while pending; else 422 `store_request_not_cancellable`.
   static String storeRequestCancel(int requestId) =>
       '${storeRequest(requestId)}/cancel';
+
+  // --- Online payment (Moyasar; bearer only) ---
+  /// A POST of `type`, `id` and `callback`; answers 201 with the
+  /// `payment_url` to open. Asking twice answers the same link.
+  static const String moyasarPayments = '$_v1/customer/payments/moyasar';
+
+  /// The payment's real status — the server asks Moyasar itself.
+  static String moyasarPayment(String paymentId) =>
+      '$moyasarPayments/${Uri.encodeComponent(paymentId)}';
 
   // --- Support (public) ---
   /// `business_name`, `phone`, `whatsapp`, `email`, `address`,

@@ -31,6 +31,11 @@ final class StoreRequestLoaded extends StoreRequestState {
   final StoreRequestAction action;
   final StoreRequestPhotos photos;
 
+  /// An online payment for the quote may have gone through but isn't
+  /// confirmed: the quote can't be accepted for cash or rejected meanwhile,
+  /// or the customer could pay twice.
+  final bool paymentUnconfirmed;
+
   /// One-shot feedback; see [StoreRequestNotice].
   final StoreRequestNotice? notice;
 
@@ -38,6 +43,7 @@ final class StoreRequestLoaded extends StoreRequestState {
     required this.request,
     this.action = StoreRequestAction.none,
     this.photos = const StoreRequestPhotosNotLoaded(),
+    this.paymentUnconfirmed = false,
     this.notice,
   });
 
@@ -46,18 +52,26 @@ final class StoreRequestLoaded extends StoreRequestState {
     StoreRequestDetails? request,
     StoreRequestAction? action,
     StoreRequestPhotos? photos,
+    bool? paymentUnconfirmed,
     StoreRequestNotice? notice,
   }) => StoreRequestLoaded(
     request: request ?? this.request,
     action: action ?? this.action,
     photos: photos ?? this.photos,
+    paymentUnconfirmed: paymentUnconfirmed ?? this.paymentUnconfirmed,
     notice: notice,
   );
 
   bool get isBusy => action != StoreRequestAction.none;
 
   @override
-  List<Object?> get props => [request, action, photos, notice];
+  List<Object?> get props => [
+    request,
+    action,
+    photos,
+    paymentUnconfirmed,
+    notice,
+  ];
 }
 
 /// The customer's answer on its way.

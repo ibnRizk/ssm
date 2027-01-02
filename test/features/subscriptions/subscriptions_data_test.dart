@@ -317,17 +317,18 @@ void main() {
       final FakeDioConsumer consumer = FakeDioConsumer(
         response: <String, dynamic>{
           'data': <String, dynamic>{
+            'subscription_id': 77,
             'status': 'pending',
             'payment_status': 'unpaid',
           },
         },
       );
 
-      final Either<Failure, Unit> result = await SubscriptionsRepositoryImpl(
+      final Either<Failure, int?> result = await SubscriptionsRepositoryImpl(
         remote: SubscriptionsRemoteDataSourceImpl(consumer: consumer),
       ).createPurchaseIntent(5);
 
-      expect(result, const Right<Failure, Unit>(unit));
+      expect(result, const Right<Failure, int?>(77));
       expect(consumer.lastVerb, 'POST');
       expect(consumer.lastPath, ApiEndpoints.subscriptionPurchaseIntent);
       expect(consumer.lastBody, <String, dynamic>{'plan_id': 5});
@@ -337,13 +338,13 @@ void main() {
       final FakeDioConsumer consumer = FakeDioConsumer()
         ..error = const ServerException(message: 'Plan not found');
 
-      final Either<Failure, Unit> result = await SubscriptionsRepositoryImpl(
+      final Either<Failure, int?> result = await SubscriptionsRepositoryImpl(
         remote: SubscriptionsRemoteDataSourceImpl(consumer: consumer),
       ).createPurchaseIntent(999999);
 
       expect(
         result,
-        const Left<Failure, Unit>(ServerFailure(message: 'Plan not found')),
+        const Left<Failure, int?>(ServerFailure(message: 'Plan not found')),
       );
     });
   });

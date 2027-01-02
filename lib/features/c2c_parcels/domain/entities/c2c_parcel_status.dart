@@ -120,17 +120,22 @@ enum C2cSupportReason {
   const C2cSupportReason(this.wire);
 }
 
-/// Who pays the driver in cash, sent as `payment_method`.
+/// Who pays and how, sent as `payment_method`.
 enum C2cPaymentMethod {
   cashBySender('cash_by_sender'),
-  cashByRecipient('cash_by_recipient');
+  cashByRecipient('cash_by_recipient'),
+
+  /// The sender, through Moyasar; no driver is looked for until it's paid.
+  online('online');
 
   final String wire;
 
   const C2cPaymentMethod(this.wire);
 
-  static C2cPaymentMethod fromWire(String? value) =>
-      value == cashByRecipient.wire ? cashByRecipient : cashBySender;
+  static C2cPaymentMethod fromWire(String? value) => values.firstWhere(
+    (C2cPaymentMethod method) => method.wire == value,
+    orElse: () => cashBySender,
+  );
 }
 
 /// `errors[0].code` values the parcel endpoints answer with — branch on

@@ -52,6 +52,10 @@ import '../../features/parcels/presentation/cubit/parcels_cubit.dart';
 import '../../features/parcels/presentation/screens/parcel_detail_screen.dart';
 import '../../features/parcels/presentation/screens/parcels_screen.dart';
 import '../../features/parcels/domain/entities/parcel.dart';
+import '../../features/payments/domain/entities/online_payment.dart';
+import '../../features/payments/presentation/cubit/payment_availability_cubit.dart';
+import '../../features/payments/presentation/cubit/payment_cubit.dart';
+import '../../features/payments/presentation/screens/payment_screen.dart';
 import '../../features/pharmacy/presentation/cubit/pharmacy_order_cubit.dart';
 import '../../features/pharmacy/presentation/screens/pharmacy_order_screen.dart';
 import '../../features/pharmacy/presentation/cubit/pharmacy_request_cubit.dart';
@@ -110,6 +114,10 @@ abstract class AppRoutes {
       '/order-tracking/:orderId';
   static String orderTrackingPath(int orderId) =>
       '/order-tracking/$orderId';
+
+  /// Online payment; the `PaymentRequest` travels as `extra`. Open it with
+  /// `openPayment`.
+  static const String payment = '/payment';
 
   /// The order's chat with its store.
   static const String orderChat = '/order-chat/:orderId';
@@ -470,12 +478,15 @@ abstract class AppRoutes {
                 path: subscriptions,
                 name: subscriptionsName,
                 builder: (_, __) =>
-                    BlocProvider<SubscriptionsCubit>(
-                      create: (_) =>
-                          ServiceLocator.instance<
-                              SubscriptionsCubit
-                            >()
-                            ..load(),
+                    MultiBlocProvider(
+                      providers: <BlocProvider<dynamic>>[
+                        BlocProvider<SubscriptionsCubit>(
+                          create: (_) =>
+                              ServiceLocator.instance<SubscriptionsCubit>()
+                                ..load(),
+                        ),
+                        _paymentAvailability(),
+                      ],
                       child: const SubscriptionsScreen(),
                     ),
               ),
@@ -596,11 +607,31 @@ abstract class AppRoutes {
         name: orderConfirmationName,
         builder: (_, GoRouterState state) => _cartScope(
           state.extra,
-          BlocProvider<CheckoutCubit>(
-            // The screen hands over the cart; locating starts with it.
-            create: (_) => ServiceLocator.instance<CheckoutCubit>(),
+          MultiBlocProvider(
+            providers: <BlocProvider<dynamic>>[
+              // The screen hands over the cart; locating starts with it.
+              BlocProvider<CheckoutCubit>(
+                create: (_) => ServiceLocator.instance<CheckoutCubit>(),
+              ),
+              _paymentAvailability(),
+            ],
             child: const OrderConfirmationScreen(),
           ),
+        ),
+      ),
+
+      // Online payment — pushed from checkout, a store's quote, a new
+      // parcel, a subscription, or "Pay now" on tracking. Reached any other
+      // way there's nothing to pay for.
+      GoRoute(
+        path: payment,
+        redirect: (_, GoRouterState state) =>
+            state.extra is PaymentRequest ? null : home,
+        builder: (_, GoRouterState state) => BlocProvider<PaymentCubit>(
+          create: (_) => ServiceLocator.instance<PaymentCubit>(
+            param1: state.extra! as PaymentRequest,
+          )..start(),
+          child: const PaymentScreen(),
         ),
       ),
 
@@ -709,14 +740,16 @@ abstract class AppRoutes {
             ? null
             : sendParcel,
         builder: (_, GoRouterState state) =>
-            BlocProvider<CreateParcelCubit>(
-              create: (_) =>
-                  ServiceLocator.instance<
-                    CreateParcelCubit
-                  >(
-                    param1:
-                        state.extra! as CreateParcelArgs,
-                  ),
+            MultiBlocProvider(
+              providers: <BlocProvider<dynamic>>[
+                BlocProvider<CreateParcelCubit>(
+                  create: (_) =>
+                      ServiceLocator.instance<CreateParcelCubit>(
+                        param1: state.extra! as CreateParcelArgs,
+                      ),
+                ),
+                _paymentAvailability(),
+              ],
               child: const CreateParcelScreen(),
             ),
       ),
@@ -838,11 +871,16 @@ abstract class AppRoutes {
               ),
             );
           }
-          return BlocProvider<StoreRequestCubit>(
-            create: (_) =>
-                ServiceLocator.instance<StoreRequestCubit>(
-                  param1: requestId,
-                )..load(),
+          return MultiBlocProvider(
+            providers: <BlocProvider<dynamic>>[
+              BlocProvider<StoreRequestCubit>(
+                create: (_) =>
+                    ServiceLocator.instance<StoreRequestCubit>(
+                      param1: requestId,
+                    )..load(),
+              ),
+              _paymentAvailability(),
+            ],
             child: const StoreRequestScreen(),
           );
         },
@@ -943,6 +981,13 @@ abstract class AppRoutes {
               ServiceLocator.instance<CartCubit>()..load(),
           child: child,
         );
+
+  /// For a screen that offers "Pay online" next to cash.
+  static BlocProvider<PaymentAvailabilityCubit> _paymentAvailability() =>
+      BlocProvider<PaymentAvailabilityCubit>(
+        create: (_) =>
+            ServiceLocator.instance<PaymentAvailabilityCubit>()..load(),
+      );
 
   static String get currentRoute =>
       routesStack.isEmpty ? splash : routesStack.last;

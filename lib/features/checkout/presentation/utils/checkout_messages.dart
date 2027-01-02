@@ -26,6 +26,7 @@ extension CheckoutNoticeMessage on CheckoutNotice {
       Strings.checkoutOutOfCoverage,
     CheckoutFailed(
       failure: ForbiddenFailure(code: OrderRefusalCode.orderAmount),
+      online: false,
     ) =>
       Strings.checkoutCodLimit,
     CheckoutFailed(

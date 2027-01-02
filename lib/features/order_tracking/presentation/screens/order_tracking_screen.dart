@@ -21,6 +21,9 @@ import '../../../../core/widgets/delivery_otp_card.dart';
 import '../../../../core/widgets/error_text.dart';
 import '../../../../core/widgets/simple_app_bar.dart';
 import '../../../order_chat/presentation/widgets/order_chat_entry_card.dart';
+import '../../../payments/domain/entities/online_payment.dart';
+import '../../../payments/presentation/utils/open_payment.dart';
+import '../../../payments/presentation/widgets/awaiting_payment_card.dart';
 import '../../domain/entities/order_status.dart';
 import '../../domain/entities/order_tracking.dart';
 import '../cubit/order_tracking_cubit.dart';
@@ -138,12 +141,28 @@ class _TrackingContent extends StatelessWidget {
 
   const _TrackingContent(this.state);
 
+  /// Reloaded from scratch afterwards: a refresh is skipped while a poll is
+  /// in flight, which would leave "Pay now" on a paid order.
+  static Future<void> _pay(BuildContext context, int orderId) async {
+    final OrderTrackingCubit cubit = context.read<OrderTrackingCubit>();
+    await openPayment(
+      context,
+      PaymentRequest(subject: PaymentSubject.order, id: orderId),
+    );
+    if (!cubit.isClosed) await cubit.load();
+  }
+
   @override
   Widget build(BuildContext context) {
     final OrderTrackingCubit cubit = context.read<OrderTrackingCubit>();
     final String storeName =
         state.summary.storeName ?? Strings.orderTrackingStoreLabel;
     final bool courierPurchase = state.isCourierPurchase;
+    final bool awaitsPayment = state.awaitsPayment;
+    final bool paidOnline = state.summary.isPaidOnline;
+    final String headline = awaitsPayment
+        ? Strings.paymentAwaitingTitle
+        : state.status.headline(courierPurchase: courierPurchase);
     return RefreshIndicator(
       onRefresh: cubit.refresh,
       child: SingleChildScrollView(
@@ -158,22 +177,36 @@ class _TrackingContent extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
             OrderTrackingStatusBanner(
-              headline: state.status.headline(courierPurchase: courierPurchase),
-              description: state.status.description(
-                courierPurchase: courierPurchase,
-              ),
+              headline: headline,
+              description: awaitsPayment
+                  ? Strings.paymentAwaitingOrderBody
+                  : state.status.isFailed && paidOnline
+                  ? Strings.orderTrackingFailedPaidOnline
+                  : state.status.description(courierPurchase: courierPurchase),
               orderId: state.summary.id,
               stale: state.stale,
               waiting: state.status.isLookingForCourier,
             ),
-            // Delivered and the courier confirmed the cash.
-            if (state.status == OrderStatus.delivered &&
-                state.summary.isPaid &&
-                state.summary.isCash) ...<Widget>[
+            if (awaitsPayment) ...<Widget>[
               SizedBox(height: AppSpacing.md.h),
-              const Align(
+              AwaitingPaymentCard(
+                message: Strings.paymentAwaitingOrderBody,
+                onPay: () => _pay(context, state.summary.id),
+              ),
+            ],
+            // Paid online, or delivered and the courier confirmed the cash.
+            if (paidOnline ||
+                (state.status == OrderStatus.delivered &&
+                    state.summary.isPaid &&
+                    state.summary.isCash)) ...<Widget>[
+              SizedBox(height: AppSpacing.md.h),
+              Align(
                 alignment: AlignmentDirectional.centerStart,
-                child: _PaidChip(),
+                child: _PaidChip(
+                  paidOnline
+                      ? Strings.orderTrackingPaidOnline
+                      : Strings.orderTrackingPaidCash,
+                ),
               ),
             ],
             if (state.showsMap) ...<Widget>[
@@ -200,15 +233,19 @@ class _TrackingContent extends StatelessWidget {
                 onPressed: () => context.go(AppRoutes.home),
               ),
             ],
-            SizedBox(height: AppSpacing.lg.h),
-            OrderTrackingTimelineCard(
-              steps: state.status.timeline(
-                storeName,
-                courierPurchase: courierPurchase,
+            // Its first step says the store has the order — not before it's
+            // paid.
+            if (!awaitsPayment) ...<Widget>[
+              SizedBox(height: AppSpacing.lg.h),
+              OrderTrackingTimelineCard(
+                steps: state.status.timeline(
+                  storeName,
+                  courierPurchase: courierPurchase,
+                ),
               ),
-            ),
+            ],
             SizedBox(height: AppSpacing.lg.h),
-            _Contact(state: state, storeName: storeName),
+            _Contact(state: state, storeName: storeName, headline: headline),
             // Only stores chat; a pharmacy order has none behind it.
             if (!courierPurchase) _ChatEntry(state: state),
             if (courierPurchase) ...<Widget>[
@@ -261,9 +298,11 @@ class _RouteFollower extends StatelessWidget {
   }
 }
 
-/// "Paid (cash)" — a delivered cash order whose cash the courier collected.
+/// "Paid online" or "Paid (cash)".
 class _PaidChip extends StatelessWidget {
-  const _PaidChip();
+  final String label;
+
+  const _PaidChip(this.label);
 
   @override
   Widget build(BuildContext context) {
@@ -283,7 +322,7 @@ class _PaidChip extends StatelessWidget {
           Icon(Icons.check_circle_rounded, size: 16.r, color: c.success),
           SizedBox(width: AppSpacing.xxs.w),
           Text(
-            Strings.orderTrackingPaidCash,
+            label,
             style: AppTextStyles.label(color: c.success),
           ),
         ],
@@ -322,8 +361,13 @@ class _ChatEntry extends StatelessWidget {
 class _Contact extends StatelessWidget {
   final OrderTrackingLoaded state;
   final String storeName;
+  final String headline;
 
-  const _Contact({required this.state, required this.storeName});
+  const _Contact({
+    required this.state,
+    required this.storeName,
+    required this.headline,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -343,7 +387,7 @@ class _Contact extends StatelessWidget {
     final String? phone = state.summary.storePhone;
     return OrderTrackingContactCard(
       name: storeName,
-      subtitle: state.status.headline(courierPurchase: state.isCourierPurchase),
+      subtitle: headline,
       onCall: phone == null
           ? null
           : () => makePhoneCall(phoneNumber: phone, context: context),

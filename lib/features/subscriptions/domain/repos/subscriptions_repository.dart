@@ -14,10 +14,11 @@ abstract class SubscriptionsRepository {
   /// `Right(null)` when the customer has no active subscription.
   Future<Either<Failure, ActiveSubscription?>> getCurrentSubscription();
 
-  /// Creates an **unpaid, pending** subscription (HTTP 201). Online payment
-  /// isn't integrated, so an admin activates it after payment. An unknown
-  /// plan answers 404.
-  Future<Either<Failure, Unit>> createPurchaseIntent(int planId);
+  /// Creates an **unpaid, pending** subscription (HTTP 201) and answers its
+  /// id, to pay for online; null when the server sent none. Paid, it starts
+  /// by itself; otherwise an admin activates it. An unknown plan answers
+  /// 404.
+  Future<Either<Failure, int?>> createPurchaseIntent(int planId);
 
   /// Door-to-door parcel plans in [zoneId] (plus plans valid in every
   /// zone). There's no purchase endpoint for these — an admin grants them.

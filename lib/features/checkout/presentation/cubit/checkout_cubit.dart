@@ -99,6 +99,11 @@ class CheckoutCubit extends Cubit<CheckoutState> {
   void setRecipient(DeliveryRecipient? recipient) =>
       emit(state.copyWith(recipient: () => recipient));
 
+  void setPaymentMethod(OrderPaymentMethod method) {
+    if (state.placing || state.placedOrder != null) return;
+    emit(state.copyWith(paymentMethod: method));
+  }
+
   Future<void> retryQuote() => _requote();
 
   Future<void> _check(
@@ -173,7 +178,11 @@ class CheckoutCubit extends Cubit<CheckoutState> {
       (Failure failure) => emit(
         state.copyWith(
           placing: false,
-          notice: CheckoutFailed(++_noticeSeq, failure),
+          notice: CheckoutFailed(
+            ++_noticeSeq,
+            failure,
+            online: request.paymentMethod == OrderPaymentMethod.online,
+          ),
         ),
       ),
       (PlacedOrder order) =>
@@ -255,6 +264,9 @@ class CheckoutCubit extends Cubit<CheckoutState> {
       contactPersonName: recipient?.name ?? point.contactPersonName,
       contactPersonNumber: recipient?.phone ?? point.contactPersonNumber,
       zoneId: point.zoneId,
+      paymentMethod: state.paysOnline
+          ? OrderPaymentMethod.online
+          : OrderPaymentMethod.cashOnDelivery,
     );
   }
 }

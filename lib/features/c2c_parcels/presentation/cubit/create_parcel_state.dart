@@ -44,6 +44,15 @@ class CreateParcelState extends Equatable {
 
   bool get isBusy => submitting || requoting || picking;
 
+  /// A parcel a plan covers in full has nothing to pay online.
+  bool get canPayOnline => quote.totalFee > 0;
+
+  /// What the parcel is sent with.
+  C2cPaymentMethod get effectivePaymentMethod =>
+      paymentMethod == C2cPaymentMethod.online && !canPayOnline
+      ? C2cPaymentMethod.cashBySender
+      : paymentMethod;
+
   CreateParcelState copyWith({
     C2cParcelQuote? quote,
     List<C2cParcelPhoto>? photos,

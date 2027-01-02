@@ -175,6 +175,72 @@ void main() {
   /// GPS fix → server check → quote complete; the standard happy path.
   Future<void> ready() => cubit.updateCart(_cart);
 
+  group('payment method', () {
+    test('is cash unless the customer picks online', () async {
+      await ready();
+
+      cubit.placeOrder(_cart);
+
+      expect(
+        checkout.placed.single.$1.paymentMethod,
+        OrderPaymentMethod.cashOnDelivery,
+      );
+    });
+
+    test('online goes out with the order', () async {
+      await ready();
+      cubit.setPaymentMethod(OrderPaymentMethod.online);
+
+      cubit.placeOrder(_cart);
+
+      expect(
+        checkout.placed.single.$1.paymentMethod,
+        OrderPaymentMethod.online,
+      );
+    });
+
+    test('a free order is never sent to the payment page', () async {
+      checkout.quoteAnswer = const Right<Failure, OrderQuote>(
+        OrderQuote(
+          subtotal: 40,
+          deliveryCharge: 0,
+          tax: 0,
+          total: 0,
+          currency: 'SAR',
+        ),
+      );
+      await ready();
+
+      cubit.setPaymentMethod(OrderPaymentMethod.online);
+
+      expect(cubit.state.paysOnline, isFalse);
+    });
+
+    test('cannot change while the order is being placed', () async {
+      await ready();
+      cubit.placeOrder(_cart);
+
+      cubit.setPaymentMethod(OrderPaymentMethod.online);
+
+      expect(cubit.state.paysOnline, isFalse);
+    });
+
+    test('switching it after a lost answer is a new order, with a new key',
+        () async {
+      await ready();
+      final Future<void> first = cubit.placeOrder(_cart);
+      checkout.answerPlacement(
+        const Left<Failure, PlacedOrder>(NetworkFailure()),
+      );
+      await first;
+      cubit.setPaymentMethod(OrderPaymentMethod.online);
+
+      cubit.placeOrder(_cart);
+
+      expect(checkout.placed.first.$2, isNot(checkout.placed.last.$2));
+    });
+  });
+
   // -------------------------------------------------------------------------
   // Location (GPS path)
   // -------------------------------------------------------------------------
@@ -742,6 +808,20 @@ void main() {
           ForbiddenFailure(message: 'Out of coverage!', code: 'coordinates'),
         ).message,
         'This location is outside the delivery area. Pick another spot on the map.',
+      );
+    });
+
+    test('an online order is not told about the cash limit', () {
+      expect(
+        const CheckoutFailed(
+          1,
+          ForbiddenFailure(
+            message: 'Too much',
+            code: OrderRefusalCode.orderAmount,
+          ),
+          online: true,
+        ).message,
+        'Too much',
       );
     });
 

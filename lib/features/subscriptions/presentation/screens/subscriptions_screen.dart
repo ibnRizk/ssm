@@ -7,6 +7,8 @@ import '../../../../core/utils/failure_message.dart';
 import '../../../../core/utils/values/strings.dart';
 import '../../../../core/widgets/app_snack_bar.dart';
 import '../../../../core/widgets/error_text.dart';
+import '../../../payments/domain/entities/online_payment.dart';
+import '../../../payments/presentation/utils/open_payment.dart';
 import '../../domain/entities/active_subscription.dart';
 import '../../domain/entities/delivery_zone.dart';
 import '../cubit/subscriptions_cubit.dart';
@@ -234,7 +236,8 @@ class _AreaCard extends StatelessWidget {
   }
 }
 
-/// One-shot feedback for a purchase intent. Never rebuilds [child].
+/// One-shot feedback for a purchase intent, and its online payment. Never
+/// rebuilds [child].
 class _PurchaseResultListener extends StatelessWidget {
   final Widget child;
 
@@ -249,6 +252,14 @@ class _PurchaseResultListener extends StatelessWidget {
               previous.purchase != current.purchase),
       listener: (BuildContext context, SubscriptionsState state) {
         switch ((state as SubscriptionsLoaded).purchase) {
+          case PurchaseAwaitingPayment(:final int subscriptionId):
+            _payOnline(context, subscriptionId);
+          case PurchasePaid():
+            showAppSnackBar(
+              context: context,
+              message: Strings.subscriptionsActivated,
+              type: ToastType.success,
+            );
           case PurchasePendingApproval():
             showAppSnackBar(
               context: context,
@@ -267,6 +278,23 @@ class _PurchaseResultListener extends StatelessWidget {
         }
       },
       child: child,
+    );
+  }
+
+  static Future<void> _payOnline(
+    BuildContext context,
+    int subscriptionId,
+  ) async {
+    final SubscriptionsCubit cubit = context.read<SubscriptionsCubit>();
+    final PaymentResult result = await openPayment(
+      context,
+      PaymentRequest(subject: PaymentSubject.subscription, id: subscriptionId),
+    );
+    await cubit.onPaymentEnded(
+      subscriptionId,
+      paid: result.isPaid,
+      settled:
+          result.isPaid || result.outcome == PaymentOutcome.notPayable,
     );
   }
 }

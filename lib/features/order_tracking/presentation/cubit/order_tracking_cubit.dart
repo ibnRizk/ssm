@@ -127,9 +127,11 @@ class OrderTrackingCubit extends Cubit<OrderTrackingState> {
   ///
   /// While `ssm_status` is still null or pending, the legacy summary is
   /// re-read too: until the merchant acts, it's the only place a
-  /// cancellation shows (see [OrderStatus.resolve]).
+  /// cancellation shows (see [OrderStatus.resolve]). So is one last seen
+  /// unpaid: only the summary says whether the money arrived.
   Future<void> refresh() async {
-    if (_refreshing || state is! OrderTrackingLoaded) return;
+    final OrderTrackingState before = state;
+    if (_refreshing || before is! OrderTrackingLoaded) return;
     _refreshing = true;
     try {
       final Either<Failure, OrderTracking> result = await repository
@@ -138,6 +140,9 @@ class OrderTrackingCubit extends Cubit<OrderTrackingState> {
         Right<Failure, OrderTracking>(
           value: OrderTracking(status: null || OrderStatus.pendingMerchant),
         ) =>
+          await repository.getSummary(orderId),
+        Right<Failure, OrderTracking>()
+            when before.summary.awaitsOnlinePayment =>
           await repository.getSummary(orderId),
         _ => null,
       };

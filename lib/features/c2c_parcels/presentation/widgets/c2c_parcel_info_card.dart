@@ -8,6 +8,7 @@ import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/utils/money_format.dart';
 import '../../../../core/utils/values/strings.dart';
 import '../../domain/entities/c2c_parcel.dart';
+import '../../domain/entities/c2c_parcel_status.dart';
 import '../utils/c2c_parcel_labels.dart';
 
 /// What the parcel is, both ends and the price. Sender-only fields
@@ -110,7 +111,9 @@ class C2cParcelInfoCard extends StatelessWidget {
           ),
           _Line(
             label: Strings.c2cTrackingPayment,
-            value: parcel.paymentMethod.label,
+            value: parcel.paymentMethod == C2cPaymentMethod.online
+                ? Strings.paymentTitle
+                : parcel.paymentMethod.label,
             dense: true,
           ),
           if (pricing != null)

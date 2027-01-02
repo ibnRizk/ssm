@@ -171,8 +171,26 @@ final class PurchaseInProgress extends PurchaseStatus {
   List<Object?> get props => [planId];
 }
 
+/// The pending subscription exists — the screen opens its online payment.
+/// [seq] makes each time distinct, so paying again after giving up fires
+/// the listener again.
+final class PurchaseAwaitingPayment extends PurchaseStatus {
+  final int seq;
+  final int subscriptionId;
+
+  const PurchaseAwaitingPayment(this.seq, this.subscriptionId);
+
+  @override
+  List<Object?> get props => [seq, subscriptionId];
+}
+
+/// Paid online: the subscription is active.
+final class PurchasePaid extends PurchaseStatus {
+  const PurchasePaid();
+}
+
 /// HTTP 201: the subscription exists but is unpaid and pending — an admin
-/// activates it after payment.
+/// activates it after payment. Only when it can't be paid online.
 final class PurchasePendingApproval extends PurchaseStatus {
   final int planId;
 

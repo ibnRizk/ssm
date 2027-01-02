@@ -75,6 +75,10 @@ final class OrderTrackingLoaded extends OrderTrackingState {
     stale: stale ?? this.stale,
   );
 
+  /// The store hasn't got the order: it's to be paid online and isn't yet.
+  bool get awaitsPayment =>
+      status == OrderStatus.pendingMerchant && summary.awaitsOnlinePayment;
+
   /// A pharmacy request's order: it has no lines, and its amount is the
   /// delivery fee alone — the courier buys the medicine and is paid back
   /// per the pharmacy's invoice.

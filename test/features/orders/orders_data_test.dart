@@ -130,6 +130,30 @@ void main() {
     });
   });
 
+  group('an online order in the list', () {
+    bool awaits({required String status, String? payment}) =>
+        OrdersModels.pageFromJson(
+          _page(<Object?>[
+            <String, dynamic>{
+              'id': 1,
+              'order_status': status,
+              'payment_method': 'digital_payment',
+              'payment_status': ?payment,
+            },
+          ]),
+        ).orders.single.awaitsPayment;
+
+    test('awaits its payment while pending and unpaid', () {
+      expect(awaits(status: 'pending', payment: 'unpaid'), isTrue);
+    });
+
+    test('does not once paid, cancelled, or when the server is silent', () {
+      expect(awaits(status: 'pending', payment: 'paid'), isFalse);
+      expect(awaits(status: 'failed', payment: 'unpaid'), isFalse);
+      expect(awaits(status: 'pending'), isFalse);
+    });
+  });
+
   group('OrdersModels feed', () {
     Map<String, dynamic> feedPage(List<Object?> feed) => <String, dynamic>{
       ..._page(<Object?>[

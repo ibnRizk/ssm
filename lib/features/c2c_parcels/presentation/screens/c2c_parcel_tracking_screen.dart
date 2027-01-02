@@ -15,6 +15,9 @@ import '../../../../core/widgets/app_snack_bar.dart';
 import '../../../../core/widgets/error_text.dart';
 import '../../../../core/widgets/simple_app_bar.dart';
 import '../../../../core/widgets/vertical_timeline.dart';
+import '../../../payments/domain/entities/online_payment.dart';
+import '../../../payments/presentation/utils/open_payment.dart';
+import '../../../payments/presentation/widgets/awaiting_payment_card.dart';
 import '../../domain/entities/c2c_parcel.dart';
 import '../cubit/c2c_parcel_tracking_cubit.dart';
 import '../cubit/c2c_parcel_tracking_state.dart';
@@ -125,6 +128,16 @@ class _TrackingContent extends StatelessWidget {
 
   const _TrackingContent(this.state);
 
+  static Future<void> _pay(BuildContext context, int parcelId) async {
+    final C2cParcelTrackingCubit cubit = context
+        .read<C2cParcelTrackingCubit>();
+    await openPayment(
+      context,
+      PaymentRequest(subject: PaymentSubject.parcel, id: parcelId),
+    );
+    if (!cubit.isClosed) await cubit.refresh();
+  }
+
   @override
   Widget build(BuildContext context) {
     final C2cParcelDetails parcel = state.details;
@@ -152,7 +165,15 @@ class _TrackingContent extends StatelessWidget {
               reference: parcel.reference,
               role: parcel.viewerRole,
               etaMinutes: tracking?.etaMinutes,
+              awaitingPayment: parcel.awaitsOnlinePayment,
             ),
+            if (parcel.awaitsOnlinePayment) ...<Widget>[
+              SizedBox(height: AppSpacing.md.h),
+              AwaitingPaymentCard(
+                message: Strings.paymentAwaitingParcelBody,
+                onPay: () => _pay(context, parcel.id),
+              ),
+            ],
             if (pickup != null || dropoff != null) ...<Widget>[
               SizedBox(height: AppSpacing.md.h),
               _LiveMap(pickup: pickup, dropoff: dropoff),

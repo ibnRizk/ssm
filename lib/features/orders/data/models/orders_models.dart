@@ -1,5 +1,6 @@
 import '../../../../core/api/json_readers.dart';
 import '../../../../core/error/exceptions.dart';
+import '../../../../core/payments/order_payment.dart';
 import '../../domain/entities/activity_item.dart';
 import '../../domain/entities/order_list_entry.dart';
 
@@ -92,9 +93,18 @@ abstract final class OrdersModels {
     final dynamic module = json['module'];
     final String? createdAt = jsonString(json['created_at']);
     final List<OrderItemSummary> items = _itemsFromJson(json['details']);
+    final OrderListStatus status = OrderListStatus.fromLegacy(
+      jsonString(json['order_status']),
+    );
     return OrderListEntry(
       id: id,
-      status: OrderListStatus.fromLegacy(jsonString(json['order_status'])),
+      status: status,
+      awaitsPayment:
+          status == OrderListStatus.pending &&
+          OrderPaymentWire.awaitsOnlinePayment(
+            method: jsonString(json['payment_method']),
+            status: jsonString(json['payment_status']),
+          ),
       orderAmount: jsonDouble(json['order_amount']),
       createdAt: createdAt == null ? null : DateTime.tryParse(createdAt),
       storeId:

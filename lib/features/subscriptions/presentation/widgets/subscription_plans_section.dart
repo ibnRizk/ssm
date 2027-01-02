@@ -7,6 +7,7 @@ import '../../../../core/utils/failure_message.dart';
 import '../../../../core/utils/values/strings.dart';
 import '../../../../core/widgets/error_text.dart';
 import '../../../../core/widgets/no_data_found.dart';
+import '../../../payments/presentation/cubit/payment_availability_cubit.dart';
 import '../../domain/entities/subscription_plan.dart';
 import '../cubit/subscriptions_cubit.dart';
 import '../cubit/subscriptions_state.dart';
@@ -23,15 +24,18 @@ class SubscriptionPlansSection extends StatelessWidget {
 
   Future<void> _confirmAndSubscribe(
     BuildContext context,
-    SubscriptionPlan plan,
-  ) async {
+    SubscriptionPlan plan, {
+    required bool online,
+  }) async {
     final SubscriptionsCubit cubit = context.read<SubscriptionsCubit>();
     final bool? confirmed = await showDialog<bool>(
       context: context,
       builder: (BuildContext dialogContext) => AlertDialog(
         title: Text(Strings.subscriptionsConfirmTitle(plan.name)),
         content: Text(
-          Strings.subscriptionsConfirmMessage(
+          (online
+              ? Strings.subscriptionsConfirmOnlineMessage
+              : Strings.subscriptionsConfirmMessage)(
             plan.deliveriesCount,
             plan.priceLabel,
             plan.currencyLabel,
@@ -44,16 +48,24 @@ class SubscriptionPlansSection extends StatelessWidget {
           ),
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: Text(Strings.subscriptionsSubscribeButton),
+            child: Text(
+              online
+                  ? Strings.paymentMethodOnline
+                  : Strings.subscriptionsSubscribeButton,
+            ),
           ),
         ],
       ),
     );
-    if (confirmed ?? false) await cubit.subscribe(plan.id);
+    if (confirmed ?? false) {
+      await cubit.subscribe(plan.id, payOnline: online);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    // Watched, not read on tap: that would only start loading it then.
+    final bool offersOnline = context.watch<PaymentAvailabilityCubit>().state;
     return BlocSelector<
       SubscriptionsCubit,
       SubscriptionsState,
@@ -90,8 +102,11 @@ class SubscriptionPlansSection extends StatelessWidget {
               purchasingPlanId: purchase is PurchaseInProgress
                   ? purchase.planId
                   : null,
-              onSelected: (SubscriptionPlan plan) =>
-                  _confirmAndSubscribe(context, plan),
+              onSelected: (SubscriptionPlan plan) => _confirmAndSubscribe(
+                context,
+                plan,
+                online: offersOnline && plan.price > 0,
+              ),
             ),
         };
       },

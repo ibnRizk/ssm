@@ -4,51 +4,48 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_decorations.dart';
 import '../../../../core/theme/app_dimens.dart';
-import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/utils/values/strings.dart';
+import '../../../../core/widgets/radio_option_tile.dart';
+import '../../domain/entities/order_request.dart';
 
-/// The single "cash on delivery" payment method. No picker — there's only
-/// one option right now, so this is a static display card, not a chooser.
+/// Cash on delivery, or online when it's [onlineOffered].
 class OrderConfirmationPaymentCard extends StatelessWidget {
-  const OrderConfirmationPaymentCard({super.key});
+  final bool onlineOffered;
+  final bool online;
+  final ValueChanged<OrderPaymentMethod> onChanged;
+
+  const OrderConfirmationPaymentCard({
+    super.key,
+    required this.onlineOffered,
+    required this.online,
+    required this.onChanged,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final AppColors c = context.colors;
     return Container(
       width: double.infinity,
-      decoration: AppDecorations.card(c),
+      decoration: AppDecorations.card(context.colors),
       padding: EdgeInsets.all(AppSpacing.md.r),
-      child: Row(
+      child: Column(
         children: <Widget>[
-          Container(
-            width: 40.r,
-            height: 40.r,
-            decoration: BoxDecoration(
-              color: c.successLight,
-              shape: BoxShape.circle,
-            ),
-            child: Icon(Icons.payments_outlined, color: c.success, size: 20.r),
+          RadioOptionTile(
+            title: Strings.orderConfirmationPaymentTitle,
+            subtitle: Strings.orderConfirmationPaymentDescription,
+            icon: Icons.payments_outlined,
+            selected: !online,
+            onTap: () => onChanged(OrderPaymentMethod.cashOnDelivery),
           ),
-          SizedBox(width: AppSpacing.sm.w),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  Strings.orderConfirmationPaymentTitle,
-                  style: AppTextStyles.titleSmall(color: c.textPrimary),
-                ),
-                SizedBox(height: 2.h),
-                Text(
-                  Strings.orderConfirmationPaymentDescription,
-                  style: AppTextStyles.caption(color: c.textSecondary),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
+          if (onlineOffered) ...<Widget>[
+            SizedBox(height: AppSpacing.xs.h),
+            RadioOptionTile(
+              title: Strings.paymentMethodOnline,
+              subtitle: Strings.paymentMethodOnlineDescription,
+              icon: Icons.credit_card_rounded,
+              selected: online,
+              onTap: () => onChanged(OrderPaymentMethod.online),
             ),
-          ),
+          ],
         ],
       ),
     );

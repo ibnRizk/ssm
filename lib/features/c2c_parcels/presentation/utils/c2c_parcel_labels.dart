@@ -96,6 +96,7 @@ extension C2cPaymentMethodLabels on C2cPaymentMethod {
   String get label => switch (this) {
     C2cPaymentMethod.cashBySender => Strings.createParcelPaymentSender,
     C2cPaymentMethod.cashByRecipient => Strings.createParcelPaymentRecipient,
+    C2cPaymentMethod.online => Strings.createParcelPaymentOnline,
   };
 }
 

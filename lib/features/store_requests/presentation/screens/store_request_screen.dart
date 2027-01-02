@@ -17,6 +17,10 @@ import '../../../../core/widgets/app_outlined_button.dart';
 import '../../../../core/widgets/app_snack_bar.dart';
 import '../../../../core/widgets/error_text.dart';
 import '../../../../core/widgets/simple_app_bar.dart';
+import '../../../../core/widgets/tinted_note.dart';
+import '../../../payments/domain/entities/online_payment.dart';
+import '../../../payments/presentation/cubit/payment_availability_cubit.dart';
+import '../../../payments/presentation/utils/open_payment.dart';
 import '../../domain/entities/store_request_details.dart';
 import '../cubit/store_request_cubit.dart';
 import '../cubit/store_request_state.dart';
@@ -281,8 +285,9 @@ class _Photos extends StatelessWidget {
   }
 }
 
-/// Accept & order / Reject while quoted; Cancel while pending. All lock
-/// while any answer is on its way.
+/// Pay online / Accept for cash / Reject while quoted; Cancel while
+/// pending. All lock while any answer is on its way, and the quote's other
+/// answers while an online payment is unconfirmed.
 class _Actions extends StatelessWidget {
   final StoreRequestDetails request;
 
@@ -291,14 +296,19 @@ class _Actions extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final AppColors c = context.colors;
+    final bool offersOnline =
+        context.watch<PaymentAvailabilityCubit>().state &&
+        (request.total ?? 1) > 0;
     return BlocSelector<
       StoreRequestCubit,
       StoreRequestState,
-      StoreRequestAction
+      (StoreRequestAction, bool)
     >(
-      selector: (StoreRequestState state) =>
-          state is StoreRequestLoaded ? state.action : StoreRequestAction.none,
-      builder: (BuildContext context, StoreRequestAction action) {
+      selector: (StoreRequestState state) => state is StoreRequestLoaded
+          ? (state.action, state.paymentUnconfirmed)
+          : (StoreRequestAction.none, false),
+      builder: (BuildContext context, (StoreRequestAction, bool) slice) {
+        final (StoreRequestAction action, bool unconfirmed) = slice;
         final bool busy = action != StoreRequestAction.none;
         final StoreRequestCubit cubit = context.read<StoreRequestCubit>();
         if (request.canCancel) {
@@ -322,11 +332,32 @@ class _Actions extends StatelessWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            AppButton(
-              btnText: Strings.storeRequestAccept,
-              isLoading: action == StoreRequestAction.accepting,
-              onPressed: busy ? null : cubit.acceptQuote,
-            ),
+            if (unconfirmed) ...<Widget>[
+              TintedNote(
+                text: Strings.storeRequestPaymentUnconfirmed,
+                backgroundColor: c.warningLight,
+                textColor: c.textPrimary,
+              ),
+              SizedBox(height: AppSpacing.sm.h),
+            ],
+            if (offersOnline) ...<Widget>[
+              AppButton(
+                btnText: Strings.paymentMethodOnline,
+                onPressed: busy ? null : () => _payOnline(context, cubit),
+              ),
+              SizedBox(height: AppSpacing.sm.h),
+              AppOutlinedButton(
+                text: action == StoreRequestAction.accepting
+                    ? Strings.loading
+                    : Strings.storeRequestAcceptCash,
+                onPressed: busy || unconfirmed ? null : cubit.acceptQuote,
+              ),
+            ] else
+              AppButton(
+                btnText: Strings.storeRequestAccept,
+                isLoading: action == StoreRequestAction.accepting,
+                onPressed: busy || unconfirmed ? null : cubit.acceptQuote,
+              ),
             SizedBox(height: AppSpacing.sm.h),
             AppOutlinedButton(
               text: action == StoreRequestAction.rejecting
@@ -334,11 +365,32 @@ class _Actions extends StatelessWidget {
                   : Strings.storeRequestReject,
               textColor: c.error,
               borderColor: c.error,
-              onPressed: busy ? null : () => _confirmReject(context, cubit),
+              onPressed: busy || unconfirmed
+                  ? null
+                  : () => _confirmReject(context, cubit),
             ),
           ],
         );
       },
+    );
+  }
+
+  /// Straight from the quote, without accepting it first — see
+  /// [StoreRequestCubit.acceptQuote].
+  static Future<void> _payOnline(
+    BuildContext context,
+    StoreRequestCubit cubit,
+  ) async {
+    final PaymentResult result = await openPayment(
+      context,
+      PaymentRequest(
+        subject: PaymentSubject.storeRequest,
+        id: cubit.requestId,
+      ),
+    );
+    await cubit.onPaymentEnded(
+      unconfirmed: result.outcome == PaymentOutcome.unconfirmed,
+      orderId: result.isPaid ? result.orderId : null,
     );
   }
 

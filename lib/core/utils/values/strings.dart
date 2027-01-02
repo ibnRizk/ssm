@@ -2653,4 +2653,151 @@ abstract class Strings {
 
   static const String _orderChatSent = 'order_chat_sent';
   static String get orderChatSent => _orderChatSent.tr;
+
+  // --- Online payment ---
+
+  static const String _paymentTitle = 'payment_title';
+  static String get paymentTitle => _paymentTitle.tr;
+
+  static const String _paymentMethodOnline = 'payment_method_online';
+  static String get paymentMethodOnline => _paymentMethodOnline.tr;
+
+  static const String _paymentMethodOnlineDescription =
+      'payment_method_online_description';
+  static String get paymentMethodOnlineDescription =>
+      _paymentMethodOnlineDescription.tr;
+
+  static const String _paymentPreparing = 'payment_preparing';
+  static String get paymentPreparing => _paymentPreparing.tr;
+
+  static const String _paymentVerifying = 'payment_verifying';
+  static String get paymentVerifying => _paymentVerifying.tr;
+
+  static const String _paymentVerifyingBody = 'payment_verifying_body';
+  static String get paymentVerifyingBody => _paymentVerifyingBody.tr;
+
+  static const String _paymentPaidTitle = 'payment_paid_title';
+  static String get paymentPaidTitle => _paymentPaidTitle.tr;
+
+  static const String _paymentPaidBody = 'payment_paid_body';
+  static String paymentPaidBody(String amount) =>
+      _paymentPaidBody.tr.replaceFirst('{amount}', amount);
+
+  static const String _paymentPaidBodyPlain = 'payment_paid_body_plain';
+  static String get paymentPaidBodyPlain => _paymentPaidBodyPlain.tr;
+
+  static const String _paymentFailedTitle = 'payment_failed_title';
+  static String get paymentFailedTitle => _paymentFailedTitle.tr;
+
+  static const String _paymentFailedBody = 'payment_failed_body';
+  static String get paymentFailedBody => _paymentFailedBody.tr;
+
+  static const String _paymentFailedOrderBody = 'payment_failed_order_body';
+  static String get paymentFailedOrderBody => _paymentFailedOrderBody.tr;
+
+  static const String _paymentUnconfirmedTitle = 'payment_unconfirmed_title';
+  static String get paymentUnconfirmedTitle => _paymentUnconfirmedTitle.tr;
+
+  static const String _paymentUnconfirmedBody = 'payment_unconfirmed_body';
+  static String get paymentUnconfirmedBody => _paymentUnconfirmedBody.tr;
+
+  static const String _paymentNotPayableTitle = 'payment_not_payable_title';
+  static String get paymentNotPayableTitle => _paymentNotPayableTitle.tr;
+
+  static const String _paymentNotPayableBody = 'payment_not_payable_body';
+  static String get paymentNotPayableBody => _paymentNotPayableBody.tr;
+
+  static const String _paymentUnavailableTitle = 'payment_unavailable_title';
+  static String get paymentUnavailableTitle => _paymentUnavailableTitle.tr;
+
+  static const String _paymentUnavailableBody = 'payment_unavailable_body';
+  static String get paymentUnavailableBody => _paymentUnavailableBody.tr;
+
+  static const String _paymentStartFailedTitle = 'payment_start_failed_title';
+  static String get paymentStartFailedTitle => _paymentStartFailedTitle.tr;
+
+  static const String _paymentGatewayErrorBody = 'payment_gateway_error_body';
+  static String get paymentGatewayErrorBody => _paymentGatewayErrorBody.tr;
+
+  static const String _paymentPageFailed = 'payment_page_failed';
+  static String get paymentPageFailed => _paymentPageFailed.tr;
+
+  static const String _paymentAppNotOpened = 'payment_app_not_opened';
+  static String get paymentAppNotOpened => _paymentAppNotOpened.tr;
+
+  static const String _paymentCheckAgain = 'payment_check_again';
+  static String get paymentCheckAgain => _paymentCheckAgain.tr;
+
+  static const String _paymentTryAgain = 'payment_try_again';
+  static String get paymentTryAgain => _paymentTryAgain.tr;
+
+  static const String _paymentContinue = 'payment_continue';
+  static String get paymentContinue => _paymentContinue.tr;
+
+  static const String _paymentClose = 'payment_close';
+  static String get paymentClose => _paymentClose.tr;
+
+  static const String _paymentLeaveTitle = 'payment_leave_title';
+  static String get paymentLeaveTitle => _paymentLeaveTitle.tr;
+
+  static const String _paymentLeaveBody = 'payment_leave_body';
+  static String get paymentLeaveBody => _paymentLeaveBody.tr;
+
+  static const String _paymentLeaveStay = 'payment_leave_stay';
+  static String get paymentLeaveStay => _paymentLeaveStay.tr;
+
+  static const String _paymentLeaveConfirm = 'payment_leave_confirm';
+  static String get paymentLeaveConfirm => _paymentLeaveConfirm.tr;
+
+  static const String _paymentAwaitingTitle = 'payment_awaiting_title';
+  static String get paymentAwaitingTitle => _paymentAwaitingTitle.tr;
+
+  static const String _paymentAwaitingOrderBody = 'payment_awaiting_order_body';
+  static String get paymentAwaitingOrderBody => _paymentAwaitingOrderBody.tr;
+
+  static const String _paymentAwaitingParcelBody =
+      'payment_awaiting_parcel_body';
+  static String get paymentAwaitingParcelBody => _paymentAwaitingParcelBody.tr;
+
+  static const String _paymentPayNow = 'payment_pay_now';
+  static String get paymentPayNow => _paymentPayNow.tr;
+
+  static const String _orderTrackingPaidOnline = 'order_tracking_paid_online';
+  static String get orderTrackingPaidOnline => _orderTrackingPaidOnline.tr;
+
+  static const String _orderTrackingFailedPaidOnline =
+      'order_tracking_failed_paid_online';
+  static String get orderTrackingFailedPaidOnline =>
+      _orderTrackingFailedPaidOnline.tr;
+
+  static const String _orderConfirmationConfirmOnlineButton =
+      'order_confirmation_confirm_online_button';
+  static String get orderConfirmationConfirmOnlineButton =>
+      _orderConfirmationConfirmOnlineButton.tr;
+
+  static const String _createParcelPaymentOnline =
+      'create_parcel_payment_online';
+  static String get createParcelPaymentOnline => _createParcelPaymentOnline.tr;
+
+  static const String _storeRequestAcceptCash = 'store_request_accept_cash';
+  static String get storeRequestAcceptCash => _storeRequestAcceptCash.tr;
+
+  static const String _storeRequestPaymentUnconfirmed =
+      'store_request_payment_unconfirmed';
+  static String get storeRequestPaymentUnconfirmed =>
+      _storeRequestPaymentUnconfirmed.tr;
+
+  static const String _subscriptionsConfirmOnlineMessage =
+      'subscriptions_confirm_online_message';
+  static String subscriptionsConfirmOnlineMessage(
+    int deliveries,
+    String price,
+    String currency,
+  ) => _subscriptionsConfirmOnlineMessage.tr
+      .replaceFirst('{deliveries}', '$deliveries')
+      .replaceFirst('{price}', price)
+      .replaceFirst('{currency}', currency);
+
+  static const String _subscriptionsActivated = 'subscriptions_activated';
+  static String get subscriptionsActivated => _subscriptionsActivated.tr;
 }

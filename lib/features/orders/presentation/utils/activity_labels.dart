@@ -26,8 +26,11 @@ extension ActivityItemLabels on ActivityItem {
   String get titleText => title ?? order?.storeName ?? kind.label;
 
   /// The server's ready label; for a store order without one, the app's
-  /// own. Empty when nothing is known — the pill is then left out.
-  String get statusText => statusLabel?.current ?? order?.status.label ?? '';
+  /// own. Empty when nothing is known — the pill is then left out. An order
+  /// still to be paid online says so, whatever the server calls it.
+  String get statusText => order?.awaitsPayment ?? false
+      ? Strings.paymentAwaitingTitle
+      : statusLabel?.current ?? order?.status.label ?? '';
 
   ActivityTone get tone {
     final String raw = status?.toLowerCase() ?? '';

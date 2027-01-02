@@ -71,7 +71,12 @@ class SubscriptionsCubit extends Cubit<SubscriptionsState> {
           (_) => before?.current,
           (ActiveSubscription? current) => current,
         ),
-        purchase: before?.purchase ?? const PurchaseIdle(),
+        // As it is now, not when this load began: a purchase may have
+        // moved on meanwhile.
+        purchase: switch (state) {
+          SubscriptionsLoaded(:final PurchaseStatus purchase) => purchase,
+          _ => const PurchaseIdle(),
+        },
         product: before?.product ?? SubscriptionProduct.delivery,
         parcelPlans: parcelsOpened
             ? _initialPlans(selectedZoneId, sameZone ? parcelPlans : null)
@@ -143,9 +148,16 @@ class SubscriptionsCubit extends Cubit<SubscriptionsState> {
     await _loadPlans(zoneId);
   }
 
-  /// Creates a purchase intent. Success means *pending admin approval*,
-  /// not an active subscription.
-  Future<void> subscribe(int planId) async {
+  /// Subscriptions created here and not paid yet, by plan: trying the same
+  /// plan again pays for the same subscription, under the same link,
+  /// instead of creating — and maybe paying for — a second one.
+  final Map<int, int> _unpaid = <int, int>{};
+  int _paymentSeq = 0;
+
+  /// Creates a purchase intent, then — with [payOnline] — asks the screen
+  /// to open its payment ([PurchaseAwaitingPayment]). Otherwise success
+  /// means *pending admin approval*, not an active subscription.
+  Future<void> subscribe(int planId, {bool payOnline = false}) async {
     final SubscriptionsState before = state;
     if (before is! SubscriptionsLoaded ||
         before.purchase is PurchaseInProgress) {
@@ -153,9 +165,10 @@ class SubscriptionsCubit extends Cubit<SubscriptionsState> {
     }
     emit(before.copyWith(purchase: PurchaseInProgress(planId)));
 
-    final Either<Failure, Unit> result = await repository.createPurchaseIntent(
-      planId,
-    );
+    final int? unpaid = payOnline ? _unpaid[planId] : null;
+    final Either<Failure, int?> result = unpaid != null
+        ? Right<Failure, int?>(unpaid)
+        : await repository.createPurchaseIntent(planId);
     if (isClosed) return;
     final SubscriptionsState after = state;
     if (after is! SubscriptionsLoaded) return;
@@ -163,10 +176,37 @@ class SubscriptionsCubit extends Cubit<SubscriptionsState> {
       after.copyWith(
         purchase: result.fold(
           PurchaseFailed.new,
-          (_) => PurchasePendingApproval(planId),
+          (int? subscriptionId) {
+            if (!payOnline || subscriptionId == null) {
+              return PurchasePendingApproval(planId);
+            }
+            _unpaid[planId] = subscriptionId;
+            return PurchaseAwaitingPayment(++_paymentSeq, subscriptionId);
+          },
         ),
       ),
     );
+  }
+
+  /// The online payment of [subscriptionId] ended. [settled]: there's
+  /// nothing left to pay on it (paid, or the server says not payable), so
+  /// the next try starts a new one. The current subscription is re-read
+  /// whatever happened — the server activates it, not the app.
+  Future<void> onPaymentEnded(
+    int subscriptionId, {
+    required bool paid,
+    required bool settled,
+  }) async {
+    if (isClosed) return;
+    if (settled) _unpaid.removeWhere((_, int id) => id == subscriptionId);
+    if (state case final SubscriptionsLoaded current) {
+      emit(
+        current.copyWith(
+          purchase: paid ? const PurchasePaid() : const PurchaseIdle(),
+        ),
+      );
+    }
+    await load();
   }
 
   Future<void> _loadPlans(int zoneId) async {

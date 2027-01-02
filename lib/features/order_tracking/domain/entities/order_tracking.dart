@@ -1,6 +1,7 @@
 import 'package:equatable/equatable.dart';
 
 import '../../../../core/location/geo_point.dart';
+import '../../../../core/payments/order_payment.dart';
 import 'order_status.dart';
 
 export '../../../../core/delivery_otp/delivery_otp.dart' show DeliveryOtp;
@@ -39,10 +40,17 @@ class OrderSummary extends Equatable {
     this.destination,
   });
 
-  bool get isPaid => paymentStatus == 'paid';
+  bool get isPaid => paymentStatus == OrderPaymentWire.paid;
 
-  /// Cash on delivery — or unknown, which on this app (cash only) is the
-  /// same.
+  bool get isPaidOnline => isPaid && paymentMethod == OrderPaymentWire.online;
+
+  /// See [OrderPaymentWire.awaitsOnlinePayment].
+  bool get awaitsOnlinePayment => OrderPaymentWire.awaitsOnlinePayment(
+    method: paymentMethod,
+    status: paymentStatus,
+  );
+
+  /// Cash on delivery — or unknown, read as the same.
   bool get isCash => paymentMethod == null || paymentMethod!.contains('cash');
 
   @override
